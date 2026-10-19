@@ -38,7 +38,7 @@ uint32_t LookupProductRegion(uint32_t table, uint32_t stride, uint32_t count,
 // SCCheckStatus is polled in OSInit's busy loop (while(SCCheckStatus()==1) waits on async SYSCONF
 // load via NAND IPC); we have no async IPC callbacks, so return 0 (SUCCESS) immediately.
 
-// 0x801B0220 -> SCCheckStatus()
+// 0x803E9458 -> SCCheckStatus()
 // Returns: 0 = success, 1 = busy, 2 = error
 extern "C" uint32_t SCCheckStatus_HLE()
 {
@@ -46,16 +46,16 @@ extern "C" uint32_t SCCheckStatus_HLE()
     return 0;
 }
 
-PPC_NATIVE_OVERRIDE(801B0220, SCCheckStatus_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(803E9458, SCCheckStatus_HLE, uint32_t, (), ());
 
-// 0x801B1BE4 -> SCGetAspectRatio()
+// 0x803EAD1C -> SCGetAspectRatio()
 // Returns: 0 = 4:3, 1 = 16:9
 extern "C" uint32_t SCGetAspectRatio_HLE()
 {
     return RuntimeConfigFile::WidescreenEnabled(true) ? 1u : 0u;
 }
 
-PPC_NATIVE_OVERRIDE(801B1BE4, SCGetAspectRatio_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(803EAD1C, SCGetAspectRatio_HLE, uint32_t, (), ());
 
 // 0x801B1CAC -> SCGetEuRgb60Mode()
 // Returns: 0 = PAL50, 1 = PAL60/RGB60
@@ -67,7 +67,7 @@ extern "C" uint32_t SCGetEuRgb60Mode_HLE()
     return 1;
 }
 
-PPC_NATIVE_OVERRIDE(801B1CAC, SCGetEuRgb60Mode_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE_UNMAPPED(801B1CAC, SCGetEuRgb60Mode_HLE, uint32_t, (), ());
 
 // Expose the selected emulated NAND identity through the SDK SC APIs.
 
@@ -77,7 +77,7 @@ extern "C" uint32_t SCGetProductArea_HLE()
                                RuntimeConsoleIdentity::Current().area);
 }
 
-PPC_NATIVE_OVERRIDE(801B23A0, SCGetProductArea_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(803EB24C, SCGetProductArea_HLE, uint32_t, (), ());
 
 extern "C" uint32_t SCGetProductCode_HLE()
 {
@@ -93,7 +93,7 @@ extern "C" uint32_t SCGetProductCode_HLE()
     return kProductCodeAddress;
 }
 
-PPC_NATIVE_OVERRIDE(801B2424, SCGetProductCode_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE_UNMAPPED(801B2424, SCGetProductCode_HLE, uint32_t, (), ());
 
 extern "C" uint32_t SCGetProductSN_HLE(uint32_t serialAddress)
 {
@@ -103,7 +103,7 @@ extern "C" uint32_t SCGetProductSN_HLE(uint32_t serialAddress)
         [](uint32_t address, uint32_t value) { Memory::Write32(address, value); });
 }
 
-PPC_NATIVE_OVERRIDE(801B2460, SCGetProductSN_HLE, uint32_t, (uint32_t serialAddress), (serialAddress));
+PPC_NATIVE_OVERRIDE_UNMAPPED(801B2460, SCGetProductSN_HLE, uint32_t, (uint32_t serialAddress), (serialAddress));
 
 extern "C" uint32_t SCGetProductGameRegion_HLE()
 {
@@ -111,7 +111,7 @@ extern "C" uint32_t SCGetProductGameRegion_HLE()
                                RuntimeConsoleIdentity::Current().gameRegion);
 }
 
-PPC_NATIVE_OVERRIDE(801B24C8, SCGetProductGameRegion_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE_UNMAPPED(801B24C8, SCGetProductGameRegion_HLE, uint32_t, (), ());
 
 // These stubs make the game think all titles are installed; otherwise it checks title ID
 // 0x00010004524d4350 ("RMCP", Mario Kart Wii PAL) and reports error code 5.
@@ -125,7 +125,7 @@ extern "C" uint32_t OS__IsTitleInstalled(uint32_t titleIdHi, uint32_t titleIdLo)
     return 1; // Always report installed
 }
 
-PPC_NATIVE_OVERRIDE(801AE4A0, OS__IsTitleInstalled, uint32_t, (uint32_t titleIdHi, uint32_t titleIdLo), (titleIdHi, titleIdLo));
+PPC_NATIVE_OVERRIDE_UNMAPPED(801AE4A0, OS__IsTitleInstalled, uint32_t, (uint32_t titleIdHi, uint32_t titleIdLo), (titleIdHi, titleIdLo));
 
 // 0x801AD1D4 -> OS__CheckInstall(requiredBlocks, titleIdHi, titleIdLo, outFlagsPtr): returns 0 with
 // outFlagsPtr = 0x3 (bit0 has data, bit1 has update; bit2 would be needs-blocks) i.e. fully installed.
@@ -140,4 +140,4 @@ extern "C" uint32_t OS__CheckInstall(uint32_t requiredBlocks, uint32_t titleIdHi
     return 0; // Success
 }
 
-PPC_NATIVE_OVERRIDE(801AD1D4, OS__CheckInstall, uint32_t, (uint32_t requiredBlocks, uint32_t titleIdHi, uint32_t titleIdLo, uint32_t outFlagsPtr), (requiredBlocks, titleIdHi, titleIdLo, outFlagsPtr));
+PPC_NATIVE_OVERRIDE_UNMAPPED(801AD1D4, OS__CheckInstall, uint32_t, (uint32_t requiredBlocks, uint32_t titleIdHi, uint32_t titleIdLo, uint32_t outFlagsPtr), (requiredBlocks, titleIdHi, titleIdLo, outFlagsPtr));

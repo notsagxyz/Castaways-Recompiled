@@ -1,0 +1,1061 @@
+hooks mapped: 350  hooks disabled (no Castaway match): 438  files changed: 49
+
+== MAPPED HOOKS (file:line macro mkw_addr mkw_name -> castaway_name @ addr) ==
+runtime/src/hle/audio/audio.cpp:125 PPC_NATIVE_OVERRIDE_VOID 801A1138 __AIClockInit -> __AIClockInit @ 803DD984
+runtime/src/hle/audio/audio.cpp:137 PPC_NATIVE_OVERRIDE_VOID 801A1358 OS::__InitAudioSystem -> __OSInitAudioSystem @ 803DDBA4
+runtime/src/hle/audio/audio.cpp:151 PPC_NATIVE_OVERRIDE_VOID 801A1520 OS::__StopAudioSystem -> __OSStopAudioSystem @ 803DDD6C
+runtime/src/hle/audio/audio.cpp:186 PPC_NATIVE_OVERRIDE_VOID 801240b0 AIInit -> AIInit @ 803375D8
+runtime/src/hle/audio/audio.cpp:194 REGISTER_NATIVE_FUNCTION 80124094 AICheckInit -> AICheckInit @ 803375D0
+runtime/src/hle/audio/audio.cpp:204 PPC_NATIVE_OVERRIDE_VOID 8015d444 DSPInit -> DSPInit @ 8036AA70
+runtime/src/hle/audio/audio.cpp:210 REGISTER_NATIVE_FUNCTION 8015D504 DSPCheckInit -> DSPCheckInit @ 8036AB30
+runtime/src/hle/audio/audio.cpp:216 REGISTER_NATIVE_FUNCTION 8015D50C DSPAddTask -> DSPAddTask @ 8036AB38
+runtime/src/hle/audio/audio.cpp:225 PPC_NATIVE_OVERRIDE_VOID 8015dc60 __DSP_boot_task -> __DSP_boot_task @ 8036B2CC
+runtime/src/hle/audio/audio.cpp:234 PPC_NATIVE_OVERRIDE_VOID 801269bc __AXOutInitDSP -> __AXOutInitDSP @ 80339B54
+runtime/src/hle/audio/audio.cpp:247 PPC_NATIVE_OVERRIDE_VOID 80123fcc AIInitDMA -> AIInitDMA @ 80337504
+runtime/src/hle/audio/audio.cpp:265 PPC_NATIVE_OVERRIDE 80123f88 AIRegisterDMACallback -> AIRegisterDMACallback @ 803374C0
+runtime/src/hle/audio/audio.cpp:283 PPC_NATIVE_OVERRIDE_VOID 80124048 AIStartDMA -> AIStartDMA @ 80337580
+runtime/src/hle/audio/audio.cpp:290 PPC_NATIVE_OVERRIDE 8012405C AIGetDMABytesLeft -> AIGetDMABytesLeft @ 803375A8
+runtime/src/hle/audio/audio.cpp:297 PPC_NATIVE_OVERRIDE 8012406C AIGetDMAStartAddr -> AIGetDMAStartAddr @ 803375B8
+runtime/src/hle/audio/audio.cpp:318 PPC_NATIVE_OVERRIDE_VOID 8015D430 DSPSendMailToDSP -> DSPSendMailToDSP @ 8036AA5C
+runtime/src/hle/audio/audio.cpp:332 PPC_NATIVE_OVERRIDE 8015D3FC DSPCheckMailToDSP -> DSPCheckMailToDSP @ 8036AA28
+runtime/src/hle/audio/audio.cpp:338 REGISTER_NATIVE_FUNCTION 8015D40C RVL::DSPCheckMailFromDSP -> DSPCheckMailFromDSP @ 8036AA38
+runtime/src/hle/audio/audio.cpp:344 REGISTER_NATIVE_FUNCTION 8015D41C RVL::DSPReadMailFromDSP -> DSPReadMailFromDSP @ 8036AA48
+runtime/src/hle/audio/audio.cpp:350 PPC_NATIVE_OVERRIDE 8015D57C DSPAssertTask -> DSPAssertTask @ 8036ABE8
+runtime/src/hle/c_stdio.cpp:48 PPC_NATIVE_OVERRIDE 80015500 __write_console -> __write_console @ 8040C084
+runtime/src/hle/gx/gx_copy.cpp:76 PPC_NATIVE_OVERRIDE_VOID 8016f438 GX::SetDispCopySrc -> GXSetDispCopySrc @ 8037995C
+runtime/src/hle/gx/gx_copy.cpp:79 PPC_NATIVE_OVERRIDE_VOID 8016f4b8 GX::SetDispCopyDst -> GXSetDispCopyDst @ 803799DC
+runtime/src/hle/gx/gx_copy.cpp:90 PPC_NATIVE_OVERRIDE_VOID 8016f478 GX::SetTexCopySrc -> GXSetTexCopySrc @ 8037999C
+runtime/src/hle/gx/gx_copy.cpp:97 PPC_NATIVE_OVERRIDE_VOID 8016f4dc GX::SetTexCopyDst -> GXSetTexCopyDst @ 80379A00
+runtime/src/hle/gx/gx_copy.cpp:105 PPC_NATIVE_OVERRIDE_VOID 8016fa40 GX::SetCopyFilter -> GXSetCopyFilter @ 80379ED8
+runtime/src/hle/gx/gx_copy.cpp:108 PPC_NATIVE_OVERRIDE_VOID 8016fc24 GX::SetDispCopyGamma -> GXSetDispCopyGamma @ 8037A0BC
+runtime/src/hle/gx/gx_copy.cpp:134 PPC_NATIVE_OVERRIDE_VOID 8016fc38 GX::CopyDisp -> GXCopyDisp @ 8037A0D0
+runtime/src/hle/gx/gx_copy.cpp:160 PPC_NATIVE_OVERRIDE_VOID 8016fd74 GX::CopyTex -> GXCopyTex @ 8037A20C
+runtime/src/hle/gx/gx_dl.cpp:1486 PPC_NATIVE_OVERRIDE_VOID 80172F64 GX::CallDisplayList -> GXCallDisplayList @ 8037C898
+runtime/src/hle/gx/gx_fatal_stubs.cpp:33 GX_FATAL_STUB 8016b49c __GX::DefaultTexRegionCallback -> __GXDefaultTexRegionCallback @ 80375A0C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:33 PPC_NATIVE_OVERRIDE_VOID 8016b49c __GX::DefaultTexRegionCallback -> __GXDefaultTexRegionCallback @ 80375A0C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:34 GX_FATAL_STUB 8016b590 __GX::DefaultTlutRegionCallback -> __GXDefaultTlutRegionCallback @ 80375B00
+runtime/src/hle/gx/gx_fatal_stubs.cpp:34 PPC_NATIVE_OVERRIDE_VOID 8016b590 __GX::DefaultTlutRegionCallback -> __GXDefaultTlutRegionCallback @ 80375B00
+runtime/src/hle/gx/gx_fatal_stubs.cpp:35 GX_FATAL_STUB 8016b5b4 __GX::Shutdown -> __GXShutdown @ 80375B24
+runtime/src/hle/gx/gx_fatal_stubs.cpp:35 PPC_NATIVE_OVERRIDE_VOID 8016b5b4 __GX::Shutdown -> __GXShutdown @ 80375B24
+runtime/src/hle/gx/gx_fatal_stubs.cpp:36 GX_FATAL_STUB 8016c668 GX::CPInterruptHandler -> GXCPInterruptHandler @ 80376BD4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:36 PPC_NATIVE_OVERRIDE_VOID 8016c668 GX::CPInterruptHandler -> GXCPInterruptHandler @ 80376BD4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:37 GX_FATAL_STUB 8016d054 GX::SetBreakPtCallback -> GXSetBreakPtCallback @ 803774EC
+runtime/src/hle/gx/gx_fatal_stubs.cpp:37 PPC_NATIVE_OVERRIDE_VOID 8016d054 GX::SetBreakPtCallback -> GXSetBreakPtCallback @ 803774EC
+runtime/src/hle/gx/gx_fatal_stubs.cpp:38 GX_FATAL_STUB 8016d098 GX::EnableBreakPt -> GXEnableBreakPt @ 80377530
+runtime/src/hle/gx/gx_fatal_stubs.cpp:38 PPC_NATIVE_OVERRIDE_VOID 8016d098 GX::EnableBreakPt -> GXEnableBreakPt @ 80377530
+runtime/src/hle/gx/gx_fatal_stubs.cpp:39 GX_FATAL_STUB 8016d138 GX::DisableBreakPt -> GXDisableBreakPt @ 803775D0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:39 PPC_NATIVE_OVERRIDE_VOID 8016d138 GX::DisableBreakPt -> GXDisableBreakPt @ 803775D0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:40 GX_FATAL_STUB 8016d1fc __GX::CleanGPFifo -> __GXCleanGPFifo @ 80377694
+runtime/src/hle/gx/gx_fatal_stubs.cpp:40 PPC_NATIVE_OVERRIDE_VOID 8016d1fc __GX::CleanGPFifo -> __GXCleanGPFifo @ 80377694
+runtime/src/hle/gx/gx_fatal_stubs.cpp:65 GX_FATAL_STUB 8016d814 __GX::SetVCD -> __GXSetVCD @ 80377CA4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:65 PPC_NATIVE_OVERRIDE_VOID 8016d814 __GX::SetVCD -> __GXSetVCD @ 80377CA4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:66 GX_FATAL_STUB 8016d8c4 __GX::CalculateVLim -> __GXCalculateVLim @ 80377D54
+runtime/src/hle/gx/gx_fatal_stubs.cpp:66 PPC_NATIVE_OVERRIDE_VOID 8016d8c4 __GX::CalculateVLim -> __GXCalculateVLim @ 80377D54
+runtime/src/hle/gx/gx_fatal_stubs.cpp:121 GX_FATAL_STUB 8016dfcc __GX::SetVAT -> __GXSetVAT @ 8037845C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:121 PPC_NATIVE_OVERRIDE_VOID 8016dfcc __GX::SetVAT -> __GXSetVAT @ 8037845C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:163 GX_FATAL_STUB 8016e6e4 __GX::Abort -> __GXAbort @ 80378B40
+runtime/src/hle/gx/gx_fatal_stubs.cpp:163 PPC_NATIVE_OVERRIDE_VOID 8016e6e4 __GX::Abort -> __GXAbort @ 80378B40
+runtime/src/hle/gx/gx_fatal_stubs.cpp:164 GX_FATAL_STUB 8016e848 GX::AbortFrame -> GXAbortFrame @ 80378CA4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:164 PPC_NATIVE_OVERRIDE_VOID 8016e848 GX::AbortFrame -> GXAbortFrame @ 80378CA4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:165 GX_FATAL_STUB 8016eb94 GX::PokeAlphaMode -> GXPokeAlphaMode @ 80378F3C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:165 PPC_NATIVE_OVERRIDE_VOID 8016eb94 GX::PokeAlphaMode -> GXPokeAlphaMode @ 80378F3C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:166 GX_FATAL_STUB 8016eba4 GX::PokeAlphaUpdate -> GXPokeAlphaUpdate @ 80378F64
+runtime/src/hle/gx/gx_fatal_stubs.cpp:166 PPC_NATIVE_OVERRIDE_VOID 8016eba4 GX::PokeAlphaUpdate -> GXPokeAlphaUpdate @ 80378F64
+runtime/src/hle/gx/gx_fatal_stubs.cpp:167 GX_FATAL_STUB 8016ebbc GX::PokeAlphaUpdate -> GXPokeAlphaUpdate @ 80378F64
+runtime/src/hle/gx/gx_fatal_stubs.cpp:167 PPC_NATIVE_OVERRIDE_VOID 8016ebbc GX::PokeAlphaUpdate -> GXPokeAlphaUpdate @ 80378F64
+runtime/src/hle/gx/gx_fatal_stubs.cpp:168 GX_FATAL_STUB 8016ebd0 GX::PokeBlendMode -> GXPokeBlendMode @ 80378F78
+runtime/src/hle/gx/gx_fatal_stubs.cpp:168 PPC_NATIVE_OVERRIDE_VOID 8016ebd0 GX::PokeBlendMode -> GXPokeBlendMode @ 80378F78
+runtime/src/hle/gx/gx_fatal_stubs.cpp:169 GX_FATAL_STUB 8016ec2c GX::PokeColorUpdate -> GXPokeColorUpdate @ 80378FD4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:169 PPC_NATIVE_OVERRIDE_VOID 8016ec2c GX::PokeColorUpdate -> GXPokeColorUpdate @ 80378FD4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:170 GX_FATAL_STUB 8016ec40 GX::PokeDstAlpha -> GXPokeDstAlpha @ 80378FE8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:170 PPC_NATIVE_OVERRIDE_VOID 8016ec40 GX::PokeDstAlpha -> GXPokeDstAlpha @ 80378FE8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:171 GX_FATAL_STUB 8016ec58 GX::PokeDither -> GXPokeDither @ 80379000
+runtime/src/hle/gx/gx_fatal_stubs.cpp:171 PPC_NATIVE_OVERRIDE_VOID 8016ec58 GX::PokeDither -> GXPokeDither @ 80379000
+runtime/src/hle/gx/gx_fatal_stubs.cpp:172 GX_FATAL_STUB 8016ec6c GX::PokeZMode -> GXPokeZMode @ 80379014
+runtime/src/hle/gx/gx_fatal_stubs.cpp:172 PPC_NATIVE_OVERRIDE_VOID 8016ec6c GX::PokeZMode -> GXPokeZMode @ 80379014
+runtime/src/hle/gx/gx_fatal_stubs.cpp:173 GX_FATAL_STUB 8016f23c __GX::SendFlushPrim -> __GXSendFlushPrim @ 8037964C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:173 PPC_NATIVE_OVERRIDE_VOID 8016f23c __GX::SendFlushPrim -> __GXSendFlushPrim @ 8037964C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:176 GX_FATAL_STUB 80172fd8 __GX::SetProjection -> __GXSetProjection @ 8037C90C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:176 PPC_NATIVE_OVERRIDE_VOID 80172fd8 __GX::SetProjection -> __GXSetProjection @ 8037C90C
+runtime/src/hle/gx/gx_fatal_stubs.cpp:177 GX_FATAL_STUB 801732e8 __GX::SetViewport -> __GXSetViewport @ 8037CBBC
+runtime/src/hle/gx/gx_fatal_stubs.cpp:177 PPC_NATIVE_OVERRIDE_VOID 801732e8 __GX::SetViewport -> __GXSetViewport @ 8037CBBC
+runtime/src/hle/gx/gx_fatal_stubs.cpp:178 GX_FATAL_STUB 80173544 __GX::SetMatrixIndex -> __GXSetMatrixIndex @ 8037CD74
+runtime/src/hle/gx/gx_fatal_stubs.cpp:178 PPC_NATIVE_OVERRIDE_VOID 80173544 __GX::SetMatrixIndex -> __GXSetMatrixIndex @ 8037CD74
+runtime/src/hle/gx/gx_fatal_stubs.cpp:179 GX_FATAL_STUB 801735cc GX::SetGPMetric -> GXSetGPMetric @ 8037CDFC
+runtime/src/hle/gx/gx_fatal_stubs.cpp:179 PPC_NATIVE_OVERRIDE_VOID 801735cc GX::SetGPMetric -> GXSetGPMetric @ 8037CDFC
+runtime/src/hle/gx/gx_fatal_stubs.cpp:241 GX_FATAL_STUB 80173df8 GX::ClearGPMetric -> GXClearGPMetric @ 8037D628
+runtime/src/hle/gx/gx_fatal_stubs.cpp:241 PPC_NATIVE_OVERRIDE_VOID 80173df8 GX::ClearGPMetric -> GXClearGPMetric @ 8037D628
+runtime/src/hle/gx/gx_indirect.cpp:9 PPC_NATIVE_OVERRIDE_VOID 80171b38 GX::SetNumIndStages -> GXSetNumIndStages @ 8037BB54
+runtime/src/hle/gx/gx_indirect.cpp:14 PPC_NATIVE_OVERRIDE_VOID 80171a6c GX::SetIndTexOrder -> GXSetIndTexOrder @ 8037BA88
+runtime/src/hle/gx/gx_indirect.cpp:19 PPC_NATIVE_OVERRIDE_VOID 80171968 GX::SetIndTexCoordScale -> GXSetIndTexCoordScale @ 8037B984
+runtime/src/hle/gx/gx_indirect.cpp:25 PPC_NATIVE_OVERRIDE_VOID 80171814 GX::SetIndTexMtx -> GXSetIndTexMtx @ 8037B830
+runtime/src/hle/gx/gx_indirect.cpp:32 PPC_NATIVE_OVERRIDE_VOID 80171b58 GX::SetTevDirect -> GXSetTevDirect @ 8037BB74
+runtime/src/hle/gx/gx_indirect.cpp:45 PPC_NATIVE_OVERRIDE_VOID 801717ac GX::SetTevIndirect -> GXSetTevIndirect @ 8037B7C8
+runtime/src/hle/gx/gx_init.cpp:86 PPC_NATIVE_OVERRIDE 8016b850 GX::Init -> GXInit @ 80375DC0
+runtime/src/hle/gx/gx_init.cpp:95 PPC_NATIVE_OVERRIDE_VOID 8016c94c GX::SetCPUFifo -> GXSetCPUFifo @ 80376EB8
+runtime/src/hle/gx/gx_init.cpp:98 PPC_NATIVE_OVERRIDE_VOID 8016cb2c GX::SetGPFifo -> GXSetGPFifo @ 80377098
+runtime/src/hle/gx/gx_init.cpp:101 PPC_NATIVE_OVERRIDE_VOID 8016cdbc __GX::SaveFifo -> __GXSaveFifo @ 80377328
+runtime/src/hle/gx/gx_init.cpp:104 PPC_NATIVE_OVERRIDE_VOID 8016cf10 GX::GetCPUFifo -> GXGetCPUFifo @ 80377430
+runtime/src/hle/gx/gx_init.cpp:162 PPC_NATIVE_OVERRIDE_VOID 8016ee14 __GX::PEInit -> __GXPEInit @ 80379224
+runtime/src/hle/gx/gx_init.cpp:233 PPC_NATIVE_OVERRIDE_VOID 8016e654 GX::Flush -> GXFlush @ 80378AE4
+runtime/src/hle/gx/gx_lighting.cpp:71 PPC_NATIVE_OVERRIDE_VOID 80170320 GX::LoadLightObjImm -> GXLoadLightObjImm @ 8037A614
+runtime/src/hle/gx/gx_lighting.cpp:82 PPC_NATIVE_OVERRIDE_VOID 8017039c GX::SetChanAmbColor -> GXSetChanAmbColor @ 8037A690
+runtime/src/hle/gx/gx_lighting.cpp:89 PPC_NATIVE_OVERRIDE_VOID 80170474 GX::SetChanMatColor -> GXSetChanMatColor @ 8037A768
+runtime/src/hle/gx/gx_lighting.cpp:92 PPC_NATIVE_OVERRIDE_VOID 8017054c GX::SetNumChans -> GXSetNumChans @ 8037A840
+runtime/src/hle/gx/gx_lighting.cpp:97 PPC_NATIVE_OVERRIDE_VOID 80170570 GX::SetChanCtrl -> GXSetChanCtrl @ 8037A864
+runtime/src/hle/gx/gx_pixel.cpp:12 PPC_NATIVE_OVERRIDE_VOID 8017277c GX::SetBlendMode -> GXSetBlendMode @ 8037C5E4
+runtime/src/hle/gx/gx_pixel.cpp:17 PPC_NATIVE_OVERRIDE_VOID 801727cc GX::SetColorUpdate -> GXSetColorUpdate @ 8037C634
+runtime/src/hle/gx/gx_pixel.cpp:22 PPC_NATIVE_OVERRIDE_VOID 801727f8 GX::SetAlphaUpdate -> GXSetAlphaUpdate @ 8037C660
+runtime/src/hle/gx/gx_pixel.cpp:31 PPC_NATIVE_OVERRIDE_VOID 80172824 GX::SetZMode -> GXSetZMode @ 8037C68C
+runtime/src/hle/gx/gx_pixel.cpp:36 PPC_NATIVE_OVERRIDE_VOID 80172858 GX::SetZCompLoc -> GXSetZCompLoc @ 8037C6C0
+runtime/src/hle/gx/gx_pixel.cpp:45 PPC_NATIVE_OVERRIDE_VOID 80172888 GX::SetPixelFmt -> GXSetPixelFmt @ 8037C6F0
+runtime/src/hle/gx/gx_pixel.cpp:50 PPC_NATIVE_OVERRIDE_VOID 80172930 GX::SetDither -> GXSetDither @ 8037C798
+runtime/src/hle/gx/gx_pixel.cpp:55 PPC_NATIVE_OVERRIDE_VOID 8017295c GX::SetDstAlpha -> GXSetDstAlpha @ 8037C7C4
+runtime/src/hle/gx/gx_pixel.cpp:64 PPC_NATIVE_OVERRIDE_VOID 801722cc GX::SetFog -> GXSetFog @ 8037C294
+runtime/src/hle/gx/gx_pixel.cpp:70 PPC_NATIVE_OVERRIDE_VOID 80172088 GX::SetAlphaCompare -> GXSetAlphaCompare @ 8037C050
+runtime/src/hle/gx/gx_pixel.cpp:73 PPC_NATIVE_OVERRIDE_VOID 801720c0 GX::SetZTexture -> GXSetZTexture @ 8037C088
+runtime/src/hle/gx/gx_pixel.cpp:82 PPC_NATIVE_OVERRIDE_VOID 8016f3b8 GX::SetCullMode -> GXSetCullMode @ 803797C8
+runtime/src/hle/gx/gx_pixel.cpp:85 PPC_NATIVE_OVERRIDE_VOID 8016f3e0 GX::SetCoPlanar -> GXSetCoPlanar @ 803797F0
+runtime/src/hle/gx/gx_pixel.cpp:88 PPC_NATIVE_OVERRIDE_VOID 8017351c GX::SetClipMode -> GXSetClipMode @ 8037CD4C
+runtime/src/hle/gx/gx_stubs.cpp:37 PPC_NATIVE_OVERRIDE_VOID 8016ed94 GX::FinishInterruptHandler -> GXFinishInterruptHandler @ 803791A4
+runtime/src/hle/gx/gx_stubs.cpp:43 PPC_NATIVE_OVERRIDE_VOID 8016eab0 GX::DrawDone -> GXDrawDone @ 80378E58
+runtime/src/hle/gx/gx_stubs.cpp:49 PPC_NATIVE_OVERRIDE_VOID 8016eb70 GX::PixModeSync -> GXPixModeSync @ 80378F18
+runtime/src/hle/gx/gx_stubs.cpp:56 PPC_NATIVE_OVERRIDE_VOID 8016b720 __GX::InitRevisionBits -> __GXInitRevisionBits @ 80375C90
+runtime/src/hle/gx/gx_stubs.cpp:66 PPC_NATIVE_OVERRIDE_VOID 801712f0 __GX::SetSUTexRegs -> __GXSetSUTexRegs @ 8037B30C
+runtime/src/hle/gx/gx_stubs.cpp:72 PPC_NATIVE_OVERRIDE_VOID 80171458 __GX::SetTmemConfig -> __GXSetTmemConfig @ 8037B474
+runtime/src/hle/gx/gx_stubs.cpp:78 PPC_NATIVE_OVERRIDE_VOID 80171c28 __GX::FlushTextureState -> __GXFlushTextureState @ 8037BBF0
+runtime/src/hle/gx/gx_stubs.cpp:94 PPC_NATIVE_OVERRIDE_VOID 8016f5f8 GX::SetDispCopyFrame2Field -> GXSetDispCopyFrame2Field @ 80379B1C
+runtime/src/hle/gx/gx_stubs.cpp:107 PPC_NATIVE_OVERRIDE_VOID 8016f618 GX::SetCopyClamp -> GXSetCopyClamp @ 80379B3C
+runtime/src/hle/gx/gx_stubs.cpp:116 PPC_NATIVE_OVERRIDE_VOID 8016fecc GX::ClearBoundingBox -> GXClearBoundingBox @ 8037A364
+runtime/src/hle/gx/gx_stubs.cpp:125 PPC_NATIVE_OVERRIDE_VOID 8016ee78 __GX::SetDirtyState -> __GXSetDirtyState @ 80379288
+runtime/src/hle/gx/gx_tev.cpp:36 PPC_NATIVE_OVERRIDE_VOID 801722a8 GX::SetNumTevStages -> GXSetNumTevStages @ 8037C270
+runtime/src/hle/gx/gx_tev.cpp:42 PPC_NATIVE_OVERRIDE_VOID 80171c4c GX::SetTevOp -> GXSetTevOp @ 8037BC14
+runtime/src/hle/gx/gx_tev.cpp:48 PPC_NATIVE_OVERRIDE_VOID 8017214c GX::SetTevOrder -> GXSetTevOrder @ 8037C114
+runtime/src/hle/gx/gx_tev.cpp:58 PPC_NATIVE_OVERRIDE_VOID 80171ce0 GX::SetTevColorIn -> GXSetTevColorIn @ 8037BCA8
+runtime/src/hle/gx/gx_tev.cpp:64 PPC_NATIVE_OVERRIDE_VOID 80171d20 GX::SetTevAlphaIn -> GXSetTevAlphaIn @ 8037BCE8
+runtime/src/hle/gx/gx_tev.cpp:74 PPC_NATIVE_OVERRIDE_VOID 80171d60 GX::SetTevColorOp -> GXSetTevColorOp @ 8037BD28
+runtime/src/hle/gx/gx_tev.cpp:80 PPC_NATIVE_OVERRIDE_VOID 80171db8 GX::SetTevAlphaOp -> GXSetTevAlphaOp @ 8037BD80
+runtime/src/hle/gx/gx_tev.cpp:91 PPC_NATIVE_OVERRIDE_VOID 80171e10 GX::SetTevColor -> GXSetTevColor @ 8037BDD8
+runtime/src/hle/gx/gx_tev.cpp:99 PPC_NATIVE_OVERRIDE_VOID 80171e70 GX::SetTevColorS10 -> GXSetTevColorS10 @ 8037BE38
+runtime/src/hle/gx/gx_tev.cpp:106 PPC_NATIVE_OVERRIDE_VOID 80171ed4 GX::SetTevKColor -> GXSetTevKColor @ 8037BE9C
+runtime/src/hle/gx/gx_tev.cpp:109 PPC_NATIVE_OVERRIDE_VOID 80171f30 GX::SetTevKColorSel -> GXSetTevKColorSel @ 8037BEF8
+runtime/src/hle/gx/gx_tev.cpp:112 PPC_NATIVE_OVERRIDE_VOID 80171f80 GX::SetTevKAlphaSel -> GXSetTevKAlphaSel @ 8037BF48
+runtime/src/hle/gx/gx_tev.cpp:122 PPC_NATIVE_OVERRIDE_VOID 8017200c GX::SetTevSwapModeTable -> GXSetTevSwapModeTable @ 8037BFD4
+runtime/src/hle/gx/gx_tev.cpp:128 PPC_NATIVE_OVERRIDE_VOID 80171fd0 GX::SetTevSwapMode -> GXSetTevSwapMode @ 8037BF98
+runtime/src/hle/gx/gx_texture.cpp:259 PPC_NATIVE_OVERRIDE_VOID 801707f8 GX::InitTexObj -> GXInitTexObj @ 8037AAEC
+runtime/src/hle/gx/gx_texture.cpp:306 PPC_NATIVE_OVERRIDE_VOID 80170a04 GX::InitTexObjCI -> GXInitTexObjCI @ 8037ACF8
+runtime/src/hle/gx/gx_texture.cpp:316 PPC_NATIVE_OVERRIDE_VOID 80170a4c GX::InitTexObjLOD -> GXInitTexObjLOD @ 8037AD40
+runtime/src/hle/gx/gx_texture.cpp:332 PPC_NATIVE_OVERRIDE_VOID 80170b50 GX::InitTexObjWrapMode -> GXInitTexObjWrapMode @ 8037AE44
+runtime/src/hle/gx/gx_texture.cpp:346 PPC_NATIVE_OVERRIDE_VOID 80170b64 GX::InitTexObjTlut -> GXInitTexObjTlut @ 8037AE58
+runtime/src/hle/gx/gx_texture.cpp:420 PPC_NATIVE_OVERRIDE_VOID 80170be8 GX::InitTexObjUserData -> GXInitTexObjUserData @ 8037AE60
+runtime/src/hle/gx/gx_texture.cpp:636 PPC_NATIVE_OVERRIDE_VOID 80170f2c GX::LoadTexObj -> GXLoadTexObj @ 8037B028
+runtime/src/hle/gx/gx_texture.cpp:639 PPC_NATIVE_OVERRIDE_VOID 80170dc8 GX::LoadTexObjPreLoaded -> GXLoadTexObjPreLoaded @ 8037AEC4
+runtime/src/hle/gx/gx_texture.cpp:687 PPC_NATIVE_OVERRIDE_VOID 80170f80 GX::InitTlutObj -> GXInitTlutObj @ 8037B07C
+runtime/src/hle/gx/gx_texture.cpp:690 PPC_NATIVE_OVERRIDE_VOID 80170fa8 GX::LoadTlut -> GXLoadTlut @ 8037B0A4
+runtime/src/hle/gx/gx_texture.cpp:702 PPC_NATIVE_OVERRIDE_VOID 80171110 GX::InvalidateTexAll -> GXInvalidateTexAll @ 8037B20C
+runtime/src/hle/gx/gx_transform.cpp:51 PPC_NATIVE_OVERRIDE_VOID 801733b4 GX::SetViewport -> GXSetViewport @ 8037CC4C
+runtime/src/hle/gx/gx_transform.cpp:80 PPC_NATIVE_OVERRIDE_VOID 80173400 GX::SetZScaleOffset -> GXSetZScaleOffset @ 8037CC78
+runtime/src/hle/gx/gx_transform.cpp:89 PPC_NATIVE_OVERRIDE_VOID 801734e0 GX::SetScissorBoxOffset -> GXSetScissorBoxOffset @ 8037CD10
+runtime/src/hle/gx/gx_transform.cpp:109 PPC_NATIVE_OVERRIDE_VOID 80173430 GX::SetScissor -> GXSetScissor @ 8037CCA8
+runtime/src/hle/gx/gx_transform.cpp:121 PPC_NATIVE_OVERRIDE_VOID 8017301c GX::SetProjection -> GXSetProjection @ 8037C950
+runtime/src/hle/gx/gx_transform.cpp:132 PPC_NATIVE_OVERRIDE_VOID 80173080 GX::SetProjectionv -> GXSetProjectionv @ 8037C9B4
+runtime/src/hle/gx/gx_transform.cpp:140 PPC_NATIVE_OVERRIDE_VOID 801730cc GX::GetProjectionv -> GXGetProjectionv @ 8037CA00
+runtime/src/hle/gx/gx_transform.cpp:151 PPC_NATIVE_OVERRIDE_VOID 8017310c GX::LoadPosMtxImm -> GXLoadPosMtxImm @ 8037CA40
+runtime/src/hle/gx/gx_transform.cpp:165 PPC_NATIVE_OVERRIDE_VOID 80173188 GX::LoadNrmMtxImm -> GXLoadNrmMtxImm @ 8037CA90
+runtime/src/hle/gx/gx_transform.cpp:190 PPC_NATIVE_OVERRIDE_VOID 80173234 GX::LoadTexMtxImm -> GXLoadTexMtxImm @ 8037CB08
+runtime/src/hle/gx/gx_transform.cpp:193 PPC_NATIVE_OVERRIDE_VOID 80173214 GX::SetCurrentMtx -> GXSetCurrentMtx @ 8037CAE8
+runtime/src/hle/gx/gx_vertex.cpp:44 PPC_NATIVE_OVERRIDE_VOID 8016dc34 GX::ClearVtxDesc -> GXClearVtxDesc @ 803780C4
+runtime/src/hle/gx/gx_vertex.cpp:58 PPC_NATIVE_OVERRIDE_VOID 8016d3a4 GX::SetVtxDesc -> GXSetVtxDesc @ 80377834
+runtime/src/hle/gx/gx_vertex.cpp:69 PPC_NATIVE_OVERRIDE_VOID 8016d608 GX::SetVtxDescv -> GXSetVtxDescv @ 80377A98
+runtime/src/hle/gx/gx_vertex.cpp:81 PPC_NATIVE_OVERRIDE_VOID 8016d9f0 GX::GetVtxDesc -> GXGetVtxDesc @ 80377E80
+runtime/src/hle/gx/gx_vertex.cpp:99 PPC_NATIVE_OVERRIDE_VOID 8016dba4 GX::GetVtxDescv -> GXGetVtxDescv @ 80378034
+runtime/src/hle/gx/gx_vertex.cpp:125 PPC_NATIVE_OVERRIDE_VOID 8016dc68 GX::SetVtxAttrFmt -> GXSetVtxAttrFmt @ 803780F8
+runtime/src/hle/gx/gx_vertex.cpp:136 PPC_NATIVE_OVERRIDE_VOID 8016de08 GX::SetVtxAttrFmtv -> GXSetVtxAttrFmtv @ 80378298
+runtime/src/hle/gx/gx_vertex.cpp:154 PPC_NATIVE_OVERRIDE_VOID 8016e04c GX::GetVtxAttrFmt -> GXGetVtxAttrFmt @ 803784DC
+runtime/src/hle/gx/gx_vertex.cpp:175 PPC_NATIVE_OVERRIDE_VOID 8016e2b8 GX::GetVtxAttrFmtv -> GXGetVtxAttrFmtv @ 80378748
+runtime/src/hle/gx/gx_vertex.cpp:185 PPC_NATIVE_OVERRIDE_VOID 8016e32c GX::SetArray -> GXSetArray @ 803787BC
+runtime/src/hle/gx/gx_vertex.cpp:199 PPC_NATIVE_OVERRIDE_VOID 8016e5a4 GX::SetNumTexGens -> GXSetNumTexGens @ 80378A34
+runtime/src/hle/gx/gx_vertex.cpp:215 PPC_NATIVE_OVERRIDE_VOID 8016e37c GX::SetTexCoordGen2 -> GXSetTexCoordGen2 @ 8037880C
+runtime/src/hle/gx/gx_vertex.cpp:222 PPC_NATIVE_OVERRIDE_VOID 8016f37c GX::EnableTexOffsets -> GXEnableTexOffsets @ 8037978C
+runtime/src/hle/gx/gx_vertex.cpp:227 PPC_NATIVE_OVERRIDE_VOID 8016f314 GX::SetLineWidth -> GXSetLineWidth @ 80379724
+runtime/src/hle/gx/gx_vertex.cpp:232 PPC_NATIVE_OVERRIDE_VOID 8016f348 GX::SetPointSize -> GXSetPointSize @ 80379758
+runtime/src/hle/gx/gx_vertex.cpp:290 PPC_NATIVE_OVERRIDE_VOID 8016f0f0 GX::Begin -> GXBegin @ 80379500
+runtime/src/hle/gx/gx_vertex.cpp:293 PPC_NATIVE_OVERRIDE_VOID 80044b30 GXEnd -> GXEnd @ 802483A4
+runtime/src/hle/gx/gx_vertex.cpp:296 PPC_NATIVE_OVERRIDE_VOID 80048c30 GXEnd -> GXEnd @ 802483A4
+runtime/src/hle/input/kpad.cpp:222 PPC_NATIVE_OVERRIDE 80197380 KPAD::Read -> KPADRead @ 803D3BF0
+runtime/src/hle/input/pad.cpp:101 PPC_NATIVE_OVERRIDE 801AF2F0 PAD::Init -> PADInit @ 803E8590
+runtime/src/hle/input/pad.cpp:133 PPC_NATIVE_OVERRIDE 801AF44C PAD::Read -> PADRead @ 803E86EC
+runtime/src/hle/input/pad.cpp:139 PPC_NATIVE_OVERRIDE 801AF0DC PAD::Reset -> PADReset @ 803E837C
+runtime/src/hle/input/pad.cpp:145 PPC_NATIVE_OVERRIDE 801AF1E4 PAD::Recalibrate -> PADRecalibrate @ 803E8484
+runtime/src/hle/input/pad.cpp:154 PPC_NATIVE_OVERRIDE_VOID 801AF908 PAD::ControlMotor -> PADControlMotor @ 803E89CC
+runtime/src/hle/input/wpad.cpp:63 PPC_NATIVE_OVERRIDE 801BF64C WPAD::GetStatus -> WPADGetStatus @ 803F4880
+runtime/src/hle/input/wpad.cpp:69 PPC_NATIVE_OVERRIDE 801C329C WPAD::GetDpdSensitivity -> WPADGetDpdSensitivity @ 803F8408
+runtime/src/hle/input/wpad.cpp:79 PPC_NATIVE_OVERRIDE 801BF3B4 WPADiInitSub -> WPADiInitSub @ 803F460C
+runtime/src/hle/input/wpad.cpp:85 PPC_NATIVE_OVERRIDE 801BF5C4 WPAD::Init -> WPADInit @ 803F481C
+runtime/src/hle/input/wpad.cpp:91 PPC_NATIVE_OVERRIDE 801CDB84 WUDGetStatus -> WUDGetStatus @ 80401738
+runtime/src/hle/input/wpad.cpp:100 PPC_NATIVE_OVERRIDE 801C0B54 WPAD::GetDataFormat -> WPADGetDataFormat @ 803F5CC4
+runtime/src/hle/input/wpad.cpp:107 PPC_NATIVE_OVERRIDE 801C0B9C WPAD::SetDataFormat -> WPADSetDataFormat @ 803F5D0C
+runtime/src/hle/input/wpad.cpp:142 PPC_NATIVE_OVERRIDE 801C0990 WPAD::Probe -> WPADProbe @ 803F5B00
+runtime/src/hle/input/wpad.cpp:149 PPC_NATIVE_OVERRIDE 801C0EC4 WPAD::ControlMotor -> WPADControlMotor @ 803F6030
+runtime/src/hle/input/wpad.cpp:160 PPC_NATIVE_OVERRIDE 801C0CA4 WPAD::GetInfoAsync -> WPADGetInfoAsync @ 803F5E10
+runtime/src/hle/input/wpad.cpp:171 PPC_NATIVE_OVERRIDE 801C0FF8 WPADControlLed -> WPADControlLed @ 803F6164
+runtime/src/hle/ios.cpp:113 PPC_NATIVE_OVERRIDE_VOID 80194158 IOS::IoctlAsync -> IOS_IoctlAsync @ 803D0D20
+runtime/src/hle/ios.cpp:131 PPC_NATIVE_OVERRIDE_VOID 801937E0 IOS::OpenAsync -> IOS_OpenAsync @ 803D03A8
+runtime/src/hle/ios.cpp:146 PPC_NATIVE_OVERRIDE_VOID 80193A18 IOS::CloseAsync -> IOS_CloseAsync @ 803D05E0
+runtime/src/hle/ios.cpp:152 PPC_NATIVE_OVERRIDE_VOID 80193B80 IOS::ReadAsync -> IOS_ReadAsync @ 803D0748
+runtime/src/hle/ios.cpp:158 PPC_NATIVE_OVERRIDE_VOID 80193D88 IOS::WriteAsync -> IOS_WriteAsync @ 803D0950
+runtime/src/hle/ios.cpp:170 PPC_NATIVE_OVERRIDE_VOID 80193F90 IOS::SeekAsync -> IOS_SeekAsync @ 803D0B58
+runtime/src/hle/ios.cpp:195 PPC_NATIVE_OVERRIDE_VOID 801944FC IOS::IoctlvAsync -> IOS_IoctlvAsync @ 803D10C4
+runtime/src/hle/os/os_alarm.cpp:349 PPC_NATIVE_OVERRIDE_VOID 801A0870 OS::SetAlarm -> OSSetAlarm @ 803DD1A8
+runtime/src/hle/os/os_alarm.cpp:440 PPC_NATIVE_OVERRIDE_VOID 801A08E0 OS::SetPeriodicAlarm -> OSSetPeriodicAlarm @ 803DD218
+runtime/src/hle/os/os_cache.cpp:96 PPC_NATIVE_OVERRIDE_VOID 801A1600 DCInvalidateRange -> DCInvalidateRange @ 803DDE4C
+runtime/src/hle/os/os_cache.cpp:97 PPC_NATIVE_OVERRIDE_VOID 801A162C DCFlushRange -> DCFlushRange @ 803DDE78
+runtime/src/hle/os/os_cache.cpp:98 PPC_NATIVE_OVERRIDE_VOID 801A165C DCStoreRange -> DCStoreRange @ 803DDEA8
+runtime/src/hle/os/os_cache.cpp:99 PPC_NATIVE_OVERRIDE_VOID 801A168C DCFlushRangeNoSync -> DCFlushRangeNoSync @ 803DDED8
+runtime/src/hle/os/os_cache.cpp:100 PPC_NATIVE_OVERRIDE_VOID 801A16B8 DCStoreRangeNoSync -> DCStoreRangeNoSync @ 803DDF04
+runtime/src/hle/os/os_cache.cpp:223 PPC_NATIVE_OVERRIDE_VOID 801a15ec DCEnable -> DCEnable @ 803DDE38
+runtime/src/hle/os/os_cache.cpp:224 PPC_NATIVE_OVERRIDE_VOID 801a16e4 DCZeroRange -> DCZeroRange @ 803DDF30
+runtime/src/hle/os/os_cache.cpp:225 PPC_NATIVE_OVERRIDE_VOID 801a1710 ICInvalidateRange -> ICInvalidateRange @ 803DDF5C
+runtime/src/hle/os/os_cache.cpp:226 PPC_NATIVE_OVERRIDE_VOID 801a1744 ICFlashInvalidate -> ICFlashInvalidate @ 803DDF90
+runtime/src/hle/os/os_cache.cpp:227 PPC_NATIVE_OVERRIDE_VOID 801a1754 ICEnable -> ICEnable @ 803DDFA0
+runtime/src/hle/os/os_cache.cpp:228 PPC_NATIVE_OVERRIDE_VOID 801a1768 __LCEnable -> __LCEnable @ 803DDFB4
+runtime/src/hle/os/os_cache.cpp:229 PPC_NATIVE_OVERRIDE_VOID 801a1834 LCEnable -> LCEnable @ 803DE080
+runtime/src/hle/os/os_cache.cpp:230 PPC_NATIVE_OVERRIDE_VOID 801a186c LCDisable -> LCDisable @ 803DE0B8
+runtime/src/hle/os/os_cache.cpp:232 PPC_NATIVE_OVERRIDE_VOID 801a18b8 LCStoreBlocks -> LCStoreBlocks @ 803DE0E0
+runtime/src/hle/os/os_cache.cpp:233 PPC_NATIVE_OVERRIDE 801a18dc LCStoreData -> LCStoreData @ 803DE104
+runtime/src/hle/os/os_cache.cpp:235 PPC_NATIVE_OVERRIDE_VOID 801a1988 LCQueueWait -> LCQueueWait @ 803DE1A4
+runtime/src/hle/os/os_cache.cpp:236 PPC_NATIVE_OVERRIDE_VOID 801a1ae4 OS::__CacheInit -> __OSCacheInit @ 803DE300
+runtime/src/hle/os/os_context.cpp:80 PPC_NATIVE_OVERRIDE_VOID 801A2098 OS::ClearContext -> OSClearContext @ 803DE8B4
+runtime/src/hle/os/os_context.cpp:81 PPC_NATIVE_OVERRIDE_VOID 801A1E70 OS::SetCurrentContext -> OSSetCurrentContext @ 803DE68C
+runtime/src/hle/os/os_context.cpp:82 REGISTER_NATIVE_FUNCTION 801A98B0 OS::GetCurrentThread -> OSGetCurrentThread @ 803E4A94
+runtime/src/hle/os/os_context.cpp:167 PPC_NATIVE_OVERRIDE_VOID 801A1F58 OS::LoadContext -> OSLoadContext @ 803DE774
+runtime/src/hle/os/os_init.cpp:28 REGISTER_NATIVE_FUNCTION_AS 801A961C OS::__ThreadInit -> __OSThreadInit @ 803E4800
+runtime/src/hle/os/os_init.cpp:81 REGISTER_NATIVE_FUNCTION_AS 801A4EC4 OS::Fatal -> OSFatal @ 803E0B44
+runtime/src/hle/os/os_init.cpp:108 PPC_NATIVE_OVERRIDE_VOID 801301B4 GKI_delay -> GKI_delay @ 8033E59C
+runtime/src/hle/os/os_init.cpp:109 PPC_NATIVE_OVERRIDE 8013A300 BTM_IsDeviceUp -> BTM_IsDeviceUp @ 80348FC0
+runtime/src/hle/os/os_init.cpp:136 REGISTER_NATIVE_FUNCTION 801B2DE0 SIInit -> SIInit @ 803EBB64
+runtime/src/hle/os/os_init.cpp:137 PPC_NATIVE_OVERRIDE_VOID 801B3ACC SISetSamplingRate -> SISetSamplingRate @ 803EC850
+runtime/src/hle/os/os_init.cpp:148 PPC_NATIVE_OVERRIDE 801A7DFC OS::__InitMemoryProtection -> __OSInitMemoryProtection @ 803E3168
+runtime/src/hle/os/os_init.cpp:169 PPC_NATIVE_OVERRIDE 8019F33C OS::GetConsoleType -> OSGetConsoleType @ 803DBD50
+runtime/src/hle/os/os_init.cpp:185 PPC_NATIVE_OVERRIDE 801A8A50 OS::GetResetCode -> OSGetResetCode @ 803E3B2C
+runtime/src/hle/os/os_init.cpp:226 PPC_NATIVE_OVERRIDE 801AB848 OS::__InitSTM -> __OSInitSTM @ 803E640C
+runtime/src/hle/os/os_init.cpp:234 PPC_NATIVE_OVERRIDE_VOID 801A04A0 OS::__PSInit -> __OSPSInit @ 803DCE10
+runtime/src/hle/os/os_init.cpp:243 PPC_NATIVE_OVERRIDE_VOID 80006348 __init_hardware -> __init_hardware @ 800042E0
+runtime/src/hle/os/os_init.cpp:255 PPC_NATIVE_OVERRIDE_VOID 8012e574 PPCMfhid0 -> PPCMfhid0 @ 8033C968
+runtime/src/hle/os/os_init.cpp:258 PPC_NATIVE_OVERRIDE_VOID 8012e57c PPCMthid0 -> PPCMthid0 @ 8033C970
+runtime/src/hle/os/os_init.cpp:271 PPC_NATIVE_OVERRIDE_VOID 8012E594 PPCMtdec -> PPCMtdec @ 8033C988
+runtime/src/hle/os/os_init.cpp:279 PPC_NATIVE_OVERRIDE_VOID 8012e59c PPCSync -> PPCSync @ 8033C990
+runtime/src/hle/os/os_init.cpp:282 PPC_NATIVE_OVERRIDE_VOID 8012e5b8 PPCMtmmcr0 -> PPCMtmmcr0 @ 8033C9AC
+runtime/src/hle/os/os_init.cpp:285 PPC_NATIVE_OVERRIDE_VOID 8012e5c0 PPCMtmmcr1 -> PPCMtmmcr1 @ 8033C9B4
+runtime/src/hle/os/os_init.cpp:288 PPC_NATIVE_OVERRIDE_VOID 8012e5c8 PPCMtpmc1 -> PPCMtpmc1 @ 8033C9BC
+runtime/src/hle/os/os_init.cpp:291 PPC_NATIVE_OVERRIDE_VOID 8012e5d0 PPCMtpmc2 -> PPCMtpmc2 @ 8033C9C4
+runtime/src/hle/os/os_init.cpp:294 PPC_NATIVE_OVERRIDE_VOID 8012e5d8 PPCMtpmc3 -> PPCMtpmc3 @ 8033C9CC
+runtime/src/hle/os/os_init.cpp:297 PPC_NATIVE_OVERRIDE_VOID 8012e5e0 PPCMtpmc4 -> PPCMtpmc4 @ 8033C9D4
+runtime/src/hle/os/os_init.cpp:314 REGISTER_TRANSLATED_FUNCTION 8012e630 PPCMfhid2 -> PPCMfhid2 @ 8033CA24
+runtime/src/hle/os/os_init.cpp:326 PPC_NATIVE_OVERRIDE_VOID 8012e638 PPCMthid2 -> PPCMthid2 @ 8033CA2C
+runtime/src/hle/os/os_init.cpp:334 PPC_NATIVE_OVERRIDE_VOID 8012e64c PPCMtwpar -> PPCMtwpar @ 8033CA34
+runtime/src/hle/os/os_init.cpp:337 PPC_NATIVE_OVERRIDE_VOID 8012e654 PPCDisableSpeculation -> PPCDisableSpeculation @ 8033CA3C
+runtime/src/hle/os/os_init.cpp:340 PPC_NATIVE_OVERRIDE_VOID 8012e684 PPCMthid4 -> PPCMthid4 @ 8033CA6C
+runtime/src/hle/os/os_interrupt.cpp:236 PPC_NATIVE_OVERRIDE 801A65AC OS::DisableInterrupts -> OSDisableInterrupts @ 803E2064
+runtime/src/hle/os/os_interrupt.cpp:237 PPC_NATIVE_OVERRIDE 801A65C0 OS::EnableInterrupts -> OSEnableInterrupts @ 803E2078
+runtime/src/hle/os/os_interrupt.cpp:238 PPC_NATIVE_OVERRIDE 801A65D4 OS::RestoreInterrupts -> OSRestoreInterrupts @ 803E208C
+runtime/src/hle/os/os_interrupt.cpp:239 PPC_NATIVE_OVERRIDE 801A661C OS::__InterruptInit -> __OSInterruptInit @ 803E20D4
+runtime/src/hle/os/os_interrupt.cpp:240 PPC_NATIVE_OVERRIDE 801A66E0 SetInterruptMask -> SetInterruptMask @ 803E2198
+runtime/src/hle/os/os_interrupt.cpp:241 PPC_NATIVE_OVERRIDE 801A00E0 OS::ExceptionInit -> OSExceptionInit @ 803DCA50
+runtime/src/hle/os/os_interrupt.cpp:242 PPC_NATIVE_OVERRIDE 80168FA0 EXIInit -> EXIInit @ 80373AC8
+runtime/src/hle/os/os_interrupt.cpp:243 REGISTER_NATIVE_FUNCTION 801A65F8 OS::__SetInterruptHandler -> __OSSetInterruptHandler @ 803E20B0
+runtime/src/hle/os/os_interrupt.cpp:244 REGISTER_NATIVE_FUNCTION 801A69BC OS::__UnmaskInterrupts -> __OSUnmaskInterrupts @ 803E2474
+runtime/src/hle/os/os_interrupt.cpp:275 PPC_NATIVE_OVERRIDE 801A693C OS::__MaskInterrupts -> __OSMaskInterrupts @ 803E23F4
+runtime/src/hle/os/os_interrupt.cpp:312 PPC_NATIVE_OVERRIDE 801689D0 RVL::EXISelect -> EXISelect @ 803734F8
+runtime/src/hle/os/os_interrupt.cpp:313 PPC_NATIVE_OVERRIDE 80168B00 RVL::EXIDeselect -> EXIDeselect @ 80373628
+runtime/src/hle/os/os_interrupt.cpp:327 PPC_NATIVE_OVERRIDE_VOID 80167E78 SetExiInterruptMask -> SetExiInterruptMask @ 803729A0
+runtime/src/hle/os/os_interrupt.cpp:444 PPC_NATIVE_OVERRIDE 801AB75C OS::SetPowerCallback -> OSSetPowerCallback @ 803E6350
+runtime/src/hle/os/os_interrupt.cpp:446 PPC_NATIVE_OVERRIDE 80167F68 RVL::EXIImm -> EXIImm @ 80372A90
+runtime/src/hle/os/os_interrupt.cpp:447 PPC_NATIVE_OVERRIDE 80168288 RVL::EXIDma -> EXIDma @ 80372DB0
+runtime/src/hle/os/os_interrupt.cpp:448 PPC_NATIVE_OVERRIDE 80168380 RVL::EXISync -> EXISync @ 80372EA8
+runtime/src/hle/os/os_interrupt.cpp:449 PPC_NATIVE_OVERRIDE 80169260 RVL::EXIUnlock -> EXIUnlock @ 80373D88
+runtime/src/hle/os/os_interrupt.cpp:479 PPC_NATIVE_OVERRIDE_VOID 80193020 IPCWriteReg -> IPCWriteReg @ 803CFC44
+runtime/src/hle/os/os_interrupt.cpp:480 PPC_NATIVE_OVERRIDE 80193010 IPCReadReg -> IPCReadReg @ 803CFC34
+runtime/src/hle/os/os_interrupt.cpp:506 PPC_NATIVE_OVERRIDE 80193478 IPCCltInit -> IPCCltInit @ 803D00A8
+runtime/src/hle/os/os_message.cpp:42 REGISTER_NATIVE_FUNCTION 801A72FC OS::InitMessageQueue -> OSInitMessageQueue @ 803E2800
+runtime/src/hle/os/os_message.cpp:168 REGISTER_NATIVE_FUNCTION 801A735C OS::SendMessage -> OSSendMessage @ 803E2860
+runtime/src/hle/os/os_message.cpp:196 REGISTER_NATIVE_FUNCTION 801A7424 OS::ReceiveMessage -> OSReceiveMessage @ 803E2928
+runtime/src/hle/os/os_report.cpp:205 PPC_NATIVE_OVERRIDE_VOID 801A25D0 OS::Report -> OSReport @ 803DECC0
+runtime/src/hle/os/os_reset.cpp:55 PPC_NATIVE_OVERRIDE_VOID 8012E5A4 PPCHalt -> PPCHalt @ 8033C998
+runtime/src/hle/os/os_reset.cpp:118 PPC_NATIVE_OVERRIDE_VOID 801A2660 OS::Panic -> OSPanic @ 803DED50
+runtime/src/hle/os/os_reset.cpp:134 PPC_NATIVE_OVERRIDE 801A8A80 OS::ResetSystem -> OSResetSystem @ 803E3B5C
+runtime/src/hle/os/os_reset.cpp:153 PPC_NATIVE_OVERRIDE 801AE58C exit -> exit @ 803E7AD4
+runtime/src/hle/os/os_scheduler.cpp:377 PPC_NATIVE_OVERRIDE_VOID 801A9C08 SelectThread -> SelectThread @ 803E4DC0
+runtime/src/hle/os/os_scheduler.cpp:464 PPC_NATIVE_OVERRIDE_VOID 801AAAA4 OS::WakeupThread -> OSWakeupThread @ 803E5A40
+runtime/src/hle/os/os_scheduler.cpp:516 PPC_NATIVE_OVERRIDE_VOID 801A7EE4 OS::LockMutex -> OSLockMutex @ 803E3250
+runtime/src/hle/os/os_scheduler.cpp:562 PPC_NATIVE_OVERRIDE_VOID 801A7FC0 OS::UnlockMutex -> OSUnlockMutex @ 803E332C
+runtime/src/hle/os/os_sleep.cpp:490 PPC_NATIVE_OVERRIDE_VOID 801AA9B8 OS::SleepThread -> OSSleepThread @ 803E5954
+runtime/src/hle/os/os_thread.cpp:401 PPC_NATIVE_OVERRIDE_VOID 801A9E84 OS::CreateThread -> OSCreateThread @ 803E5000
+runtime/src/hle/os/os_thread.cpp:427 PPC_NATIVE_OVERRIDE_VOID 801AA0F0 RVL::OS::ExitThread -> OSExitThread @ 803E526C
+runtime/src/hle/os/os_thread.cpp:469 PPC_NATIVE_OVERRIDE_VOID 801AA1D4 OS::CancelThread -> OSCancelThread @ 803E5350
+runtime/src/hle/os/os_thread.cpp:717 PPC_NATIVE_OVERRIDE_VOID 801AA58C OS::ResumeThread -> OSResumeThread @ 803E5528
+runtime/src/hle/os/os_time.cpp:58 PPC_NATIVE_OVERRIDE_VOID 801AAD5C OS::GetTime -> OSGetTime @ 803E5C20
+runtime/src/hle/os/os_time.cpp:85 PPC_NATIVE_OVERRIDE 801AAD7C OS::__GetSystemTime -> __OSGetSystemTime @ 803E5C40
+runtime/src/hle/sc.cpp:49 PPC_NATIVE_OVERRIDE 801B0220 SCCheckStatus -> SCCheckStatus @ 803E9458
+runtime/src/hle/sc.cpp:58 PPC_NATIVE_OVERRIDE 801B1BE4 SCGetAspectRatio -> SCGetAspectRatio @ 803EAD1C
+runtime/src/hle/sc.cpp:80 PPC_NATIVE_OVERRIDE 801B23A0 SCGetProductArea -> SCGetProductArea @ 803EB24C
+runtime/src/hle/storage/dvd.cpp:851 PPC_NATIVE_OVERRIDE_VOID 8015EA1C DVD::Init -> DVDInit @ 8036C088
+runtime/src/hle/storage/dvd.cpp:920 PPC_NATIVE_OVERRIDE 8015E834 DVDReadPrio -> DVDReadPrio @ 8036BEA0
+runtime/src/hle/storage/dvd.cpp:937 PPC_NATIVE_OVERRIDE 8015E74C DVD::ReadAsyncPrio -> DVDReadAsyncPrio @ 8036BDB8
+runtime/src/hle/storage/dvd.cpp:1002 PPC_NATIVE_OVERRIDE 801628CC DVD::ReadAbsAsyncPrio -> DVDReadAbsAsyncPrio @ 8036F9B8
+runtime/src/hle/storage/dvd.cpp:1017 PPC_NATIVE_OVERRIDE 80164848 DVD::LowInit -> DVDLowInit @ 80370DB8
+runtime/src/hle/storage/dvd.cpp:1030 PPC_NATIVE_OVERRIDE 80165A30 DVD::LowInquiry -> DVDLowInquiry @ 80371898
+runtime/src/hle/storage/dvd.cpp:1042 PPC_NATIVE_OVERRIDE 80164AAC DVD::LowReadDiskID -> DVDLowReadDiskID @ 8037101C
+runtime/src/hle/storage/dvd.cpp:1103 PPC_NATIVE_OVERRIDE 80166330 DVD::LowRead -> DVDLowRead @ 80372004
+runtime/src/hle/storage/dvd.cpp:1109 PPC_NATIVE_OVERRIDE 80165708 DVD::LowUnencryptedRead -> DVDLowUnencryptedRead @ 80371570
+runtime/src/hle/storage/dvd.cpp:1119 PPC_NATIVE_OVERRIDE 80166964 DVD::LowClearCoverInterrupt -> DVDLowClearCoverInterrupt @ 803724C4
+runtime/src/hle/storage/nand_api.cpp:93 PPC_NATIVE_OVERRIDE 8019E18C NAND::Init -> NANDInit @ 803DAF30
+runtime/src/hle/storage/nand_api.cpp:119 PPC_NATIVE_OVERRIDE 8019EAD0 NAND::Check -> NANDCheck @ 803DBAB4
+runtime/src/hle/storage/nand_api.cpp:207 PPC_NATIVE_OVERRIDE 8019C800 NAND::Open -> NANDOpen @ 803DA640
+runtime/src/hle/storage/nand_api.cpp:239 PPC_NATIVE_OVERRIDE 8019CA80 NAND::Close -> NANDClose @ 803DA8C0
+runtime/src/hle/storage/nand_api.cpp:259 PPC_NATIVE_OVERRIDE 8019B7A4 NAND::Read -> NANDRead @ 803D9D4C
+runtime/src/hle/storage/nand_api.cpp:280 PPC_NATIVE_OVERRIDE 8019B884 NAND::Write -> NANDWrite @ 803D9E2C
+runtime/src/hle/storage/nand_api.cpp:298 PPC_NATIVE_OVERRIDE 8019B964 NAND::Seek -> NANDSeek @ 803D9F0C
+runtime/src/hle/storage/nand_api.cpp:339 PPC_NATIVE_OVERRIDE 8019B43C NAND::Create -> NANDCreate @ 803D9AF0
+runtime/src/hle/storage/nand_api.cpp:359 PPC_NATIVE_OVERRIDE 8019B59C NAND::Delete -> NANDDelete @ 803D9BDC
+runtime/src/hle/storage/nand_api.cpp:574 PPC_NATIVE_OVERRIDE 8019E770 NAND::GetType -> NANDGetType @ 803DB63C
+runtime/src/hle/storage/nand_async.cpp:127 PPC_NATIVE_OVERRIDE 8019C918 NAND::OpenAsync -> NANDOpenAsync @ 803DA758
+runtime/src/hle/storage/nand_async.cpp:134 PPC_NATIVE_OVERRIDE 8019CAEC NAND::CloseAsync -> NANDCloseAsync @ 803DA92C
+runtime/src/hle/storage/nand_async.cpp:141 PPC_NATIVE_OVERRIDE 8019B80C NAND::ReadAsync -> NANDReadAsync @ 803D9DB4
+runtime/src/hle/storage/nand_async.cpp:148 PPC_NATIVE_OVERRIDE 8019B8EC NAND::WriteAsync -> NANDWriteAsync @ 803D9E94
+runtime/src/hle/storage/nand_async.cpp:155 PPC_NATIVE_OVERRIDE 8019BA04 NAND::SeekAsync -> NANDSeekAsync @ 803D9FAC
+runtime/src/hle/storage/nand_async.cpp:176 PPC_NATIVE_OVERRIDE 8019C990 NAND::Private::OpenAsync -> NANDPrivateOpenAsync @ 803DA7D0
+runtime/src/hle/storage/nand_async.cpp:199 PPC_NATIVE_OVERRIDE 8019B524 NAND::Private::CreateAsync -> NANDPrivateCreateAsync @ 803D9B64
+runtime/src/hle/storage/nand_async.cpp:206 PPC_NATIVE_OVERRIDE 8019BCC8 NAND::Private::CreateDirAsync -> NANDPrivateCreateDirAsync @ 803DA188
+runtime/src/hle/storage/nand_async.cpp:213 PPC_NATIVE_OVERRIDE 8019B6E4 NAND::Private::DeleteAsync -> NANDPrivateDeleteAsync @ 803D9C8C
+runtime/src/hle/storage/nand_async.cpp:220 PPC_NATIVE_OVERRIDE 8019C448 NAND::Private::GetStatusAsync -> NANDPrivateGetStatusAsync @ 803DA4A8
+runtime/src/hle/storage/nand_async.cpp:227 PPC_NATIVE_OVERRIDE 8019E7B4 NAND::Private::GetTypeAsync -> NANDPrivateGetTypeAsync @ 803DB730
+runtime/src/hle/storage/nand_isfs.cpp:429 PPC_NATIVE_OVERRIDE 801938F8 IOS::Open -> IOS_Open @ 803D04C0
+runtime/src/hle/storage/nand_isfs.cpp:465 PPC_NATIVE_OVERRIDE 80193AD8 IOS::Close -> IOS_Close @ 803D06A0
+runtime/src/hle/storage/nand_isfs.cpp:489 PPC_NATIVE_OVERRIDE 80193C80 IOS::Read -> IOS_Read @ 803D0848
+runtime/src/hle/storage/nand_isfs.cpp:514 PPC_NATIVE_OVERRIDE 80193E88 IOS::Write -> IOS_Write @ 803D0A50
+runtime/src/hle/storage/nand_isfs.cpp:531 PPC_NATIVE_OVERRIDE 80194070 IOS::Seek -> IOS_Seek @ 803D0C38
+runtime/src/hle/storage/nand_isfs.cpp:820 PPC_NATIVE_OVERRIDE_VOID 80194290 IOS::Ioctl -> IOS_Ioctl @ 803D0E58
+runtime/src/hle/storage/nand_isfs.cpp:950 REGISTER_NATIVE_FUNCTION_AS 80169BCC ISFS::OpenLib -> ISFS_OpenLib @ 803746F4
+runtime/src/hle/storage/nand_isfs.cpp:1149 PPC_NATIVE_OVERRIDE_VOID 801945E0 IOS::Ioctlv -> IOS_Ioctlv @ 803D11A8
+runtime/src/hle/vi.cpp:639 PPC_NATIVE_OVERRIDE_VOID 801B94A4 VIInit -> VIInit @ 803EE928
+runtime/src/hle/vi.cpp:645 PPC_NATIVE_OVERRIDE_VOID 801B9294 __VIInit -> __VIInit @ 803EE718
+runtime/src/hle/vi.cpp:688 PPC_NATIVE_OVERRIDE_VOID 801B90F4 VISetPreRetraceCallback -> VISetPreRetraceCallback @ 803EE588
+runtime/src/hle/vi.cpp:706 PPC_NATIVE_OVERRIDE_VOID 801B9138 VISetPostRetraceCallback -> VISetPostRetraceCallback @ 803EE5CC
+runtime/src/hle/vi.cpp:716 PPC_NATIVE_OVERRIDE_VOID 801BAD38 VIGetDTVStatus -> VIGetDTVStatus @ 803F01E8
+runtime/src/hle/vi.cpp:758 PPC_NATIVE_OVERRIDE_VOID 801B9F6C VIConfigure -> VIConfigure @ 803EF30C
+runtime/src/hle/vi.cpp:795 PPC_NATIVE_OVERRIDE_VOID 801BA9A4 VIFlush -> VIFlush @ 803EFDF4
+runtime/src/hle/vi.cpp:810 PPC_NATIVE_OVERRIDE_VOID 801BAAB8 VISetNextFrameBuffer -> VISetNextFrameBuffer @ 803EFF08
+runtime/src/hle/vi.cpp:837 PPC_NATIVE_OVERRIDE_VOID 801BAB2C VISetBlack -> VISetBlack @ 803EFF7C
+runtime/src/hle/vi.cpp:850 PPC_NATIVE_OVERRIDE_VOID 801BABA4 VIGetRetraceCount -> VIGetRetraceCount @ 803EFFF4
+runtime/src/hle/vi.cpp:863 PPC_NATIVE_OVERRIDE_VOID 801BABAC VIGetNextField -> VIGetNextField @ 803EFFFC
+runtime/src/hle/vi.cpp:886 PPC_NATIVE_OVERRIDE_VOID 801BAC48 VIGetCurrentLine -> VIGetCurrentLine @ 803F0098
+runtime/src/hle/vi.cpp:933 PPC_NATIVE_OVERRIDE_VOID 801B99EC VIWaitForRetrace -> VIWaitForRetrace @ 803EEE70
+
+== DISABLED HOOKS (no Castaway equivalent found) ==
+runtime/src/hle/audio/audio.cpp:304 PPC_NATIVE_OVERRIDE 80124084 AIGetDMALength
+runtime/src/hle/audio/audio.cpp:312 PPC_NATIVE_OVERRIDE 8012409C AIGetDSPSampleRate
+runtime/src/hle/audio/audio.cpp:325 PPC_NATIVE_OVERRIDE_VOID 800A35E0 nw4r::snd::SoundPlayer::SetVolume
+runtime/src/hle/audio/ax_effects.cpp:374 REGISTER_NATIVE_FUNCTION_AS 8012B830 AXFXReverbStdExpCallback
+runtime/src/hle/egg_decomp.cpp:72 PPC_NATIVE_OVERRIDE 80218C2C EGG::Decomp::decodeSZS
+runtime/src/hle/esp.cpp:57 PPC_NATIVE_OVERRIDE 801671d0 ESP_InitLib
+runtime/src/hle/esp.cpp:65 PPC_NATIVE_OVERRIDE 80167224 ESP_CloseLib
+runtime/src/hle/esp.cpp:83 PPC_NATIVE_OVERRIDE 8016799c ESP_GetTitleId
+runtime/src/hle/esp.cpp:118 PPC_NATIVE_OVERRIDE 80167904 ESP_GetDataDir
+runtime/src/hle/gx/gx_dl.cpp:1503 REGISTER_NATIVE_FUNCTION 800847C0 nw4r::lyt::detail::DrawQuad
+runtime/src/hle/gx/gx_dl.cpp:1521 REGISTER_NATIVE_FUNCTION 80084D20 nw4r::lyt::detail::DrawQuad
+runtime/src/hle/gx/gx_egg.cpp:71 PPC_NATIVE_OVERRIDE_VOID 8021b344 EGG::DrawGX::SetVtxState_switch
+runtime/src/hle/gx/gx_egg.cpp:72 PPC_NATIVE_OVERRIDE_VOID 8021b688 None
+runtime/src/hle/gx/gx_egg.cpp:111 PPC_NATIVE_OVERRIDE_VOID 8022e2bc EGG::LightTexture::SetupTevFinish
+runtime/src/hle/gx/gx_egg.cpp:122 PPC_NATIVE_OVERRIDE_VOID 8020FF9C EGG::AsyncDisplay::endRender
+runtime/src/hle/gx/gx_fatal_stubs.cpp:41 GX_FATAL_STUB 8016d3c0 GX::SetVtxDesc_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:41 PPC_NATIVE_OVERRIDE_VOID 8016d3c0 GX::SetVtxDesc_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:42 GX_FATAL_STUB 8016d3c4 GX::SetVtxDesc_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:42 PPC_NATIVE_OVERRIDE_VOID 8016d3c4 GX::SetVtxDesc_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:43 GX_FATAL_STUB 8016d3d8 GX::SetVtxDesc_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:43 PPC_NATIVE_OVERRIDE_VOID 8016d3d8 GX::SetVtxDesc_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:44 GX_FATAL_STUB 8016d3ec GX::SetVtxDesc_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:44 PPC_NATIVE_OVERRIDE_VOID 8016d3ec GX::SetVtxDesc_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:45 GX_FATAL_STUB 8016d400 GX::SetVtxDesc_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:45 PPC_NATIVE_OVERRIDE_VOID 8016d400 GX::SetVtxDesc_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:46 GX_FATAL_STUB 8016d414 GX::SetVtxDesc_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:46 PPC_NATIVE_OVERRIDE_VOID 8016d414 GX::SetVtxDesc_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:47 GX_FATAL_STUB 8016d428 GX::SetVtxDesc_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:47 PPC_NATIVE_OVERRIDE_VOID 8016d428 GX::SetVtxDesc_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:48 GX_FATAL_STUB 8016d43c GX::SetVtxDesc_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:48 PPC_NATIVE_OVERRIDE_VOID 8016d43c GX::SetVtxDesc_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:49 GX_FATAL_STUB 8016d450 GX::SetVtxDesc_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:49 PPC_NATIVE_OVERRIDE_VOID 8016d450 GX::SetVtxDesc_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:50 GX_FATAL_STUB 8016d464 GX::SetVtxDesc_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:50 PPC_NATIVE_OVERRIDE_VOID 8016d464 GX::SetVtxDesc_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:51 GX_FATAL_STUB 8016d478 GX::SetVtxDesc_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:51 PPC_NATIVE_OVERRIDE_VOID 8016d478 GX::SetVtxDesc_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:52 GX_FATAL_STUB 8016d48c GX::SetVtxDesc_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:52 PPC_NATIVE_OVERRIDE_VOID 8016d48c GX::SetVtxDesc_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:53 GX_FATAL_STUB 8016d4c0 GX::SetVtxDesc_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:53 PPC_NATIVE_OVERRIDE_VOID 8016d4c0 GX::SetVtxDesc_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:54 GX_FATAL_STUB 8016d4f4 GX::SetVtxDesc_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:54 PPC_NATIVE_OVERRIDE_VOID 8016d4f4 GX::SetVtxDesc_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:55 GX_FATAL_STUB 8016d508 GX::SetVtxDesc_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:55 PPC_NATIVE_OVERRIDE_VOID 8016d508 GX::SetVtxDesc_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:56 GX_FATAL_STUB 8016d51c GX::SetVtxDesc_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:56 PPC_NATIVE_OVERRIDE_VOID 8016d51c GX::SetVtxDesc_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:57 GX_FATAL_STUB 8016d530 GX::SetVtxDesc_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:57 PPC_NATIVE_OVERRIDE_VOID 8016d530 GX::SetVtxDesc_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:58 GX_FATAL_STUB 8016d544 GX::SetVtxDesc_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:58 PPC_NATIVE_OVERRIDE_VOID 8016d544 GX::SetVtxDesc_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:59 GX_FATAL_STUB 8016d558 GX::SetVtxDesc_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:59 PPC_NATIVE_OVERRIDE_VOID 8016d558 GX::SetVtxDesc_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:60 GX_FATAL_STUB 8016d56c GX::SetVtxDesc_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:60 PPC_NATIVE_OVERRIDE_VOID 8016d56c GX::SetVtxDesc_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:61 GX_FATAL_STUB 8016d580 GX::SetVtxDesc_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:61 PPC_NATIVE_OVERRIDE_VOID 8016d580 GX::SetVtxDesc_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:62 GX_FATAL_STUB 8016d594 GX::SetVtxDesc_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:62 PPC_NATIVE_OVERRIDE_VOID 8016d594 GX::SetVtxDesc_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:63 GX_FATAL_STUB 8016d5a8 GX::SetVtxDesc_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:63 PPC_NATIVE_OVERRIDE_VOID 8016d5a8 GX::SetVtxDesc_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:64 GX_FATAL_STUB 8016d5b8 GX::SetVtxDesc_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:64 PPC_NATIVE_OVERRIDE_VOID 8016d5b8 GX::SetVtxDesc_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:68 GX_FATAL_STUB 8016da0c GX::GetVtxDesc_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:68 PPC_NATIVE_OVERRIDE_VOID 8016da0c GX::GetVtxDesc_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:69 GX_FATAL_STUB 8016da10 GX::GetVtxDesc_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:69 PPC_NATIVE_OVERRIDE_VOID 8016da10 GX::GetVtxDesc_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:70 GX_FATAL_STUB 8016da20 GX::GetVtxDesc_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:70 PPC_NATIVE_OVERRIDE_VOID 8016da20 GX::GetVtxDesc_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:71 GX_FATAL_STUB 8016da30 GX::GetVtxDesc_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:71 PPC_NATIVE_OVERRIDE_VOID 8016da30 GX::GetVtxDesc_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:72 GX_FATAL_STUB 8016da40 GX::GetVtxDesc_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:72 PPC_NATIVE_OVERRIDE_VOID 8016da40 GX::GetVtxDesc_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:73 GX_FATAL_STUB 8016da50 GX::GetVtxDesc_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:73 PPC_NATIVE_OVERRIDE_VOID 8016da50 GX::GetVtxDesc_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:74 GX_FATAL_STUB 8016da60 GX::GetVtxDesc_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:74 PPC_NATIVE_OVERRIDE_VOID 8016da60 GX::GetVtxDesc_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:75 GX_FATAL_STUB 8016da70 GX::GetVtxDesc_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:75 PPC_NATIVE_OVERRIDE_VOID 8016da70 GX::GetVtxDesc_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:76 GX_FATAL_STUB 8016da80 GX::GetVtxDesc_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:76 PPC_NATIVE_OVERRIDE_VOID 8016da80 GX::GetVtxDesc_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:77 GX_FATAL_STUB 8016da90 GX::GetVtxDesc_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:77 PPC_NATIVE_OVERRIDE_VOID 8016da90 GX::GetVtxDesc_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:78 GX_FATAL_STUB 8016daa0 GX::GetVtxDesc_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:78 PPC_NATIVE_OVERRIDE_VOID 8016daa0 GX::GetVtxDesc_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:79 GX_FATAL_STUB 8016dab0 GX::GetVtxDesc_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:79 PPC_NATIVE_OVERRIDE_VOID 8016dab0 GX::GetVtxDesc_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:80 GX_FATAL_STUB 8016dad4 GX::GetVtxDesc_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:80 PPC_NATIVE_OVERRIDE_VOID 8016dad4 GX::GetVtxDesc_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:81 GX_FATAL_STUB 8016daf8 GX::GetVtxDesc_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:81 PPC_NATIVE_OVERRIDE_VOID 8016daf8 GX::GetVtxDesc_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:82 GX_FATAL_STUB 8016db08 GX::GetVtxDesc_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:82 PPC_NATIVE_OVERRIDE_VOID 8016db08 GX::GetVtxDesc_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:83 GX_FATAL_STUB 8016db18 GX::GetVtxDesc_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:83 PPC_NATIVE_OVERRIDE_VOID 8016db18 GX::GetVtxDesc_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:84 GX_FATAL_STUB 8016db28 GX::GetVtxDesc_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:84 PPC_NATIVE_OVERRIDE_VOID 8016db28 GX::GetVtxDesc_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:85 GX_FATAL_STUB 8016db38 GX::GetVtxDesc_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:85 PPC_NATIVE_OVERRIDE_VOID 8016db38 GX::GetVtxDesc_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:86 GX_FATAL_STUB 8016db48 GX::GetVtxDesc_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:86 PPC_NATIVE_OVERRIDE_VOID 8016db48 GX::GetVtxDesc_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:87 GX_FATAL_STUB 8016db58 GX::GetVtxDesc_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:87 PPC_NATIVE_OVERRIDE_VOID 8016db58 GX::GetVtxDesc_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:88 GX_FATAL_STUB 8016db68 GX::GetVtxDesc_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:88 PPC_NATIVE_OVERRIDE_VOID 8016db68 GX::GetVtxDesc_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:89 GX_FATAL_STUB 8016db78 GX::GetVtxDesc_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:89 PPC_NATIVE_OVERRIDE_VOID 8016db78 GX::GetVtxDesc_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:90 GX_FATAL_STUB 8016db88 GX::GetVtxDesc_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:90 PPC_NATIVE_OVERRIDE_VOID 8016db88 GX::GetVtxDesc_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:91 GX_FATAL_STUB 8016db98 GX::GetVtxDesc_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:91 PPC_NATIVE_OVERRIDE_VOID 8016db98 GX::GetVtxDesc_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:93 GX_FATAL_STUB 8016dc94 GX::SetVtxAttrFmt_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:93 PPC_NATIVE_OVERRIDE_VOID 8016dc94 GX::SetVtxAttrFmt_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:94 GX_FATAL_STUB 8016dc98 GX::SetVtxAttrFmt_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:94 PPC_NATIVE_OVERRIDE_VOID 8016dc98 GX::SetVtxAttrFmt_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:95 GX_FATAL_STUB 8016dcb0 GX::SetVtxAttrFmt_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:95 PPC_NATIVE_OVERRIDE_VOID 8016dcb0 GX::SetVtxAttrFmt_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:96 GX_FATAL_STUB 8016dcec GX::SetVtxAttrFmt_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:96 PPC_NATIVE_OVERRIDE_VOID 8016dcec GX::SetVtxAttrFmt_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:97 GX_FATAL_STUB 8016dd00 GX::SetVtxAttrFmt_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:97 PPC_NATIVE_OVERRIDE_VOID 8016dd00 GX::SetVtxAttrFmt_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:98 GX_FATAL_STUB 8016dd14 GX::SetVtxAttrFmt_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:98 PPC_NATIVE_OVERRIDE_VOID 8016dd14 GX::SetVtxAttrFmt_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:99 GX_FATAL_STUB 8016dd2c GX::SetVtxAttrFmt_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:99 PPC_NATIVE_OVERRIDE_VOID 8016dd2c GX::SetVtxAttrFmt_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:100 GX_FATAL_STUB 8016dd44 GX::SetVtxAttrFmt_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:100 PPC_NATIVE_OVERRIDE_VOID 8016dd44 GX::SetVtxAttrFmt_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:101 GX_FATAL_STUB 8016dd5c GX::SetVtxAttrFmt_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:101 PPC_NATIVE_OVERRIDE_VOID 8016dd5c GX::SetVtxAttrFmt_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:102 GX_FATAL_STUB 8016dd74 GX::SetVtxAttrFmt_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:102 PPC_NATIVE_OVERRIDE_VOID 8016dd74 GX::SetVtxAttrFmt_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:103 GX_FATAL_STUB 8016dd94 GX::SetVtxAttrFmt_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:103 PPC_NATIVE_OVERRIDE_VOID 8016dd94 GX::SetVtxAttrFmt_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:104 GX_FATAL_STUB 8016ddac GX::SetVtxAttrFmt_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:104 PPC_NATIVE_OVERRIDE_VOID 8016ddac GX::SetVtxAttrFmt_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:105 GX_FATAL_STUB 8016ddc4 GX::SetVtxAttrFmt_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:105 PPC_NATIVE_OVERRIDE_VOID 8016ddc4 GX::SetVtxAttrFmt_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:106 GX_FATAL_STUB 8016ddd8 GX::SetVtxAttrFmt_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:106 PPC_NATIVE_OVERRIDE_VOID 8016ddd8 GX::SetVtxAttrFmt_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:107 GX_FATAL_STUB 8016de48 GX::SetVtxAttrFmtv_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:107 PPC_NATIVE_OVERRIDE_VOID 8016de48 GX::SetVtxAttrFmtv_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:108 GX_FATAL_STUB 8016de4c GX::SetVtxAttrFmtv_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:108 PPC_NATIVE_OVERRIDE_VOID 8016de4c GX::SetVtxAttrFmtv_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:109 GX_FATAL_STUB 8016de64 GX::SetVtxAttrFmtv_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:109 PPC_NATIVE_OVERRIDE_VOID 8016de64 GX::SetVtxAttrFmtv_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:110 GX_FATAL_STUB 8016dea0 GX::SetVtxAttrFmtv_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:110 PPC_NATIVE_OVERRIDE_VOID 8016dea0 GX::SetVtxAttrFmtv_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:111 GX_FATAL_STUB 8016deb4 GX::SetVtxAttrFmtv_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:111 PPC_NATIVE_OVERRIDE_VOID 8016deb4 GX::SetVtxAttrFmtv_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:112 GX_FATAL_STUB 8016dec8 GX::SetVtxAttrFmtv_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:112 PPC_NATIVE_OVERRIDE_VOID 8016dec8 GX::SetVtxAttrFmtv_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:113 GX_FATAL_STUB 8016dee0 GX::SetVtxAttrFmtv_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:113 PPC_NATIVE_OVERRIDE_VOID 8016dee0 GX::SetVtxAttrFmtv_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:114 GX_FATAL_STUB 8016def8 GX::SetVtxAttrFmtv_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:114 PPC_NATIVE_OVERRIDE_VOID 8016def8 GX::SetVtxAttrFmtv_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:115 GX_FATAL_STUB 8016df10 GX::SetVtxAttrFmtv_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:115 PPC_NATIVE_OVERRIDE_VOID 8016df10 GX::SetVtxAttrFmtv_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:116 GX_FATAL_STUB 8016df28 GX::SetVtxAttrFmtv_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:116 PPC_NATIVE_OVERRIDE_VOID 8016df28 GX::SetVtxAttrFmtv_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:117 GX_FATAL_STUB 8016df48 GX::SetVtxAttrFmtv_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:117 PPC_NATIVE_OVERRIDE_VOID 8016df48 GX::SetVtxAttrFmtv_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:118 GX_FATAL_STUB 8016df60 GX::SetVtxAttrFmtv_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:118 PPC_NATIVE_OVERRIDE_VOID 8016df60 GX::SetVtxAttrFmtv_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:119 GX_FATAL_STUB 8016df78 GX::SetVtxAttrFmtv_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:119 PPC_NATIVE_OVERRIDE_VOID 8016df78 GX::SetVtxAttrFmtv_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:120 GX_FATAL_STUB 8016df8c GX::SetVtxAttrFmtv_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:120 PPC_NATIVE_OVERRIDE_VOID 8016df8c GX::SetVtxAttrFmtv_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:123 GX_FATAL_STUB 8016e078 GX::GetVtxAttrFmt_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:123 PPC_NATIVE_OVERRIDE_VOID 8016e078 GX::GetVtxAttrFmt_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:124 GX_FATAL_STUB 8016e07c GX::GetVtxAttrFmt_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:124 PPC_NATIVE_OVERRIDE_VOID 8016e07c GX::GetVtxAttrFmt_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:125 GX_FATAL_STUB 8016e0a4 GX::GetVtxAttrFmt_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:125 PPC_NATIVE_OVERRIDE_VOID 8016e0a4 GX::GetVtxAttrFmt_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:126 GX_FATAL_STUB 8016e118 GX::GetVtxAttrFmt_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:126 PPC_NATIVE_OVERRIDE_VOID 8016e118 GX::GetVtxAttrFmt_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:127 GX_FATAL_STUB 8016e13c GX::GetVtxAttrFmt_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:127 PPC_NATIVE_OVERRIDE_VOID 8016e13c GX::GetVtxAttrFmt_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:128 GX_FATAL_STUB 8016e160 GX::GetVtxAttrFmt_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:128 PPC_NATIVE_OVERRIDE_VOID 8016e160 GX::GetVtxAttrFmt_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:129 GX_FATAL_STUB 8016e188 GX::GetVtxAttrFmt_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:129 PPC_NATIVE_OVERRIDE_VOID 8016e188 GX::GetVtxAttrFmt_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:130 GX_FATAL_STUB 8016e1b0 GX::GetVtxAttrFmt_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:130 PPC_NATIVE_OVERRIDE_VOID 8016e1b0 GX::GetVtxAttrFmt_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:131 GX_FATAL_STUB 8016e1d8 GX::GetVtxAttrFmt_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:131 PPC_NATIVE_OVERRIDE_VOID 8016e1d8 GX::GetVtxAttrFmt_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:132 GX_FATAL_STUB 8016e200 GX::GetVtxAttrFmt_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:132 PPC_NATIVE_OVERRIDE_VOID 8016e200 GX::GetVtxAttrFmt_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:133 GX_FATAL_STUB 8016e228 GX::GetVtxAttrFmt_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:133 PPC_NATIVE_OVERRIDE_VOID 8016e228 GX::GetVtxAttrFmt_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:134 GX_FATAL_STUB 8016e250 GX::GetVtxAttrFmt_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:134 PPC_NATIVE_OVERRIDE_VOID 8016e250 GX::GetVtxAttrFmt_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:135 GX_FATAL_STUB 8016e278 GX::GetVtxAttrFmt_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:135 PPC_NATIVE_OVERRIDE_VOID 8016e278 GX::GetVtxAttrFmt_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:136 GX_FATAL_STUB 8016e2a0 GX::GetVtxAttrFmt_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:136 PPC_NATIVE_OVERRIDE_VOID 8016e2a0 GX::GetVtxAttrFmt_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:138 GX_FATAL_STUB 8016e3a4 GX::SetTexCoordGen2_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:138 PPC_NATIVE_OVERRIDE_VOID 8016e3a4 GX::SetTexCoordGen2_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:139 GX_FATAL_STUB 8016e3a8 GX::SetTexCoordGen2_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:139 PPC_NATIVE_OVERRIDE_VOID 8016e3a8 GX::SetTexCoordGen2_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:140 GX_FATAL_STUB 8016e3b4 GX::SetTexCoordGen2_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:140 PPC_NATIVE_OVERRIDE_VOID 8016e3b4 GX::SetTexCoordGen2_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:141 GX_FATAL_STUB 8016e3c0 GX::SetTexCoordGen2_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:141 PPC_NATIVE_OVERRIDE_VOID 8016e3c0 GX::SetTexCoordGen2_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:142 GX_FATAL_STUB 8016e3cc GX::SetTexCoordGen2_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:142 PPC_NATIVE_OVERRIDE_VOID 8016e3cc GX::SetTexCoordGen2_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:143 GX_FATAL_STUB 8016e3d8 GX::SetTexCoordGen2_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:143 PPC_NATIVE_OVERRIDE_VOID 8016e3d8 GX::SetTexCoordGen2_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:144 GX_FATAL_STUB 8016e3e0 GX::SetTexCoordGen2_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:144 PPC_NATIVE_OVERRIDE_VOID 8016e3e0 GX::SetTexCoordGen2_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:145 GX_FATAL_STUB 8016e3e8 GX::SetTexCoordGen2_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:145 PPC_NATIVE_OVERRIDE_VOID 8016e3e8 GX::SetTexCoordGen2_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:146 GX_FATAL_STUB 8016e3f0 GX::SetTexCoordGen2_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:146 PPC_NATIVE_OVERRIDE_VOID 8016e3f0 GX::SetTexCoordGen2_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:147 GX_FATAL_STUB 8016e3f8 GX::SetTexCoordGen2_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:147 PPC_NATIVE_OVERRIDE_VOID 8016e3f8 GX::SetTexCoordGen2_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:148 GX_FATAL_STUB 8016e400 GX::SetTexCoordGen2_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:148 PPC_NATIVE_OVERRIDE_VOID 8016e400 GX::SetTexCoordGen2_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:149 GX_FATAL_STUB 8016e408 GX::SetTexCoordGen2_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:149 PPC_NATIVE_OVERRIDE_VOID 8016e408 GX::SetTexCoordGen2_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:150 GX_FATAL_STUB 8016e410 GX::SetTexCoordGen2_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:150 PPC_NATIVE_OVERRIDE_VOID 8016e410 GX::SetTexCoordGen2_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:151 GX_FATAL_STUB 8016e418 GX::SetTexCoordGen2_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:151 PPC_NATIVE_OVERRIDE_VOID 8016e418 GX::SetTexCoordGen2_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:152 GX_FATAL_STUB 8016e420 GX::SetTexCoordGen2_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:152 PPC_NATIVE_OVERRIDE_VOID 8016e420 GX::SetTexCoordGen2_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:153 GX_FATAL_STUB 8016e424 GX::SetTexCoordGen2_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:153 PPC_NATIVE_OVERRIDE_VOID 8016e424 GX::SetTexCoordGen2_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:154 GX_FATAL_STUB 8016e514 GX::SetTexCoordGen2_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:154 PPC_NATIVE_OVERRIDE_VOID 8016e514 GX::SetTexCoordGen2_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:155 GX_FATAL_STUB 8016e518 GX::SetTexCoordGen2_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:155 PPC_NATIVE_OVERRIDE_VOID 8016e518 GX::SetTexCoordGen2_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:156 GX_FATAL_STUB 8016e528 GX::SetTexCoordGen2_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:156 PPC_NATIVE_OVERRIDE_VOID 8016e528 GX::SetTexCoordGen2_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:157 GX_FATAL_STUB 8016e538 GX::SetTexCoordGen2_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:157 PPC_NATIVE_OVERRIDE_VOID 8016e538 GX::SetTexCoordGen2_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:158 GX_FATAL_STUB 8016e548 GX::SetTexCoordGen2_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:158 PPC_NATIVE_OVERRIDE_VOID 8016e548 GX::SetTexCoordGen2_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:159 GX_FATAL_STUB 8016e558 GX::SetTexCoordGen2_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:159 PPC_NATIVE_OVERRIDE_VOID 8016e558 GX::SetTexCoordGen2_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:160 GX_FATAL_STUB 8016e568 GX::SetTexCoordGen2_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:160 PPC_NATIVE_OVERRIDE_VOID 8016e568 GX::SetTexCoordGen2_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:161 GX_FATAL_STUB 8016e578 GX::SetTexCoordGen2_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:161 PPC_NATIVE_OVERRIDE_VOID 8016e578 GX::SetTexCoordGen2_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:162 GX_FATAL_STUB 8016e588 None
+runtime/src/hle/gx/gx_fatal_stubs.cpp:162 PPC_NATIVE_OVERRIDE_VOID 8016e588 None
+runtime/src/hle/gx/gx_fatal_stubs.cpp:174 GX_FATAL_STUB 8016f414 __GX::SetGenMode
+runtime/src/hle/gx/gx_fatal_stubs.cpp:174 PPC_NATIVE_OVERRIDE_VOID 8016f414 __GX::SetGenMode
+runtime/src/hle/gx/gx_fatal_stubs.cpp:175 GX_FATAL_STUB 801724f8 GX::InitFogAdjTable
+runtime/src/hle/gx/gx_fatal_stubs.cpp:175 PPC_NATIVE_OVERRIDE_VOID 801724f8 GX::InitFogAdjTable
+runtime/src/hle/gx/gx_fatal_stubs.cpp:180 GX_FATAL_STUB 801736f4 GX::SetGPMetric_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:180 PPC_NATIVE_OVERRIDE_VOID 801736f4 GX::SetGPMetric_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:181 GX_FATAL_STUB 801736f8 GX::SetGPMetric_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:181 PPC_NATIVE_OVERRIDE_VOID 801736f8 GX::SetGPMetric_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:182 GX_FATAL_STUB 80173718 GX::SetGPMetric_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:182 PPC_NATIVE_OVERRIDE_VOID 80173718 GX::SetGPMetric_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:183 GX_FATAL_STUB 80173738 GX::SetGPMetric_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:183 PPC_NATIVE_OVERRIDE_VOID 80173738 GX::SetGPMetric_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:184 GX_FATAL_STUB 80173758 GX::SetGPMetric_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:184 PPC_NATIVE_OVERRIDE_VOID 80173758 GX::SetGPMetric_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:185 GX_FATAL_STUB 80173778 GX::SetGPMetric_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:185 PPC_NATIVE_OVERRIDE_VOID 80173778 GX::SetGPMetric_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:186 GX_FATAL_STUB 80173798 GX::SetGPMetric_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:186 PPC_NATIVE_OVERRIDE_VOID 80173798 GX::SetGPMetric_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:187 GX_FATAL_STUB 801737b8 GX::SetGPMetric_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:187 PPC_NATIVE_OVERRIDE_VOID 801737b8 GX::SetGPMetric_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:188 GX_FATAL_STUB 801737d8 GX::SetGPMetric_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:188 PPC_NATIVE_OVERRIDE_VOID 801737d8 GX::SetGPMetric_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:189 GX_FATAL_STUB 801737f8 GX::SetGPMetric_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:189 PPC_NATIVE_OVERRIDE_VOID 801737f8 GX::SetGPMetric_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:190 GX_FATAL_STUB 80173818 GX::SetGPMetric_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:190 PPC_NATIVE_OVERRIDE_VOID 80173818 GX::SetGPMetric_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:191 GX_FATAL_STUB 80173838 GX::SetGPMetric_caseD_22
+runtime/src/hle/gx/gx_fatal_stubs.cpp:191 PPC_NATIVE_OVERRIDE_VOID 80173838 GX::SetGPMetric_caseD_22
+runtime/src/hle/gx/gx_fatal_stubs.cpp:192 GX_FATAL_STUB 80173858 GX::SetGPMetric_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:192 PPC_NATIVE_OVERRIDE_VOID 80173858 GX::SetGPMetric_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:193 GX_FATAL_STUB 80173878 GX::SetGPMetric_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:193 PPC_NATIVE_OVERRIDE_VOID 80173878 GX::SetGPMetric_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:194 GX_FATAL_STUB 80173894 GX::SetGPMetric_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:194 PPC_NATIVE_OVERRIDE_VOID 80173894 GX::SetGPMetric_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:195 GX_FATAL_STUB 801738b0 GX::SetGPMetric_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:195 PPC_NATIVE_OVERRIDE_VOID 801738b0 GX::SetGPMetric_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:196 GX_FATAL_STUB 801738cc GX::SetGPMetric_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:196 PPC_NATIVE_OVERRIDE_VOID 801738cc GX::SetGPMetric_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:197 GX_FATAL_STUB 801738e8 GX::SetGPMetric_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:197 PPC_NATIVE_OVERRIDE_VOID 801738e8 GX::SetGPMetric_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:198 GX_FATAL_STUB 80173904 GX::SetGPMetric_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:198 PPC_NATIVE_OVERRIDE_VOID 80173904 GX::SetGPMetric_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:199 GX_FATAL_STUB 80173920 GX::SetGPMetric_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:199 PPC_NATIVE_OVERRIDE_VOID 80173920 GX::SetGPMetric_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:200 GX_FATAL_STUB 8017393c GX::SetGPMetric_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:200 PPC_NATIVE_OVERRIDE_VOID 8017393c GX::SetGPMetric_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:201 GX_FATAL_STUB 80173958 GX::SetGPMetric_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:201 PPC_NATIVE_OVERRIDE_VOID 80173958 GX::SetGPMetric_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:202 GX_FATAL_STUB 80173974 GX::SetGPMetric_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:202 PPC_NATIVE_OVERRIDE_VOID 80173974 GX::SetGPMetric_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:203 GX_FATAL_STUB 80173990 GX::SetGPMetric_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:203 PPC_NATIVE_OVERRIDE_VOID 80173990 GX::SetGPMetric_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:204 GX_FATAL_STUB 801739ac GX::SetGPMetric_caseD_16
+runtime/src/hle/gx/gx_fatal_stubs.cpp:204 PPC_NATIVE_OVERRIDE_VOID 801739ac GX::SetGPMetric_caseD_16
+runtime/src/hle/gx/gx_fatal_stubs.cpp:205 GX_FATAL_STUB 801739c8 GX::SetGPMetric_caseD_17
+runtime/src/hle/gx/gx_fatal_stubs.cpp:205 PPC_NATIVE_OVERRIDE_VOID 801739c8 GX::SetGPMetric_caseD_17
+runtime/src/hle/gx/gx_fatal_stubs.cpp:206 GX_FATAL_STUB 801739e4 GX::SetGPMetric_caseD_18
+runtime/src/hle/gx/gx_fatal_stubs.cpp:206 PPC_NATIVE_OVERRIDE_VOID 801739e4 GX::SetGPMetric_caseD_18
+runtime/src/hle/gx/gx_fatal_stubs.cpp:207 GX_FATAL_STUB 80173a00 GX::SetGPMetric_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:207 PPC_NATIVE_OVERRIDE_VOID 80173a00 GX::SetGPMetric_caseD_19
+runtime/src/hle/gx/gx_fatal_stubs.cpp:208 GX_FATAL_STUB 80173a1c GX::SetGPMetric_caseD_1a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:208 PPC_NATIVE_OVERRIDE_VOID 80173a1c GX::SetGPMetric_caseD_1a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:209 GX_FATAL_STUB 80173a38 GX::SetGPMetric_caseD_1b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:209 PPC_NATIVE_OVERRIDE_VOID 80173a38 GX::SetGPMetric_caseD_1b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:210 GX_FATAL_STUB 80173a54 GX::SetGPMetric_caseD_1c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:210 PPC_NATIVE_OVERRIDE_VOID 80173a54 GX::SetGPMetric_caseD_1c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:211 GX_FATAL_STUB 80173a70 GX::SetGPMetric_caseD_1d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:211 PPC_NATIVE_OVERRIDE_VOID 80173a70 GX::SetGPMetric_caseD_1d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:212 GX_FATAL_STUB 80173a8c GX::SetGPMetric_caseD_1e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:212 PPC_NATIVE_OVERRIDE_VOID 80173a8c GX::SetGPMetric_caseD_1e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:213 GX_FATAL_STUB 80173aa8 GX::SetGPMetric_caseD_1f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:213 PPC_NATIVE_OVERRIDE_VOID 80173aa8 GX::SetGPMetric_caseD_1f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:214 GX_FATAL_STUB 80173ac4 GX::SetGPMetric_caseD_20
+runtime/src/hle/gx/gx_fatal_stubs.cpp:214 PPC_NATIVE_OVERRIDE_VOID 80173ac4 GX::SetGPMetric_caseD_20
+runtime/src/hle/gx/gx_fatal_stubs.cpp:215 GX_FATAL_STUB 80173ae0 GX::SetGPMetric_caseD_21
+runtime/src/hle/gx/gx_fatal_stubs.cpp:215 PPC_NATIVE_OVERRIDE_VOID 80173ae0 GX::SetGPMetric_caseD_21
+runtime/src/hle/gx/gx_fatal_stubs.cpp:216 GX_FATAL_STUB 80173af8 GX::SetGPMetric_caseD_23
+runtime/src/hle/gx/gx_fatal_stubs.cpp:216 PPC_NATIVE_OVERRIDE_VOID 80173af8 GX::SetGPMetric_caseD_23
+runtime/src/hle/gx/gx_fatal_stubs.cpp:217 GX_FATAL_STUB 80173b18 GX::SetGPMetric_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:217 PPC_NATIVE_OVERRIDE_VOID 80173b18 GX::SetGPMetric_switch
+runtime/src/hle/gx/gx_fatal_stubs.cpp:218 GX_FATAL_STUB 80173b1c GX::SetGPMetric_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:218 PPC_NATIVE_OVERRIDE_VOID 80173b1c GX::SetGPMetric_caseD_0
+runtime/src/hle/gx/gx_fatal_stubs.cpp:219 GX_FATAL_STUB 80173b38 GX::SetGPMetric_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:219 PPC_NATIVE_OVERRIDE_VOID 80173b38 GX::SetGPMetric_caseD_1
+runtime/src/hle/gx/gx_fatal_stubs.cpp:220 GX_FATAL_STUB 80173b54 GX::SetGPMetric_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:220 PPC_NATIVE_OVERRIDE_VOID 80173b54 GX::SetGPMetric_caseD_2
+runtime/src/hle/gx/gx_fatal_stubs.cpp:221 GX_FATAL_STUB 80173b70 GX::SetGPMetric_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:221 PPC_NATIVE_OVERRIDE_VOID 80173b70 GX::SetGPMetric_caseD_3
+runtime/src/hle/gx/gx_fatal_stubs.cpp:222 GX_FATAL_STUB 80173b8c GX::SetGPMetric_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:222 PPC_NATIVE_OVERRIDE_VOID 80173b8c GX::SetGPMetric_caseD_8
+runtime/src/hle/gx/gx_fatal_stubs.cpp:223 GX_FATAL_STUB 80173ba8 GX::SetGPMetric_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:223 PPC_NATIVE_OVERRIDE_VOID 80173ba8 GX::SetGPMetric_caseD_15
+runtime/src/hle/gx/gx_fatal_stubs.cpp:224 GX_FATAL_STUB 80173bc4 GX::SetGPMetric_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:224 PPC_NATIVE_OVERRIDE_VOID 80173bc4 GX::SetGPMetric_caseD_4
+runtime/src/hle/gx/gx_fatal_stubs.cpp:225 GX_FATAL_STUB 80173be0 GX::SetGPMetric_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:225 PPC_NATIVE_OVERRIDE_VOID 80173be0 GX::SetGPMetric_caseD_5
+runtime/src/hle/gx/gx_fatal_stubs.cpp:226 GX_FATAL_STUB 80173bfc GX::SetGPMetric_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:226 PPC_NATIVE_OVERRIDE_VOID 80173bfc GX::SetGPMetric_caseD_6
+runtime/src/hle/gx/gx_fatal_stubs.cpp:227 GX_FATAL_STUB 80173c18 GX::SetGPMetric_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:227 PPC_NATIVE_OVERRIDE_VOID 80173c18 GX::SetGPMetric_caseD_7
+runtime/src/hle/gx/gx_fatal_stubs.cpp:228 GX_FATAL_STUB 80173c34 GX::SetGPMetric_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:228 PPC_NATIVE_OVERRIDE_VOID 80173c34 GX::SetGPMetric_caseD_9
+runtime/src/hle/gx/gx_fatal_stubs.cpp:229 GX_FATAL_STUB 80173c64 GX::SetGPMetric_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:229 PPC_NATIVE_OVERRIDE_VOID 80173c64 GX::SetGPMetric_caseD_a
+runtime/src/hle/gx/gx_fatal_stubs.cpp:230 GX_FATAL_STUB 80173c94 GX::SetGPMetric_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:230 PPC_NATIVE_OVERRIDE_VOID 80173c94 GX::SetGPMetric_caseD_b
+runtime/src/hle/gx/gx_fatal_stubs.cpp:231 GX_FATAL_STUB 80173cc4 GX::SetGPMetric_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:231 PPC_NATIVE_OVERRIDE_VOID 80173cc4 GX::SetGPMetric_caseD_c
+runtime/src/hle/gx/gx_fatal_stubs.cpp:232 GX_FATAL_STUB 80173cf4 GX::SetGPMetric_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:232 PPC_NATIVE_OVERRIDE_VOID 80173cf4 GX::SetGPMetric_caseD_d
+runtime/src/hle/gx/gx_fatal_stubs.cpp:233 GX_FATAL_STUB 80173d24 GX::SetGPMetric_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:233 PPC_NATIVE_OVERRIDE_VOID 80173d24 GX::SetGPMetric_caseD_e
+runtime/src/hle/gx/gx_fatal_stubs.cpp:234 GX_FATAL_STUB 80173d54 GX::SetGPMetric_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:234 PPC_NATIVE_OVERRIDE_VOID 80173d54 GX::SetGPMetric_caseD_f
+runtime/src/hle/gx/gx_fatal_stubs.cpp:235 GX_FATAL_STUB 80173d84 GX::SetGPMetric_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:235 PPC_NATIVE_OVERRIDE_VOID 80173d84 GX::SetGPMetric_caseD_10
+runtime/src/hle/gx/gx_fatal_stubs.cpp:236 GX_FATAL_STUB 80173db0 GX::SetGPMetric_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:236 PPC_NATIVE_OVERRIDE_VOID 80173db0 GX::SetGPMetric_caseD_11
+runtime/src/hle/gx/gx_fatal_stubs.cpp:237 GX_FATAL_STUB 80173dc0 GX::SetGPMetric_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:237 PPC_NATIVE_OVERRIDE_VOID 80173dc0 GX::SetGPMetric_caseD_12
+runtime/src/hle/gx/gx_fatal_stubs.cpp:238 GX_FATAL_STUB 80173dd0 GX::SetGPMetric_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:238 PPC_NATIVE_OVERRIDE_VOID 80173dd0 GX::SetGPMetric_caseD_13
+runtime/src/hle/gx/gx_fatal_stubs.cpp:239 GX_FATAL_STUB 80173de0 GX::SetGPMetric_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:239 PPC_NATIVE_OVERRIDE_VOID 80173de0 GX::SetGPMetric_caseD_14
+runtime/src/hle/gx/gx_fatal_stubs.cpp:240 GX_FATAL_STUB 80173dec GX::SetGPMetric_caseD_16
+runtime/src/hle/gx/gx_fatal_stubs.cpp:240 PPC_NATIVE_OVERRIDE_VOID 80173dec GX::SetGPMetric_caseD_16
+runtime/src/hle/gx/gx_indirect.cpp:38 PPC_NATIVE_OVERRIDE_VOID 80171ba0 GX::SetTevIndWarp
+runtime/src/hle/gx/gx_init.cpp:189 PPC_NATIVE_OVERRIDE_VOID 80172e00 GX::BeginDisplayList
+runtime/src/hle/gx/gx_init.cpp:226 PPC_NATIVE_OVERRIDE 80172EB4 GX::EndDisplayList
+runtime/src/hle/gx/gx_stubs.cpp:28 PPC_NATIVE_OVERRIDE_VOID 8016e9fc GX::SetDrawSync
+runtime/src/hle/gx/gx_stubs.cpp:130 PPC_NATIVE_OVERRIDE_VOID 8016e6b0 GX::ResetWriteGatherPipe
+runtime/src/hle/gx/gx_texture.cpp:262 PPC_NATIVE_OVERRIDE_VOID 80170938 GX::InitTexObj_switch
+runtime/src/hle/gx/gx_texture.cpp:265 PPC_NATIVE_OVERRIDE_VOID 8017093c GX::InitTexObj_caseD_0
+runtime/src/hle/gx/gx_texture.cpp:268 PPC_NATIVE_OVERRIDE_VOID 80170950 GX::InitTexObj_caseD_1
+runtime/src/hle/gx/gx_texture.cpp:271 PPC_NATIVE_OVERRIDE_VOID 80170964 GX::InitTexObj_caseD_3
+runtime/src/hle/gx/gx_texture.cpp:274 PPC_NATIVE_OVERRIDE_VOID 80170978 GX::InitTexObj_caseD_6
+runtime/src/hle/gx/gx_texture.cpp:277 PPC_NATIVE_OVERRIDE_VOID 8017098c GX::InitTexObj_caseD_e
+runtime/src/hle/gx/gx_texture.cpp:280 PPC_NATIVE_OVERRIDE_VOID 801709a0 GX::InitTexObj_caseD_7
+runtime/src/hle/gx/gx_texture.cpp:374 PPC_NATIVE_OVERRIDE_VOID 80170b6c GX::InitTexObjFilter
+runtime/src/hle/gx/gx_texture.cpp:404 PPC_NATIVE_OVERRIDE_VOID 80170b94 GX::InitTexObjLODBias
+runtime/src/hle/gx/gx_texture.cpp:657 PPC_NATIVE_OVERRIDE_VOID 80170bf8 GX::GetTexObjAll
+runtime/src/hle/gx/gx_texture.cpp:672 PPC_NATIVE_OVERRIDE_VOID 80170cbc GX::GetTexObjLODAll
+runtime/src/hle/gx/gx_texture.cpp:705 PPC_NATIVE_OVERRIDE_VOID 80171180 GX::SetTexCoordScaleManually
+runtime/src/hle/gx/gx_texture.cpp:708 PPC_NATIVE_OVERRIDE_VOID 801711fc GX::SetTexCoordBias
+runtime/src/hle/gx/gx_transform.cpp:45 PPC_NATIVE_OVERRIDE_VOID 80173378 GX::SetViewportJitter
+runtime/src/hle/gx/gx_transform.cpp:66 PPC_NATIVE_OVERRIDE_VOID 801733e0 GX::GetViewportv
+runtime/src/hle/gx/gx_transform.cpp:159 PPC_NATIVE_OVERRIDE_VOID 8017315c GX::LoadPosMtxIndx
+runtime/src/hle/gx/gx_transform.cpp:183 PPC_NATIVE_OVERRIDE_VOID 801731e0 GX::LoadNrmMtxIndx3x3
+runtime/src/hle/gx/gx_vertex.cpp:190 PPC_NATIVE_OVERRIDE_VOID 8016e1c4 None
+runtime/src/hle/gx/gx_vertex.cpp:401 PPC_NATIVE_OVERRIDE_VOID 80172a30 GX::DrawSphere
+runtime/src/hle/input/kpad.cpp:248 PPC_NATIVE_OVERRIDE 8019812C KPAD::GetUnifiedWpadStatus
+runtime/src/hle/input/wpad.cpp:182 PPC_NATIVE_OVERRIDE 801BF634 WPAD::StartSyncSimple
+runtime/src/hle/input/wpad.cpp:183 PPC_NATIVE_OVERRIDE 801BF638 WPAD::StartFastSyncSimple
+runtime/src/hle/input/wpad.cpp:198 PPC_NATIVE_OVERRIDE 801BF63C WPAD::StopSyncSimple
+runtime/src/hle/input/wpad.cpp:206 PPC_NATIVE_OVERRIDE 801BF640 WPAD::SetSyncSimpleCallback
+runtime/src/hle/net/network_config.cpp:66 REGISTER_NATIVE_FUNCTION_AS 801D8D30 NHTTPStartup
+runtime/src/hle/os/os_alarm.cpp:474 PPC_NATIVE_OVERRIDE 800BD860 thunk_0x800bc440
+runtime/src/hle/os/os_cache.cpp:231 PPC_NATIVE_OVERRIDE_VOID 801a1894 LCLoadBlocks
+runtime/src/hle/os/os_cache.cpp:234 PPC_NATIVE_OVERRIDE 801a197c LCQueueLength
+runtime/src/hle/os/os_init.cpp:36 REGISTER_NATIVE_FUNCTION_AS 8055531C RelProlog
+runtime/src/hle/os/os_init.cpp:330 PPC_NATIVE_OVERRIDE_VOID 8012e640 PPCMfwpar
+runtime/src/hle/os/os_message.cpp:218 REGISTER_NATIVE_FUNCTION 801A7500 OS::JamMessage
+runtime/src/hle/os/os_sleep.cpp:331 REGISTER_NATIVE_FUNCTION 801AACA8 OS::SleepTicks
+runtime/src/hle/os/os_thread.cpp:528 PPC_NATIVE_OVERRIDE_VOID 801AA3AC OS::JoinThread
+runtime/src/hle/os/os_thread.cpp:558 PPC_NATIVE_OVERRIDE_VOID 801AA4EC OS::DetachThread
+runtime/src/hle/os/os_thread.cpp:614 PPC_NATIVE_OVERRIDE_VOID 801AA6A8 None
+runtime/src/hle/sc.cpp:70 PPC_NATIVE_OVERRIDE 801B1CAC SCGetEuRgb60Mode
+runtime/src/hle/sc.cpp:96 PPC_NATIVE_OVERRIDE 801B2424 SCGetProductCode
+runtime/src/hle/sc.cpp:106 PPC_NATIVE_OVERRIDE 801B2460 SCGetProductSN
+runtime/src/hle/sc.cpp:114 PPC_NATIVE_OVERRIDE 801B24C8 SCGetProductGameRegion
+runtime/src/hle/sc.cpp:128 PPC_NATIVE_OVERRIDE 801AE4A0 OS::IsTitleInstalled
+runtime/src/hle/sc.cpp:143 PPC_NATIVE_OVERRIDE 801AD1D4 OS::CheckInstall
+runtime/src/hle/storage/dvd.cpp:1116 PPC_NATIVE_OVERRIDE 801643FC __DVDCheckDevice
+runtime/src/hle/storage/nand_api.cpp:98 PPC_NATIVE_OVERRIDE 8019E390 NAND::GetCurrentDir
+runtime/src/hle/storage/nand_api.cpp:314 PPC_NATIVE_OVERRIDE 8019BF4C NAND::GetLength
+runtime/src/hle/storage/nand_api.cpp:382 PPC_NATIVE_OVERRIDE 8019BBE0 NAND::CreateDir
+runtime/src/hle/storage/nand_api.cpp:534 PPC_NATIVE_OVERRIDE 8019BEE8 NAND::Move
+runtime/src/hle/storage/nand_api.cpp:555 PPC_NATIVE_OVERRIDE 8019C380 NAND::GetStatus
+runtime/src/hle/storage/nand_api.cpp:584 PPC_NATIVE_OVERRIDE 8015BC80 contentFastOpenNAND
+runtime/src/hle/storage/nand_api.cpp:589 PPC_NATIVE_OVERRIDE 8015BCF8 contentReadNAND
+runtime/src/hle/storage/nand_async.cpp:162 PPC_NATIVE_OVERRIDE 8019C048 NAND::GetLengthAsync
+runtime/src/hle/storage/nand_async.cpp:184 PPC_NATIVE_OVERRIDE 8019D104 NAND::Private::SafeOpenAsync
+runtime/src/hle/storage/nand_async.cpp:192 PPC_NATIVE_OVERRIDE 8019D720 NAND::SafeCloseAsync
+runtime/src/hle/storage/nand_async.cpp:483 PPC_NATIVE_OVERRIDE 8019CB74 NAND::SafeOpen
+runtime/src/hle/storage/nand_async.cpp:523 PPC_NATIVE_OVERRIDE 8019CF28 NAND::SafeClose
+runtime/src/hle/storage/nand_isfs.cpp:436 REGISTER_NATIVE_FUNCTION_AS 801938FC None
+runtime/src/hle/strap_scene.cpp:17 PPC_NATIVE_OVERRIDE 800077C8 StrapScene::CheckInput
+runtime/src/hle/task_thread.cpp:209 PPC_NATIVE_OVERRIDE_VOID 80242D7C EGG::TaskThread::Run
+runtime/src/hle/trk.cpp:14 PPC_NATIVE_OVERRIDE 8002001C None
+runtime/src/hle/vi.cpp:656 PPC_NATIVE_OVERRIDE_VOID 801B9934 VIInit_caseD_0
+runtime/src/hle/vi.cpp:663 PPC_NATIVE_OVERRIDE_VOID 801B993C VIInit_caseD_1
+runtime/src/hle/vi.cpp:670 PPC_NATIVE_OVERRIDE_VOID 801B9944 VIInit_caseD_2
+runtime/src/hle/vi.cpp:824 PPC_NATIVE_OVERRIDE_VOID 801BAB24 VIGetNextFrameBuffer
+
+== UNMAPPED func_/gx_stub_ REFERENCES (still MKWii addresses) ==
+runtime/src/hle/audio/ax_effects.cpp func_8012B830 AXFXReverbStdExpCallback
+runtime/src/hle/net/network_config.cpp func_801D8D30 NHTTPStartup
+runtime/src/hle/net/network_config.cpp func_801D9E94 NHTTPi_GetSystemInfoP
+runtime/src/hle/os/os_init.cpp func_8055531C RelProlog
+
+== UNMAPPED 0x8xxxxxxx CONSTANTS (MKWii data/code; review by hand) ==
+runtime/include/abi_bridge.h 0x8023BD38 EGG::ScnRenderer::CreatePath
+runtime/include/gx_guest_write.h 0x80000000 ?
+runtime/include/gx_guest_write.h 0x81800000 ?
+runtime/include/hle/riivolution_contract.h 0x80000000 ?
+runtime/include/isa/ppc_isa_float.h 0x80000000 ?
+runtime/include/isa/ppc_isa_int.h 0x80000000 ?
+runtime/include/isa/ppc_isa_quantized.h 0x80000000 ?
+runtime/include/memory.h 0x80000000 ?
+runtime/include/native_cpu_calls.inc 0x800847C0 nw4r::lyt::detail::DrawQuad
+runtime/include/native_cpu_calls.inc 0x80084D20 nw4r::lyt::detail::DrawQuad
+runtime/src/dynamic_aspect.cpp 0x800AF180 nw4r::ut::List_GetNext
+runtime/src/dynamic_aspect.cpp 0x8023E53C EGG::Screen::SetTVModeDefault
+runtime/src/dynamic_aspect.cpp 0x802A3EE8 ?
+runtime/src/dynamic_aspect.cpp 0x802A3EF4 ?
+runtime/src/dynamic_aspect.cpp 0x802A3F0C ?
+runtime/src/dynamic_aspect.cpp 0x80386000 SystemManager
+runtime/src/dynamic_aspect.cpp 0x80386F14 ?
+runtime/src/dynamic_aspect.cpp 0x80386F20 ?
+runtime/src/dynamic_aspect.cpp 0x80386F24 ?
+runtime/src/dynamic_aspect.cpp 0x805653D0 ?
+runtime/src/dynamic_aspect.cpp 0x808B4C20 ?
+runtime/src/dynamic_aspect.cpp 0x809C1830 ?
+runtime/src/dynamic_aspect.cpp 0x809C183C ?
+runtime/src/fiber_manager.cpp 0x80000000 ?
+runtime/src/fiber_manager.cpp 0x800000d4 ?
+runtime/src/fiber_manager.cpp 0x800000e4 ?
+runtime/src/fiber_manager.cpp 0x8024373c EGG::Thread::Run
+runtime/src/fiber_manager.cpp 0x803477b0 ?
+runtime/src/fiber_manager.cpp 0x80386918 ?
+runtime/src/fiber_manager.cpp 0x8038691c ?
+runtime/src/fiber_manager.cpp 0x80386920 ?
+runtime/src/hle/audio/audio.cpp 0x803375D0 ?
+runtime/src/hle/audio/audio.cpp 0x8036AA38 ?
+runtime/src/hle/audio/audio.cpp 0x8036AA48 ?
+runtime/src/hle/audio/audio.cpp 0x8036AB30 ?
+runtime/src/hle/audio/audio.cpp 0x8036AB38 ?
+runtime/src/hle/audio/audio.cpp 0x80386448 ?
+runtime/src/hle/audio/audio.cpp 0x8038644C ?
+runtime/src/hle/audio/audio.cpp 0x8038647C ?
+runtime/src/hle/audio/audio.cpp 0x80386480 ?
+runtime/src/hle/audio/ax_effects.cpp 0x80000000 ?
+runtime/src/hle/audio/ax_effects.cpp 0x8012B830 AXFXReverbStdExpCallback
+runtime/src/hle/audio/ax_effects.cpp 0x80388588 ?
+runtime/src/hle/audio/ax_effects.cpp 0x8038858C ?
+runtime/src/hle/audio/ax_internal.h 0x80000000 ?
+runtime/src/hle/audio/ax_internal.h 0x801269B8 ?
+runtime/src/hle/audio/ax_internal.h 0x8027F820 ?
+runtime/src/hle/audio/ax_internal.h 0x802F81A0 ?
+runtime/src/hle/audio/ax_internal.h 0x802F8200 ?
+runtime/src/hle/audio/ax_internal.h 0x80386608 ?
+runtime/src/hle/audio/ax_internal.h 0x80386610 ?
+runtime/src/hle/audio/ax_internal.h 0x80386614 ?
+runtime/src/hle/audio/ax_internal.h 0x8038661C ?
+runtime/src/hle/audio/ax_internal.h 0x80386620 ?
+runtime/src/hle/audio/ax_internal.h 0x80386624 ?
+runtime/src/hle/audio/ax_memory.cpp 0x80000000 ?
+runtime/src/hle/audio/ax_memory.cpp 0x80386618 ?
+runtime/src/hle/audio/ax_mix.cpp 0x80000000 ?
+runtime/src/hle/esp.cpp 0x80000000 ?
+runtime/src/hle/esp.cpp 0x801671d0 ESP_InitLib
+runtime/src/hle/esp.cpp 0x80167224 ESP_CloseLib
+runtime/src/hle/esp.cpp 0x80167904 ESP_GetDataDir
+runtime/src/hle/esp.cpp 0x8016799c ESP_GetTitleId
+runtime/src/hle/gx/gx_cp_decode.h 0x80000000 ?
+runtime/src/hle/gx/gx_dl.cpp 0x800847C0 nw4r::lyt::detail::DrawQuad
+runtime/src/hle/gx/gx_dl.cpp 0x80084D20 nw4r::lyt::detail::DrawQuad
+runtime/src/hle/gx/gx_dl.cpp 0x80808081 ?
+runtime/src/hle/gx/gx_dynamic_aspect.h 0x802A3EE8 ?
+runtime/src/hle/gx/gx_dynamic_aspect.h 0x80386F20 ?
+runtime/src/hle/gx/gx_egg.cpp 0x8020FF9C EGG::AsyncDisplay::endRender
+runtime/src/hle/gx/gx_egg.cpp 0x80219FB4 EGG::Display::copyEFBtoXFB
+runtime/src/hle/gx/gx_egg.cpp 0x802574a0 ?
+runtime/src/hle/gx/gx_egg.cpp 0x802574e0 ?
+runtime/src/hle/gx/gx_egg.cpp 0x80257520 ?
+runtime/src/hle/gx/gx_egg.cpp 0x80257540 ?
+runtime/src/hle/gx/gx_egg.cpp 0x80388b80 ?
+runtime/src/hle/gx/gx_egg.cpp 0x80388ba0 ?
+runtime/src/hle/gx/gx_egg.cpp 0x80388bc0 ?
+runtime/src/hle/gx/gx_egg.cpp 0x80388be0 ?
+runtime/src/hle/gx/gx_init.cpp 0x80343740 ?
+runtime/src/hle/gx/gx_init.cpp 0x803437C0 ?
+runtime/src/hle/gx/gx_init.cpp 0x80343dc0 ?
+runtime/src/hle/gx/gx_init.cpp 0x80343de4 ?
+runtime/src/hle/gx/gx_init.cpp 0x80344090 ?
+runtime/src/hle/gx/gx_init.cpp 0x80344094 ?
+runtime/src/hle/gx/gx_init.cpp 0x80344098 ?
+runtime/src/hle/gx/gx_init.cpp 0x803440A4 ?
+runtime/src/hle/gx/gx_init.cpp 0x803440A8 ?
+runtime/src/hle/gx/gx_init.cpp 0x803440AC ?
+runtime/src/hle/gx/gx_init.cpp 0x80344110 ?
+runtime/src/hle/gx/gx_init.cpp 0x80344710 ?
+runtime/src/hle/gx/gx_init.cpp 0x803867b0 ?
+runtime/src/hle/gx/gx_init.cpp 0x803867b1 ?
+runtime/src/hle/gx/gx_init.cpp 0x803867c0 ?
+runtime/src/hle/gx/gx_init.cpp 0x803867c4 ?
+runtime/src/hle/gx/gx_init.cpp 0x803867d0 ?
+runtime/src/hle/gx/gx_internal.h 0x80000000 ?
+runtime/src/hle/gx/gx_internal.h 0x80344090 ?
+runtime/src/hle/gx/gx_internal.h 0x803440A4 ?
+runtime/src/hle/gx/gx_internal.h 0x803440AC ?
+runtime/src/hle/gx/gx_internal.h 0x803867d8 ?
+runtime/src/hle/gx/gx_internal.h 0x803886C8 ?
+runtime/src/hle/gx/gx_transform.cpp 0x8023DE7C EGG::Screen::FillBufferGX
+runtime/src/hle/gx/gx_transform.cpp 0x802418D0 EGG::StateGX::SetViewport
+runtime/src/hle/net/network_config.cpp 0x801D8D30 NHTTPStartup
+runtime/src/hle/net/network_deferred.cpp 0x800000E4 ?
+runtime/src/hle/net/network_deferred.cpp 0x80347498 ?
+runtime/src/hle/os/os_alarm.cpp 0x800BD860 thunk_0x800bc440
+runtime/src/hle/os/os_alarm.cpp 0x80386298 ?
+runtime/src/hle/os/os_context.cpp 0x803E4A94 ?
+runtime/src/hle/os/os_init.cpp 0x80003118 ?
+runtime/src/hle/os/os_init.cpp 0x80336278 ?
+runtime/src/hle/os/os_init.cpp 0x8033ca24 ?
+runtime/src/hle/os/os_init.cpp 0x803E0B44 ?
+runtime/src/hle/os/os_init.cpp 0x803E4800 ?
+runtime/src/hle/os/os_init.cpp 0x803EBB64 ?
+runtime/src/hle/os/os_init.cpp 0x8055531C RelProlog
+runtime/src/hle/os/os_internal.h 0x800000c0 ?
+runtime/src/hle/os/os_internal.h 0x800000c4 ?
+runtime/src/hle/os/os_internal.h 0x800000c8 ?
+runtime/src/hle/os/os_internal.h 0x800000d4 ?
+runtime/src/hle/os/os_internal.h 0x800000d8 ?
+runtime/src/hle/os/os_internal.h 0x800000dc ?
+runtime/src/hle/os/os_internal.h 0x800000e0 ?
+runtime/src/hle/os/os_internal.h 0x800000e4 ?
+runtime/src/hle/os/os_internal.h 0x80003040 ?
+runtime/src/hle/os/os_internal.h 0x80347498 ?
+runtime/src/hle/os/os_internal.h 0x803477b0 ?
+runtime/src/hle/os/os_internal.h 0x803478b0 ?
+runtime/src/hle/os/os_internal.h 0x80385ae0 ?
+runtime/src/hle/os/os_internal.h 0x803868f8 ?
+runtime/src/hle/os/os_internal.h 0x80386918 ?
+runtime/src/hle/os/os_internal.h 0x8038691c ?
+runtime/src/hle/os/os_internal.h 0x80386920 ?
+runtime/src/hle/os/os_interrupt.cpp 0x801b0000 ?
+runtime/src/hle/os/os_interrupt.cpp 0x803867EC ?
+runtime/src/hle/os/os_interrupt.cpp 0x803E20B0 ?
+runtime/src/hle/os/os_interrupt.cpp 0x803E2474 ?
+runtime/src/hle/os/os_message.cpp 0x801A7500 OS::JamMessage
+runtime/src/hle/os/os_message.cpp 0x803E2800 ?
+runtime/src/hle/os/os_message.cpp 0x803E2860 ?
+runtime/src/hle/os/os_message.cpp 0x803E2928 ?
+runtime/src/hle/os/os_sleep.cpp 0x801AACA8 OS::SleepTicks
+runtime/src/hle/os/os_thread.cpp 0x80347130 ?
+runtime/src/hle/os/os_thread.cpp 0x80385AA8 ?
+runtime/src/hle/os/os_thread.cpp 0x805529A8 THP::VideoDecoder
+runtime/src/hle/os/os_thread.cpp 0x80552A74 THP::VideoDecoderOnMemory
+runtime/src/hle/os/os_time.cpp 0x800030D8 ?
+runtime/src/hle/os/os_time.cpp 0x800030DC ?
+runtime/src/hle/runtime_parse_helpers.h 0x80000000 ?
+runtime/src/hle/sc.cpp 0x801AD1D4 OS::CheckInstall
+runtime/src/hle/sc.cpp 0x801AE4A0 OS::IsTitleInstalled
+runtime/src/hle/sc.cpp 0x801B1CAC SCGetEuRgb60Mode
+runtime/src/hle/sc.cpp 0x8029CEB0 ?
+runtime/src/hle/sc.cpp 0x8029CEF8 ?
+runtime/src/hle/sc.cpp 0x803869E0 ?
+runtime/src/hle/storage/dvd.cpp 0x80000000 ?
+runtime/src/hle/storage/dvd.cpp 0x80000038 ?
+runtime/src/hle/storage/dvd.cpp 0x8000003C ?
+runtime/src/hle/storage/dvd.cpp 0x80343230 ?
+runtime/src/hle/storage/dvd.cpp 0x803434e0 ?
+runtime/src/hle/storage/dvd.cpp 0x80386664 ?
+runtime/src/hle/storage/dvd.cpp 0x80386668 ?
+runtime/src/hle/storage/dvd.cpp 0x80386670 ?
+runtime/src/hle/storage/dvd.cpp 0x8038667C ?
+runtime/src/hle/storage/dvd.cpp 0x803866A8 ?
+runtime/src/hle/storage/dvd.cpp 0x803866F0 ?
+runtime/src/hle/storage/dvd.cpp 0x803866a0 ?
+runtime/src/hle/storage/dvd.cpp 0x80386720 ?
+runtime/src/hle/storage/dvd.cpp 0x80386724 ?
+runtime/src/hle/storage/dvd.cpp 0x80386725 ?
+runtime/src/hle/storage/nand_api.cpp 0x80346D20 ?
+runtime/src/hle/storage/nand_api.cpp 0x80386848 ?
+runtime/src/hle/storage/nand_async.cpp 0x8019CB80 ?
+runtime/src/hle/storage/nand_async.cpp 0x8019CF30 ?
+runtime/src/hle/storage/nand_internal.h 0x8019CF30 ?
+runtime/src/hle/storage/nand_isfs.cpp 0x80000000 ?
+runtime/src/hle/storage/nand_isfs.cpp 0x801938FC ?
+runtime/src/hle/storage/nand_isfs.cpp 0x803746F4 ?
+runtime/src/hle/storage/riivolution.cpp 0x80000004 ?
+runtime/src/hle/task_thread.cpp 0x80242D7C EGG::TaskThread::Run
+runtime/src/hle/task_thread.cpp 0x80529D68 MovieManager::PrepareAsync
+runtime/src/hle/task_thread.cpp 0x80550CC0 THP::PlayerOpen
+runtime/src/hle/task_thread.cpp 0x80550F48 THP::PlayerClose
+runtime/src/hle/task_thread.cpp 0x80550F9C THP::PlayerCalcNeedMemory
+runtime/src/hle/task_thread.cpp 0x80551054 THP::PlayerSetBuffer
+runtime/src/hle/task_thread.cpp 0x80551378 THP::PlayerPrepare
+runtime/src/hle/task_thread.cpp 0x80551658 THP::PlayerStop
+runtime/src/hle/task_thread.cpp 0x80551D38 THP::PlayerGetVideoInfo
+runtime/src/hle/task_thread.cpp 0x8088FDB8 ?
+runtime/src/hle/task_thread.cpp 0x809BEBA0 ?
+runtime/src/hle/task_thread.cpp 0x809BEBA4 ?
+runtime/src/hle/task_thread.cpp 0x809BEBA5 ?
+runtime/src/hle/task_thread.cpp 0x809BEBA6 ?
+runtime/src/hle/task_thread.cpp 0x809BEBA7 ?
+runtime/src/hle/task_thread.cpp 0x809BECF0 ?
+runtime/src/hle/vi.cpp 0x80350864 ?
+runtime/src/hle/vi.cpp 0x80350866 ?
+runtime/src/hle/vi.cpp 0x80350872 ?
+runtime/src/hle/vi.cpp 0x8035087c ?
+runtime/src/hle/vi.cpp 0x80350890 ?
+runtime/src/hle/vi.cpp 0x80386F60 ?
+runtime/src/hle/vi.cpp 0x80386b38 ?
+runtime/src/hle/vi.cpp 0x80386b44 ?
+runtime/src/hle/vi.cpp 0x80386ba0 ?
+runtime/src/hle/vi.cpp 0x80386ba8 ?
+runtime/src/hle/vi.cpp 0x80386bb4 ?
+runtime/src/hle/vi.cpp 0x80386bb8 ?
+runtime/src/hle/vi.cpp 0x80386bc0 ?
+runtime/src/hle/vi.cpp 0x80386be4 ?
+runtime/src/host_cpu_baseline.cpp 0x80000000 ?
+runtime/src/host_cpu_baseline.cpp 0x80000001 ?
+runtime/src/main.cpp 0x81700000 ?
+runtime/src/memory.cpp 0x80000000 ?
+runtime/src/memory.cpp 0x81800000 ?
+runtime/src/music_attenuation.cpp 0x800A35E0 nw4r::snd::SoundPlayer::SetVolume
+runtime/src/music_attenuation.cpp 0x809C2898 ?
+runtime/src/ppc_helpers.cpp 0x80000000 ?
+runtime/src/recomp_mod_loader.cpp 0x80000000 ?
+runtime/src/recomp_mod_loader.cpp 0x8000A000 ?
+runtime/src/recomp_mod_loader.cpp 0x8000A400 ?
+runtime/src/recomp_mod_loader.cpp 0x801A6000 ?
+runtime/src/recomp_mod_loader.cpp 0x801A7000 ?
+runtime/src/recomp_mod_loader.cpp 0x81800000 ?
+runtime/src/system_bridge.cpp 0x80000000 ?
+runtime/src/system_bridge.cpp 0x80000004 ?
+runtime/src/system_bridge.cpp 0x80000028 ?
+runtime/src/system_bridge.cpp 0x80000030 ?
+runtime/src/system_bridge.cpp 0x80000034 ?
+runtime/src/system_bridge.cpp 0x800000F0 ?
+runtime/src/system_bridge.cpp 0x800000F8 ?
+runtime/src/system_bridge.cpp 0x800000FC ?
+runtime/src/system_bridge.cpp 0x800017D8 ?
+runtime/src/system_bridge.cpp 0x80003100 ?
+runtime/src/system_bridge.cpp 0x80003104 ?
+runtime/src/system_bridge.cpp 0x80003108 ?
+runtime/src/system_bridge.cpp 0x8000310C ?
+runtime/src/system_bridge.cpp 0x80003110 ?
+runtime/src/system_bridge.cpp 0x80003118 ?
+runtime/src/system_bridge.cpp 0x8000311C ?
+runtime/src/system_bridge.cpp 0x80003120 ?
+runtime/src/system_bridge.cpp 0x80003124 ?
+runtime/src/system_bridge.cpp 0x80003128 ?
+runtime/src/system_bridge.cpp 0x80003130 ?
+runtime/src/system_bridge.cpp 0x80003134 ?
+runtime/src/system_bridge.cpp 0x80003138 ?
+runtime/src/system_bridge.cpp 0x80003140 ?
+runtime/src/system_bridge.cpp 0x80003144 ?
+runtime/src/system_bridge.cpp 0x80003148 ?
+runtime/src/system_bridge.cpp 0x8000314C ?
+runtime/src/system_bridge.cpp 0x80003180 ?
+runtime/src/system_bridge.cpp 0x80003194 ?
+runtime/src/system_bridge.cpp 0x80244DE0 ?
+runtime/src/system_bridge.cpp 0x80244EA0 ?
+runtime/src/system_bridge.cpp 0x80399180 ?
+runtime/src/system_bridge.cpp 0x8088f400 ?
+runtime/src/system_bridge.cpp 0x8088f704 ?
+runtime/src/system_bridge.cpp 0x81700000 ?
+runtime/src/system_bridge.cpp 0x817f0520 ?
+runtime/src/system_bridge.cpp 0x81800000 ?

@@ -1,0 +1,32 @@
+schema_version: 1
+workspace_root: ../..
+
+project:
+  id: sims2-castaway-r42p69
+  display_name: "The Sims 2: Castaway PAL"
+  game_id: R42P69
+
+memory:
+  base: 0x80000000
+  size: 0x01800000
+  sda_base: 0x805E0360
+  sda2_base: 0x805E4EC0
+
+inputs:
+  dol:
+    path: "%RECOMP_CASTAWAY_DOL%"
+
+translation:
+  function_map:
+    path: projects/castaway/function_map.txt
+  allow_unsupported_instructions: true
+
+runtime:
+  native_abi_directories: []
+
+output:
+  root: build/castaway
+  functions: functions
+  runtime_config: RuntimeConfig.h
+  data_initializer: data_sections_init.cpp
+  base_manifest: build/castaway/base_manifest.json

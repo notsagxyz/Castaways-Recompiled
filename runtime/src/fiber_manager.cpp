@@ -46,10 +46,10 @@ std::atomic<uint32_t> g_viRetracePendingCount{0};
 namespace {
 constexpr uint32_t kOSCurrentContextAddr = 0x800000d4u;
 constexpr uint32_t kOSRunningContextAddr = 0x800000e4u;  // OSGetCurrentThread reads this
-constexpr uint32_t kThreadQueueArrayAddr = 0x803477b0u;
-constexpr uint32_t kSchedulerPendingFlagAddr = 0x80386920u;
-constexpr uint32_t kSchedulerReschedCounterAddr = 0x8038691cu;
-constexpr uint32_t kSchedulerIdleFlagAddr = 0x80386918u;
+constexpr uint32_t kThreadQueueArrayAddr = 0x805C7430u;  // Castaway RunQueue (MKWii 0x803477b0)
+constexpr uint32_t kSchedulerPendingFlagAddr = 0x805DCAF8u;  // Castaway RunQueueBits (MKWii 0x80386920)
+constexpr uint32_t kSchedulerReschedCounterAddr = 0x805DCAF4u;  // Castaway RunQueueHint (MKWii 0x8038691c)
+constexpr uint32_t kSchedulerIdleFlagAddr = 0x805DCAF0u;  // Castaway Reschedule (MKWii 0x80386918)
 
 // OSThread structure offsets
 constexpr uint32_t kThreadStateOffset = 0x2C8u;

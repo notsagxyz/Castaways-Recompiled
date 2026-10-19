@@ -158,6 +158,9 @@ void ApplyEggScreenRecords(uint32_t surfaceWidth, uint32_t surfaceHeight) {
 
 
 void AssertMkwOffscreenScreenBypass() {
+#ifdef CASTAWAY_BUILD
+    return;  // walks MKWii-only gfx lists
+#endif
     static int lastSweptFrame = -1;
     if (lastSweptFrame == g_gxFrameCount) {
         return;

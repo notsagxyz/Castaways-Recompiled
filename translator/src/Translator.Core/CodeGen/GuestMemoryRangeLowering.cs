@@ -646,7 +646,7 @@ public static class GuestMemoryRangeLowering
             if (raw is not null)
             {
                 var (root, delta) = Lookup(raw.Address.Base);
-                var canonical = new IrAddress(root, checked(delta + raw.Address.Offset));
+                var canonical = new IrAddress(root, unchecked(delta + raw.Address.Offset));
                 yield return raw with
                 {
                     Address = canonical,

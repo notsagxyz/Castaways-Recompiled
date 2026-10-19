@@ -98,7 +98,7 @@ extern "C" uint32_t PAD__Init_HLE()
 {
     return PADInit() ? 1u : 0u;
 }
-PPC_NATIVE_OVERRIDE(801AF2F0, PAD__Init_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(803E8590, PAD__Init_HLE, uint32_t, (), ());
 
 // PADRead: gathers every GameCube pad source for the frame and writes the statuses to guest memory.
 extern "C" uint32_t PAD__Read_HLE(uint32_t statusPtr)
@@ -130,19 +130,19 @@ extern "C" uint32_t PAD__Read_HLE(uint32_t statusPtr)
 
     return rumbleMask;
 }
-PPC_NATIVE_OVERRIDE(801AF44C, PAD__Read_HLE, uint32_t, (uint32_t statusPtr), (statusPtr));
+PPC_NATIVE_OVERRIDE(803E86EC, PAD__Read_HLE, uint32_t, (uint32_t statusPtr), (statusPtr));
 
 extern "C" uint32_t PAD__Reset_HLE(uint32_t mask)
 {
     return PADReset(mask) ? 1u : 0u;
 }
-PPC_NATIVE_OVERRIDE(801AF0DC, PAD__Reset_HLE, uint32_t, (uint32_t mask), (mask));
+PPC_NATIVE_OVERRIDE(803E837C, PAD__Reset_HLE, uint32_t, (uint32_t mask), (mask));
 
 extern "C" uint32_t PAD__Recalibrate_HLE(uint32_t mask)
 {
     return PADRecalibrate(mask) ? 1u : 0u;
 }
-PPC_NATIVE_OVERRIDE(801AF1E4, PAD__Recalibrate_HLE, uint32_t, (uint32_t mask), (mask));
+PPC_NATIVE_OVERRIDE(803E8484, PAD__Recalibrate_HLE, uint32_t, (uint32_t mask), (mask));
 
 extern "C" void PAD__ControlMotor_HLE(int32_t chan, uint32_t command)
 {
@@ -151,4 +151,4 @@ extern "C" void PAD__ControlMotor_HLE(int32_t chan, uint32_t command)
     }
     PADControlMotor(chan, command);
 }
-PPC_NATIVE_OVERRIDE_VOID(801AF908, PAD__ControlMotor_HLE, (int32_t chan, uint32_t command), (chan, command));
+PPC_NATIVE_OVERRIDE_VOID(803E89CC, PAD__ControlMotor_HLE, (int32_t chan, uint32_t command), (chan, command));
