@@ -591,9 +591,15 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
         if (width > 0 && height > 0) {
             const float pictureWidth = std::min(static_cast<float>(width), height * 4.0f / 3.0f);
             const float pictureLeft = (width - pictureWidth) * 0.5f;
+            // Castaway's cursor covers the picture for pos x in about +-1.38 and
+            // y in +-1.1, and draws its arrow tip slightly up-left of pos (0,0).
+            // Measured on the main menu; these put the arrow tip under the mouse.
+            constexpr float kTipX = 0.4896f, kTipY = 0.463f, kUnitX = 0.3835f, kUnitY = 0.457f;
+            const float fx = (mouseX - pictureLeft) / pictureWidth;
+            const float fy = mouseY / height;
             sample.hasPointer = true;
-            sample.pointer[0] = std::clamp((mouseX - pictureLeft) / pictureWidth * 2.0f - 1.0f, -1.2f, 1.2f);
-            sample.pointer[1] = std::clamp(mouseY / height * 2.0f - 1.0f, -1.2f, 1.2f);
+            sample.pointer[0] = std::clamp((fx - kTipX) / kUnitX, -1.6f, 1.6f);
+            sample.pointer[1] = std::clamp((fy - kTipY) / kUnitY, -1.3f, 1.3f);
         }
     }
     const auto key = [&](SDL_Scancode code) { return keys != nullptr && keys[code]; };

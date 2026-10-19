@@ -1374,6 +1374,8 @@ int RuntimeMain(int argc, char** argv) {
         const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(1.0f);
 #ifndef CASTAWAY_BUILD  // MKWii EGG::Screen addresses; would stomp Castaway memory
         ConfigureMkwDynamicAspect(configWidescreen, auroraConfig.windowWidth, auroraConfig.windowHeight);
+#else
+        VILockAspectRatio(4, 3);  // Castaway renders a 4:3 picture; present it as a TV would
 #endif
         VISetFrameBufferScale(resolutionMultiplier);
         // One table for both directions. RuntimeConfigFile::IsSupportedGraphicsApi
