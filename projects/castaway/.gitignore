@@ -4,3 +4,4 @@ shot_*.png
 hang_bt.txt
 lldb_cmds.txt
 .remap_applied
+session/
