@@ -92,7 +92,16 @@ PPC_NATIVE_OVERRIDE_VOID(8037cd10, GX__SetScissorBoxOffset_801734e0, (int32_t xo
 // Scissor
 // ============================================================================
 
+#ifdef CASTAWAY_BUILD
+extern "C" void Castaway_ClearEfbForShadowPass();
+#endif
+
 extern "C" void GX__SetScissor_80173430(uint32_t l, uint32_t t, uint32_t w, uint32_t h) {
+#ifdef CASTAWAY_BUILD
+    if (l == 1 && t == 1 && w == 638 && h == 526) {
+        Castaway_ClearEfbForShadowPass();
+    }
+#endif
     g_scissorLeft=(int32_t)l; g_scissorTop=(int32_t)t; g_scissorWidth=(int32_t)w; g_scissorHeight=(int32_t)h;
     try { uint32_t gd=Memory::Read32(kGXDataPtrAddr); if(gd){
         uint32_t r148=Memory::Read32(gd+0x148), r14c=Memory::Read32(gd+0x14c);

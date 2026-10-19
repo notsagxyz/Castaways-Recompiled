@@ -4,6 +4,7 @@
 #include "fiber_manager.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
 
 void DebugDumpGuestStack(std::ostream& os, const CpuContext* cpu);
@@ -51,10 +52,12 @@ extern "C" uint32_t Castaway_TakePendingBreakPtCallback();  // the per-iteration
 // on interrupt return, then sleeps until the next retrace instead of spinning.
 extern "C" void EEngine_Idle_Castaway(CpuContext* ctx)
 {
+    // Set CASTAWAY_THREAD_DUMP=1 to print guest threads every 10 s (stall hunting).
+    static const bool kThreadDump = std::getenv("CASTAWAY_THREAD_DUMP") != nullptr;
     auto nextDump = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     for (;;) {
         func_802C5B90(ctx);
-        if (std::chrono::steady_clock::now() >= nextDump) {
+        if (kThreadDump && std::chrono::steady_clock::now() >= nextDump) {
             nextDump += std::chrono::seconds(10);
             DumpGuestThreads();
         }
