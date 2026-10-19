@@ -383,6 +383,44 @@ internal static class JumpTableDetector
 
     private static bool TryFindUpperBound(IReadOnlyList<PpcInstruction> ordered, int startIndex, string register, out int upperBound)
     {
+        // Most precise: follow the index back through its scaling shift
+        // (rlwinm/slwi rIdx, rSrc, 2, ...) and take the nearest bound check on
+        // whichever register holds the index at that point. A compare on the
+        // scaled register from before its definition is unrelated code, which the
+        // flat scan below would otherwise pick up (e.g. a stray "cmplwi r0,0"
+        // turning a 7-way switch into a 1-entry table).
+        var tracked = register;
+        for (var i = startIndex - 1; i >= 0 && startIndex - i <= MaxBacktrackInstructions; i--)
+        {
+            var ins = ordered[i];
+            if (ins.Mnemonic is "cmplwi" or "cmpwi")
+            {
+                if (ins.Operands.Count >= 2 && ins.Operands[^2] is PpcRegisterOperand cmpReg &&
+                    ins.Operands[^1] is PpcImmediateOperand cmpImm && RegistersEqual(cmpReg.Name, tracked) &&
+                    cmpImm.Value >= 0 && cmpImm.Value < MaxEntryCount)
+                {
+                    upperBound = cmpImm.Value;
+                    return true;
+                }
+                continue;
+            }
+
+            if (ins.Operands.Count == 0 || ins.Operands[0] is not PpcRegisterOperand dest ||
+                !RegistersEqual(dest.Name, tracked))
+            {
+                continue;
+            }
+
+            if (ins.Mnemonic is "rlwinm" or "slwi" or "mr" && ins.Operands.Count >= 2 &&
+                ins.Operands[1] is PpcRegisterOperand source)
+            {
+                tracked = source.Name;
+                continue;
+            }
+
+            break; // any other definition: the chain is lost, use the heuristics below
+        }
+
         // Preferred: compare directly on the same register used for lwzx indexing.
         for (var i = startIndex - 1; i >= 0 && startIndex - i <= MaxBacktrackInstructions; i--)
         {

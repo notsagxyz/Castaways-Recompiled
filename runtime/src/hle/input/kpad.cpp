@@ -20,6 +20,7 @@ constexpr uint32_t kHold = 0x00, kTrig = 0x04, kRelease = 0x08, kAcc = 0x0C, kAc
                    kAccSpeed = 0x1C, kPos = 0x20, kAccVertical = 0x54, kDevType = 0x5C, kWpadErr = 0x5D,
                    kDpdValidFg = 0x5E, kDataFormat = 0x5F, kFsStick = 0x60, kFsAcc = 0x68, kFsAccValue = 0x74,
                    kFsAccSpeed = 0x78;
+constexpr uint32_t kVec = 0x28, kSpeed = 0x30, kHorizon = 0x34, kDist = 0x48;
 // KPADStatus.ex_status.cl (KPADEXStatus, Classic Controller view).
 constexpr uint32_t kClHold = 0x60, kClTrig = 0x64, kClRelease = 0x68, kClLStick = 0x6C, kClRStick = 0x74,
                    kClLTrigger = 0x7C, kClRTrigger = 0x80;
@@ -52,6 +53,7 @@ struct ChannelState {
     uint32_t prevClHold = 0;
     float prevAcc[3] = {0.0f, -1.0f, 0.0f};
     float prevFsAcc[3] = {0.0f, -1.0f, 0.0f};
+    float prevPos[2] = {};
 };
 
 std::array<ChannelState, 4> g_channels{};
@@ -111,6 +113,21 @@ int32_t WriteStatus(uint32_t chan, uint32_t addr, const WiiRemoteInput::KpadSamp
     // the game treats as "pointing away from the screen".
     WriteZeroFloats(addr + kPos, (kAccVertical + 8 - kPos) / 4);
     Memory::Write8(addr + kDpdValidFg, 0);
+    if (sample->hasPointer) {
+        // pos/vec/speed, a level horizon and a nominal 1 m distance; both
+        // sensor-bar dots seen (dpd_valid_fg = 2).
+        const float vec[2] = {sample->pointer[0] - state.prevPos[0], sample->pointer[1] - state.prevPos[1]};
+        Memory::WriteFloat32(addr + kPos, sample->pointer[0]);
+        Memory::WriteFloat32(addr + kPos + 4, sample->pointer[1]);
+        Memory::WriteFloat32(addr + kVec, vec[0]);
+        Memory::WriteFloat32(addr + kVec + 4, vec[1]);
+        Memory::WriteFloat32(addr + kSpeed, std::sqrt(vec[0] * vec[0] + vec[1] * vec[1]));
+        Memory::WriteFloat32(addr + kHorizon, 1.0f);
+        Memory::WriteFloat32(addr + kDist, 1.0f);
+        Memory::Write8(addr + kDpdValidFg, 2);
+        state.prevPos[0] = sample->pointer[0];
+        state.prevPos[1] = sample->pointer[1];
+    }
 
     const uint8_t devType = sample->hasClassic ? kDevClassic : sample->hasNunchuk ? kDevFreestyle : kDevCore;
     const uint8_t dataFormat =

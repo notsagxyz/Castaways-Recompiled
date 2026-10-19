@@ -6,6 +6,9 @@
 #include <dolphin/pad.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_video.h>
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_sensor.h>
 #include <SDL3/SDL_timer.h>
@@ -557,7 +560,85 @@ static bool IsKpadKind(Kind kind) {
 // Live kind of the port, or the remembered one while a swap is in flight.
 // Called from the guest thread only (PADRead, KPADRead, WPADProbe and the
 // overlay's Draw all run there), so the port memory needs no locking.
+#ifdef CASTAWAY_BUILD
+namespace {
+// Castaway reads only the Wii Remote (+ Nunchuk) through KPAD. Without a real
+// remote on port 0, one is emulated there from the keyboard/mouse and from a
+// standard gamepad, so the game is playable on PC hardware.
+//   Remote:  A = Enter/Space/LMB/pad A   B = Backspace/RMB/pad B
+//            D-pad = arrows/pad D-pad    1 = 1/pad X   2 = 2/pad Y
+//            + = =/pad Start   - = -/pad Back   Home = H/pad Guide
+//   Nunchuk: stick = WASD/left stick   C = C/pad LB   Z = Z/pad RB
+bool UsesEmulatedRemote(uint32_t chan, Kind live) {
+    return chan == 0 && !IsKpadKind(live);
+}
+
+void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
+    sample = {};
+    sample.hasNunchuk = true;
+    sample.acc[1] = -1.0f;
+    sample.nunchukAcc[1] = -1.0f;
+
+    const bool* keys = SDL_GetKeyboardState(nullptr);
+    float mouseX = 0.0f, mouseY = 0.0f;
+    const SDL_MouseButtonFlags mouse = SDL_GetMouseState(&mouseX, &mouseY);
+
+    // IR pointer from the mouse, relative to the 4:3 picture the game is
+    // presented in (pillarboxed in the middle of the window).
+    if (SDL_Window* window = SDL_GetMouseFocus()) {
+        int width = 0, height = 0;
+        SDL_GetWindowSize(window, &width, &height);
+        if (width > 0 && height > 0) {
+            const float pictureWidth = std::min(static_cast<float>(width), height * 4.0f / 3.0f);
+            const float pictureLeft = (width - pictureWidth) * 0.5f;
+            sample.hasPointer = true;
+            sample.pointer[0] = std::clamp((mouseX - pictureLeft) / pictureWidth * 2.0f - 1.0f, -1.2f, 1.2f);
+            sample.pointer[1] = std::clamp(mouseY / height * 2.0f - 1.0f, -1.2f, 1.2f);
+        }
+    }
+    const auto key = [&](SDL_Scancode code) { return keys != nullptr && keys[code]; };
+    const auto pad = [&](SDL_GamepadButton button) {
+        return gamepad != nullptr && SDL_GetGamepadButton(gamepad, button);
+    };
+    const auto bind = [&](bool down, uint32_t bit) { if (down) sample.hold |= bit; };
+
+    bind(key(SDL_SCANCODE_RETURN) || key(SDL_SCANCODE_SPACE) || (mouse & SDL_BUTTON_LMASK) ||
+         pad(SDL_GAMEPAD_BUTTON_SOUTH), kWpadA);
+    bind(key(SDL_SCANCODE_BACKSPACE) || (mouse & SDL_BUTTON_RMASK) || pad(SDL_GAMEPAD_BUTTON_EAST), kWpadB);
+    bind(key(SDL_SCANCODE_UP) || pad(SDL_GAMEPAD_BUTTON_DPAD_UP), kWpadUp);
+    bind(key(SDL_SCANCODE_DOWN) || pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN), kWpadDown);
+    bind(key(SDL_SCANCODE_LEFT) || pad(SDL_GAMEPAD_BUTTON_DPAD_LEFT), kWpadLeft);
+    bind(key(SDL_SCANCODE_RIGHT) || pad(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), kWpadRight);
+    bind(key(SDL_SCANCODE_1) || pad(SDL_GAMEPAD_BUTTON_WEST), kWpadOne);
+    bind(key(SDL_SCANCODE_2) || pad(SDL_GAMEPAD_BUTTON_NORTH), kWpadTwo);
+    bind(key(SDL_SCANCODE_EQUALS) || pad(SDL_GAMEPAD_BUTTON_START), kWpadPlus);
+    bind(key(SDL_SCANCODE_MINUS) || pad(SDL_GAMEPAD_BUTTON_BACK), kWpadMinus);
+    bind(key(SDL_SCANCODE_H) || pad(SDL_GAMEPAD_BUTTON_GUIDE), kWpadHome);
+    bind(key(SDL_SCANCODE_C) || pad(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER), kWpadC);
+    bind(key(SDL_SCANCODE_Z) || pad(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER), kWpadZ);
+
+    float x = (key(SDL_SCANCODE_D) ? 1.0f : 0.0f) - (key(SDL_SCANCODE_A) ? 1.0f : 0.0f);
+    float y = (key(SDL_SCANCODE_W) ? 1.0f : 0.0f) - (key(SDL_SCANCODE_S) ? 1.0f : 0.0f);
+    if (gamepad != nullptr) {
+        const float gx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
+        const float gy = -SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
+        if (std::fabs(gx) > 0.15f) x = gx;
+        if (std::fabs(gy) > 0.15f) y = gy;
+    }
+    sample.stick[0] = std::clamp(x, -1.0f, 1.0f);
+    sample.stick[1] = std::clamp(y, -1.0f, 1.0f);
+}
+} // namespace
+#endif
+
 Kind EffectiveKind(uint32_t chan) {
+#ifdef CASTAWAY_BUILD
+    if (chan == 0) {
+        SDL_Gamepad* port0 = SDL_GetGamepadFromPlayerIndex(0);
+        const Kind live0 = port0 != nullptr ? KindForName(SDL_GetGamepadName(port0)) : Kind::NotWii;
+        if (UsesEmulatedRemote(chan, live0)) return Kind::RemoteWithNunchuk;
+    }
+#endif
     if (chan >= PAD_MAX_CONTROLLERS) return Kind::NotWii;
     PortMemory& memory = g_ports[chan];
     SDL_Gamepad* gamepad = SDL_GetGamepadFromPlayerIndex(static_cast<int>(chan));
@@ -620,6 +701,12 @@ bool ReadKpadSample(uint32_t chan, KpadSample& sample) {
     }
     SDL_Gamepad* gamepad = SDL_GetGamepadFromPlayerIndex(static_cast<int>(chan));
     const Kind kind = gamepad != nullptr ? KindForName(SDL_GetGamepadName(gamepad)) : Kind::NotWii;
+#ifdef CASTAWAY_BUILD
+    if (UsesEmulatedRemote(chan, kind)) {
+        FillEmulatedRemote(gamepad, sample);
+        return true;
+    }
+#endif
     if (!IsKpadKind(kind)) {
         const Kind remembered = EffectiveKind(chan);
         if (!IsKpadKind(remembered)) {

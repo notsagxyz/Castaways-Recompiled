@@ -613,8 +613,13 @@ public static partial class TranslatedBuildShardEmitter
         {
             var group = groups[index];
             if (group.Count == 0) return;
+            // The source is the authority on what gets lowered below: a call in it
+            // that the metadata's DirectCalls misses (e.g. reached only through a
+            // jump-table case) would be lowered without a declaration.
             var dependencyTraits = group
-                .SelectMany(static function => function.DirectCalls)
+                .SelectMany(static function => function.DirectCalls.Concat(
+                    DirectCallRegex().Matches(function.SourceText ?? File.ReadAllText(function.SourcePath))
+                        .Select(static match => ParseHexUInt32(match.Groups["address"].Value))))
                 .Distinct()
                 .Where(traits.ContainsKey)
                 .ToDictionary(address => address, address => traits[address]);
