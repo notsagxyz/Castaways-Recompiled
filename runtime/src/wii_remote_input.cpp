@@ -583,18 +583,22 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     float mouseX = 0.0f, mouseY = 0.0f;
     const SDL_MouseButtonFlags mouse = SDL_GetMouseState(&mouseX, &mouseY);
 
-    // IR pointer from the mouse, relative to the 4:3 picture the game is
-    // presented in (pillarboxed in the middle of the window).
+    // IR pointer from the mouse, relative to the picture the game is presented
+    // in (16:9 or 4:3, pillarboxed in the middle of the window).
     if (SDL_Window* window = SDL_GetMouseFocus()) {
         int width = 0, height = 0;
         SDL_GetWindowSize(window, &width, &height);
         if (width > 0 && height > 0) {
-            const float pictureWidth = std::min(static_cast<float>(width), height * 4.0f / 3.0f);
+            const float pictureAspect = RuntimeConfigFile::WidescreenEnabled(true) ? 16.0f / 9.0f : 4.0f / 3.0f;
+            const float pictureWidth = std::min(static_cast<float>(width), height * pictureAspect);
             const float pictureLeft = (width - pictureWidth) * 0.5f;
             // Castaway's cursor covers the picture for pos x in about +-1.38 and
             // y in +-1.1, and draws its arrow tip slightly up-left of pos (0,0).
             // Measured on the main menu; these put the arrow tip under the mouse.
-            constexpr float kTipX = 0.4896f, kTipY = 0.463f, kUnitX = 0.3835f, kUnitY = 0.457f;
+            // Widescreen measured separately: the game widens its pointer space there.
+            const bool wide = pictureAspect > 1.5f;
+            const float kTipX = wide ? 0.4871f : 0.4896f, kUnitX = wide ? 0.3623f : 0.3835f;
+            constexpr float kTipY = 0.463f, kUnitY = 0.457f;
             const float fx = (mouseX - pictureLeft) / pictureWidth;
             const float fy = mouseY / height;
             sample.hasPointer = true;

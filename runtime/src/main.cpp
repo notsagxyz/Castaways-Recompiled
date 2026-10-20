@@ -1354,8 +1354,13 @@ int RuntimeMain(int argc, char** argv) {
         auroraConfig.logCallback = &RuntimeAuroraLogCallback;
         auroraConfig.logLevel = LOG_DEBUG;
         const bool configWidescreen = RuntimeConfigFile::WidescreenEnabled(true);
+#ifdef CASTAWAY_BUILD
+        auroraConfig.windowWidth = configWidescreen ? 1920 : 1440;
+        auroraConfig.windowHeight = 1080;
+#else
         auroraConfig.windowWidth = configWidescreen ? 854 : 640;
         auroraConfig.windowHeight = 480;
+#endif
         auroraConfig.windowWidth = RuntimeConfigFile::WindowWidth(auroraConfig.windowWidth);
         auroraConfig.windowHeight = RuntimeConfigFile::WindowHeight(auroraConfig.windowHeight);
         auroraConfig.hasWindowPosition = RuntimeConfigFile::WindowPosition(
@@ -1371,11 +1376,19 @@ int RuntimeMain(int argc, char** argv) {
                                          RuntimeConfigFile::TextureDumps(false);
         // No vsync knob: aurora always configures a non-blocking present mode.
         auroraConfig.desiredBackend = BACKEND_AUTO;
+#ifdef CASTAWAY_BUILD
+        const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(2.0f);
+#else
         const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(1.0f);
+#endif
 #ifndef CASTAWAY_BUILD  // MKWii EGG::Screen addresses; would stomp Castaway memory
         ConfigureMkwDynamicAspect(configWidescreen, auroraConfig.windowWidth, auroraConfig.windowHeight);
 #else
-        VILockAspectRatio(4, 3);  // Castaway renders a 4:3 picture; present it as a TV would
+        // Castaway renders anamorphic 16:9 when SCGetAspectRatio reports wide
+        // (EGraphics::SetWiiWideScreen), else 4:3. Fill that aspect exactly
+        // rather than applying the VI active-region correction (letterboxing).
+        VILockAspectRatio(configWidescreen ? 16 : 4, configWidescreen ? 9 : 3);
+        VISetAspectCorrectionEnabled(false);
 #endif
         VISetFrameBufferScale(resolutionMultiplier);
         // One table for both directions. RuntimeConfigFile::IsSupportedGraphicsApi

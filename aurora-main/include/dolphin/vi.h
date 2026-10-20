@@ -57,6 +57,12 @@ void VILockAspectRatio(int width, int height);
  * \brief Undoes a previous call to VILockAspectRatio.
  */
 void VIUnlockAspectRatio();
+
+/**
+ * rief Applies (default) or skips the VI active-region aspect correction on top of a locked aspect ratio.
+ * With it disabled a lock of 16:9 fills a 16:9 surface exactly.
+ */
+void VISetAspectCorrectionEnabled(bool enabled);
 #endif
 
 #ifdef __cplusplus

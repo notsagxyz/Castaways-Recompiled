@@ -298,7 +298,11 @@ inline void EnsureConfigFile() {
               "# Set paths.dvd_root to an extracted Mario Kart Wii DATA directory.\n\n"
               "[video]\n"
               "widescreen = true\n"
+#ifdef CASTAWAY_BUILD
+              "resolution_multiplier = 2.0\n"
+#else
               "resolution_multiplier = 1.0\n"
+#endif
               "frame_interpolation_fps = 0\n"
               "display_mode = \"windowed\"\n"
               "graphics_api = \"auto\"\n"

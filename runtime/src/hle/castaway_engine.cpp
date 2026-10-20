@@ -41,8 +41,8 @@ void DumpGuestThreads()
 }
 } // namespace
 
-extern "C" void func_802C5B90(CpuContext* ctx);
-extern "C" uint32_t Castaway_TakePendingBreakPtCallback();  // the per-iteration body Idle loops on
+extern "C" void func_802C5B90(CpuContext* ctx);  // the per-iteration body Idle loops on
+extern "C" uint32_t Castaway_TakePendingBreakPtCallback();
 
 // EEngine::Idle (0x8027CAAC) is the main thread's `for (;;) body();` once the
 // game thread (EApp::Main) is running. On hardware the VI/alarm interrupts

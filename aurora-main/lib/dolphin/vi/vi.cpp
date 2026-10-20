@@ -67,7 +67,12 @@ Vec2<uint32_t> visible_fb_size() noexcept {
   return {g_renderMode->fbWidth, g_renderMode->efbHeight};
 }
 
+std::atomic<bool> g_presentAspectCorrectionEnabled{true};
+
 float present_aspect_correction() noexcept {
+  if (!g_presentAspectCorrectionEnabled.load(std::memory_order_acquire)) {
+    return 1.f;
+  }
   return g_presentAspectCorrection.load(std::memory_order_acquire);
 }
 } // namespace aurora::vi
@@ -93,4 +98,7 @@ void VICenterWindow() { aurora::window::center_window(); }
 void VISetFrameBufferScale(float scale) { aurora::window::set_frame_buffer_scale(scale); }
 void VILockAspectRatio(int width, int height) { aurora::window::lock_present_aspect_ratio(width, height); }
 void VIUnlockAspectRatio() { aurora::window::unlock_present_aspect_ratio(); }
+void VISetAspectCorrectionEnabled(bool enabled) {
+  aurora::vi::g_presentAspectCorrectionEnabled.store(enabled, std::memory_order_release);
+}
 }
