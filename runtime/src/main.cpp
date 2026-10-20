@@ -1303,6 +1303,10 @@ static void TerminateHandler() {
 }
 
 // Runtime entry point: loads the configuration, brings up aurora and runs the game.
+#ifdef CASTAWAY_BUILD
+extern "C" void CastawayOptions_OnImGuiInit(const AuroraWindowSize* size);
+#endif
+
 int RuntimeMain(int argc, char** argv) {
     // Must run before the transcript duplicates stdout/stderr: it decides what
     // those descriptors are mirrored to now that the products are GUI-subsystem.
@@ -1352,6 +1356,9 @@ int RuntimeMain(int argc, char** argv) {
         auroraConfig.userPath = auroraUserPath.c_str();
         auroraConfig.cachePath = auroraCachePath.c_str();
         auroraConfig.logCallback = &RuntimeAuroraLogCallback;
+#ifdef CASTAWAY_BUILD
+        auroraConfig.imGuiInitCallback = &CastawayOptions_OnImGuiInit;
+#endif
         auroraConfig.logLevel = LOG_DEBUG;
         const bool configWidescreen = RuntimeConfigFile::WidescreenEnabled(true);
 #ifdef CASTAWAY_BUILD
@@ -1377,7 +1384,7 @@ int RuntimeMain(int argc, char** argv) {
         // No vsync knob: aurora always configures a non-blocking present mode.
         auroraConfig.desiredBackend = BACKEND_AUTO;
 #ifdef CASTAWAY_BUILD
-        const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(2.0f);
+        const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(4.0f);
 #else
         const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(1.0f);
 #endif

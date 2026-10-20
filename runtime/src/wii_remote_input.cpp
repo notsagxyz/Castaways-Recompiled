@@ -22,6 +22,11 @@
 #include <string>
 #include <unordered_set>
 
+#ifdef CASTAWAY_BUILD
+bool CastawayOptions_IsOpen() noexcept;
+bool CastawayOptions_TakeBackPress() noexcept;
+#endif
+
 namespace WiiRemoteInput {
 namespace {
 
@@ -561,6 +566,7 @@ static bool IsKpadKind(Kind kind) {
 // Called from the guest thread only (PADRead, KPADRead, WPADProbe and the
 // overlay's Draw all run there), so the port memory needs no locking.
 #ifdef CASTAWAY_BUILD
+
 namespace {
 // Castaway reads only the Wii Remote (+ Nunchuk) through KPAD. Without a real
 // remote on port 0, one is emulated there from the keyboard/mouse and from a
@@ -578,6 +584,15 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     sample.hasNunchuk = true;
     sample.acc[1] = -1.0f;
     sample.nunchukAcc[1] = -1.0f;
+    // The in-game Options panel owns the mouse and keyboard while it is open;
+    // after it closes, B is held briefly so the game leaves the credits screen.
+    if (CastawayOptions_IsOpen()) {
+        return;
+    }
+    if (CastawayOptions_TakeBackPress()) {
+        sample.hold |= kWpadB;
+        return;
+    }
 
     const bool* keys = SDL_GetKeyboardState(nullptr);
     float mouseX = 0.0f, mouseY = 0.0f;

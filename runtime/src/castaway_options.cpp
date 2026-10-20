@@ -1,0 +1,362 @@
+// The Sims 2: Castaway in-game Options panel.
+//
+// The main menu's "Credits" signpost becomes "Options": MMUTarget's label
+// lookup is wrapped to rewrite the localized "Credits" string, and
+// CRDTarget::ShowCredits is wrapped to open this panel over the credits screen
+// (the game keeps running its own credits flow underneath). While the panel is
+// open the emulated Wii Remote is held neutral; closing it presses B for a few
+// frames so the game leaves the credits screen by itself.
+#ifdef CASTAWAY_BUILD
+
+#include "abi_bridge.h"
+#include "memory.h"
+#include "runtime_config.h"
+#include "settings_overlay.h"
+
+#include <aurora/aurora.h>
+#include <imgui.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+uint32_t CastawayOptions_TargetFps() noexcept;
+
+namespace {
+
+std::atomic<bool> g_open{false};
+std::atomic<int> g_backFrames{0};
+std::atomic<bool> g_spanish{false};
+std::atomic<uint32_t> g_targetFps{0};
+std::atomic<bool> g_targetFpsLoaded{false};
+ImFont* g_titleFont = nullptr;
+ImFont* g_bodyFont = nullptr;
+
+// Frames of a held B after closing: the credits screen polls KPAD once per frame.
+constexpr int kBackPressFrames = 8;
+
+const char* Text(const char* english, const char* spanish) {
+    return g_spanish.load(std::memory_order_relaxed) ? spanish : english;
+}
+
+// Palette sampled from the game's own dialogs (teal panels, navy text, green
+// confirm buttons).
+constexpr ImU32 kPanelTop = IM_COL32(222, 242, 242, 250);
+constexpr ImU32 kPanelBottom = IM_COL32(176, 218, 220, 250);
+constexpr ImU32 kPanelBorder = IM_COL32(74, 140, 148, 255);
+constexpr ImU32 kPanelInnerBorder = IM_COL32(244, 252, 252, 255);
+constexpr ImVec4 kNavy = ImVec4(0.12f, 0.16f, 0.40f, 1.0f);
+constexpr ImVec4 kPill = ImVec4(0.94f, 0.98f, 0.98f, 1.0f);
+constexpr ImVec4 kPillHover = ImVec4(0.80f, 0.93f, 0.70f, 1.0f);
+constexpr ImVec4 kPillActive = ImVec4(0.62f, 0.84f, 0.42f, 1.0f);
+constexpr ImVec4 kDone = ImVec4(0.60f, 0.84f, 0.38f, 1.0f);
+constexpr ImVec4 kDoneHover = ImVec4(0.70f, 0.90f, 0.48f, 1.0f);
+
+// [video] castaway_fps in Config.toml: 0 = the game's own 50 Hz.
+uint32_t ReadConfiguredFps() {
+    std::ifstream input(RuntimeConfigFile::ResolveConfigPath());
+    std::string line;
+    while (std::getline(input, line)) {
+        const auto key = line.find("castaway_fps");
+        const auto equals = line.find('=');
+        if (key != std::string::npos && equals != std::string::npos && key < equals) {
+            try {
+                return static_cast<uint32_t>(std::stoul(line.substr(equals + 1)));
+            } catch (...) {
+                return 0;
+            }
+        }
+    }
+    return 0;
+}
+
+void SetTargetFps(uint32_t fps);
+
+void Close() {
+    g_open.store(false, std::memory_order_release);
+    g_backFrames.store(kBackPressFrames, std::memory_order_release);
+}
+
+// One "label   < value >" row. Returns -1/+1 when an arrow was pressed.
+int ChoiceRow(const char* id, const char* label, const char* value, float scale) {
+    ImGui::PushID(id);
+    const float rowHeight = 58.0f * scale;
+    const float arrow = 52.0f * scale;
+    const float valueWidth = 360.0f * scale;
+    const float right = ImGui::GetContentRegionAvail().x;
+    const ImVec2 start = ImGui::GetCursorPos();
+
+    ImGui::SetCursorPos(ImVec2(start.x + 12.0f * scale, start.y + (rowHeight - ImGui::GetTextLineHeight()) * 0.5f));
+    ImGui::TextColored(kNavy, "%s", label);
+
+    int delta = 0;
+    const float x0 = start.x + right - (arrow * 2.0f + valueWidth + 16.0f * scale);
+    ImGui::SetCursorPos(ImVec2(x0, start.y + (rowHeight - arrow) * 0.5f));
+    if (ImGui::Button("<", ImVec2(arrow, arrow))) delta = -1;
+    ImGui::SameLine(0.0f, 8.0f * scale);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kPill);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kPill);
+    ImGui::Button(value, ImVec2(valueWidth, arrow));
+    ImGui::PopStyleColor(2);
+    ImGui::SameLine(0.0f, 8.0f * scale);
+    if (ImGui::Button(">", ImVec2(arrow, arrow))) delta = +1;
+
+    ImGui::SetCursorPos(ImVec2(start.x, start.y + rowHeight + 10.0f * scale));
+    ImGui::PopID();
+    return delta;
+}
+
+void DrawPanel() {
+    const ImGuiIO& io = ImGui::GetIO();
+    const float scale = std::clamp(io.DisplaySize.y / 1080.0f, 0.5f, 3.0f);
+    const ImVec2 size(1000.0f * scale, 680.0f * scale);
+    const ImVec2 pos((io.DisplaySize.x - size.x) * 0.5f, (io.DisplaySize.y - size.y) * 0.5f);
+
+    // Cover the credits screen the game keeps running underneath.
+    ImGui::GetBackgroundDrawList()->AddRectFilledMultiColor(ImVec2(0, 0), io.DisplaySize,
+                                                           IM_COL32(18, 70, 84, 255), IM_COL32(18, 70, 84, 255),
+                                                           IM_COL32(6, 32, 44, 255), IM_COL32(6, 32, 44, 255));
+
+    ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+    ImGui::SetNextWindowFocus();
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_Text, kNavy);
+    ImGui::PushStyleColor(ImGuiCol_Button, kPill);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kPillHover);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kPillActive);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 18.0f * scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(48.0f * scale, 36.0f * scale));
+    constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse;
+    if (ImGui::Begin("##castaway_options", nullptr, kFlags)) {
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const float radius = 34.0f * scale;
+        const ImVec2 max(pos.x + size.x, pos.y + size.y);
+        draw->AddRectFilled(pos, max, kPanelBorder, radius);
+        const float inset = 7.0f * scale;
+        const ImVec2 innerMin(pos.x + inset, pos.y + inset);
+        const ImVec2 innerMax(max.x - inset, max.y - inset);
+        // Rounded vertical gradient: a rounded fill in the bottom colour, then the
+        // top colour faded over it through a multi-colour rect inside the rounding.
+        draw->AddRectFilled(innerMin, innerMax, kPanelBottom, radius - inset);
+        draw->AddRectFilledMultiColor(ImVec2(innerMin.x + radius * 0.3f, innerMin.y + inset),
+                                      ImVec2(innerMax.x - radius * 0.3f, innerMin.y + (innerMax.y - innerMin.y) * 0.6f),
+                                      kPanelTop, kPanelTop, IM_COL32(222, 242, 242, 0), IM_COL32(222, 242, 242, 0));
+        draw->AddRect(innerMin, innerMax, kPanelInnerBorder, radius - inset, 0, 3.0f * scale);
+
+        if (g_titleFont) ImGui::PushFont(g_titleFont);
+        ImGui::SetWindowFontScale(scale);
+        const char* title = Text("Options", "Opciones");
+        const float titleWidth = ImGui::CalcTextSize(title).x;
+        const float headerWidth = titleWidth + 120.0f * scale;
+        const ImVec2 headerMin(pos.x + (size.x - headerWidth) * 0.5f, pos.y + 26.0f * scale);
+        const ImVec2 headerMax(headerMin.x + headerWidth, headerMin.y + ImGui::GetTextLineHeight() + 22.0f * scale);
+        draw->AddRectFilled(headerMin, headerMax, IM_COL32(244, 252, 252, 255), 26.0f * scale);
+        draw->AddRect(headerMin, headerMax, kPanelBorder, 26.0f * scale, 0, 3.0f * scale);
+        draw->AddText(ImVec2(headerMin.x + (headerWidth - titleWidth) * 0.5f, headerMin.y + 11.0f * scale),
+                      ImGui::GetColorU32(kNavy), title);
+        if (g_titleFont) ImGui::PopFont();
+
+        if (g_bodyFont) ImGui::PushFont(g_bodyFont);
+        ImGui::SetWindowFontScale(scale);
+        ImGui::SetCursorPosY(headerMax.y - pos.y + 34.0f * scale);
+
+        // Display mode.
+        static constexpr std::array<const char*, 3> kModeConfig = {"windowed", "borderless", "exclusive"};
+        const std::array<const char*, 3> modeNames = {
+            Text("Window", "Ventana"),
+            Text("Borderless fullscreen", "Pantalla completa (sin bordes)"),
+            Text("Fullscreen", "Pantalla completa"),
+        };
+        int mode = std::clamp(static_cast<int>(aurora_get_display_mode()), 0, 2);
+        if (const int d = ChoiceRow("display", Text("Display", "Pantalla"), modeNames[static_cast<size_t>(mode)], scale)) {
+            const int next = (mode + d + 3) % 3;
+            aurora_set_display_mode(static_cast<AuroraDisplayMode>(next));
+            if (static_cast<int>(aurora_get_display_mode()) == next) {
+                RuntimeConfigFile::SetDisplayMode(kModeConfig[static_cast<size_t>(next)]);
+            }
+        }
+
+        // Internal resolution (EFB scale).
+        static constexpr std::array<float, 4> kScales = {1.0f, 2.0f, 3.0f, 4.0f};
+        const std::array<const char*, 4> scaleNames = {
+            Text("x1 (original Wii)", "x1 (Wii original)"), "x2 (1280x1056)", "x3 (1920x1584)", "x4 (2560x2112)",
+        };
+        const float current = settings_overlay::ResolutionScale();
+        int scaleIndex = 0;
+        for (size_t i = 0; i < kScales.size(); ++i) {
+            if (std::fabs(kScales[i] - current) < 0.01f) scaleIndex = static_cast<int>(i);
+        }
+        if (const int d = ChoiceRow("scale", Text("Resolution quality", "Calidad de resolución"),
+                                    scaleNames[static_cast<size_t>(scaleIndex)], scale)) {
+            const int next = std::clamp(scaleIndex + d, 0, static_cast<int>(kScales.size()) - 1);
+            settings_overlay::ApplyResolutionScale(kScales[static_cast<size_t>(next)]);
+        }
+
+        // Frame rate: the VI retrace rate the game paces its frame loop on.
+        static constexpr std::array<uint32_t, 5> kRates = {0, 60, 90, 120, 144};
+        const std::array<const char*, 5> rateNames = {
+            Text("Original (50)", "Original (50)"), "60", "90", "120", "144",
+        };
+        const uint32_t rate = CastawayOptions_TargetFps();
+        int rateIndex = 0;
+        for (size_t i = 0; i < kRates.size(); ++i) {
+            if (kRates[i] == rate) rateIndex = static_cast<int>(i);
+        }
+        if (const int d = ChoiceRow("rate", Text("Frames per second", "Fotogramas por segundo"),
+                                    rateNames[static_cast<size_t>(rateIndex)], scale)) {
+            const int next = std::clamp(rateIndex + d, 0, static_cast<int>(kRates.size()) - 1);
+            SetTargetFps(kRates[static_cast<size_t>(next)]);
+        }
+
+        // FPS counter.
+        const bool showFps = settings_overlay::ShowFpsEnabled();
+        if (ChoiceRow("fps", Text("Show FPS", "Mostrar FPS"), showFps ? Text("On", "Sí") : Text("Off", "No"), scale)) {
+            settings_overlay::SetShowFpsEnabled(!showFps);
+        }
+
+        // Done.
+        const ImVec2 doneSize(260.0f * scale, 64.0f * scale);
+        ImGui::SetCursorPos(ImVec2((size.x - doneSize.x) * 0.5f, size.y - doneSize.y - 40.0f * scale));
+        ImGui::PushStyleColor(ImGuiCol_Button, kDone);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kDoneHover);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, kPillActive);
+        if (ImGui::Button(Text("Done", "Listo"), doneSize)) {
+            Close();
+        }
+        ImGui::PopStyleColor(3);
+        if (g_bodyFont) ImGui::PopFont();
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(6);
+
+    // B on the keyboard (Backspace) or the right mouse button also closes it.
+    if (ImGui::IsKeyPressed(ImGuiKey_Backspace, false) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+        Close();
+    }
+}
+
+// UTF-16BE string in guest memory, up to `maxChars`.
+std::u16string ReadGuestWide(uint32_t address, size_t maxChars) {
+    std::u16string text;
+    for (size_t i = 0; i < maxChars; ++i) {
+        const char16_t c = static_cast<char16_t>(Memory::Read16(address + static_cast<uint32_t>(i * 2)));
+        if (c == 0) break;
+        text.push_back(c);
+    }
+    return text;
+}
+
+void WriteGuestWide(uint32_t address, const std::u16string& text) {
+    for (size_t i = 0; i < text.size(); ++i) {
+        Memory::Write16(address + static_cast<uint32_t>(i * 2), static_cast<uint16_t>(text[i]));
+    }
+    Memory::Write16(address + static_cast<uint32_t>(text.size() * 2), 0);
+}
+
+// The localized "Credits" label and what replaces it. Every replacement is no
+// longer than its original, so it fits the buffer the game allocated.
+struct LabelSwap {
+    std::u16string credits;
+    std::u16string options;
+    bool spanish;
+};
+
+const std::array<LabelSwap, 7>& LabelSwaps() {
+    static const std::array<LabelSwap, 7> swaps = {{
+        {u"Credits", u"Options", false},
+        {u"Cr\u00e9ditos", u"Opciones", true},
+        {u"Cr\u00e9dits", u"Options", false},
+        {u"Mitwirkende", u"Optionen", false},
+        {u"Riconoscimenti", u"Opzioni", false},
+        {u"Crediti", u"Opzioni", false},
+        {u"Aftiteling", u"Opties", false},
+    }};
+    return swaps;
+}
+
+} // namespace
+
+extern "C" void CastawayOptions_OnImGuiInit(const AuroraWindowSize*) {
+    ImGuiIO& io = ImGui::GetIO();
+    io.Fonts->AddFontDefault();
+    constexpr const char* kFont = "C:/Windows/Fonts/trebucbd.ttf";
+    std::error_code error;
+    if (std::filesystem::exists(kFont, error)) {
+        g_titleFont = io.Fonts->AddFontFromFileTTF(kFont, 44.0f);
+        g_bodyFont = io.Fonts->AddFontFromFileTTF(kFont, 30.0f);
+    }
+}
+
+uint32_t CastawayOptions_TargetFps() noexcept {
+    if (!g_targetFpsLoaded.exchange(true, std::memory_order_acq_rel)) {
+        g_targetFps.store(ReadConfiguredFps(), std::memory_order_release);
+    }
+    return g_targetFps.load(std::memory_order_acquire);
+}
+
+void VI_HLE_RefreshRetraceInterval();
+
+namespace {
+void SetTargetFps(uint32_t fps) {
+    g_targetFps.store(fps, std::memory_order_release);
+    g_targetFpsLoaded.store(true, std::memory_order_release);
+    RuntimeConfigFile::WriteSetting("video", "castaway_fps", std::to_string(fps));
+    VI_HLE_RefreshRetraceInterval();
+}
+} // namespace
+
+bool CastawayOptions_IsOpen() noexcept { return g_open.load(std::memory_order_acquire); }
+
+// Consumed once per KPAD read: true while the post-close B press is held.
+bool CastawayOptions_TakeBackPress() noexcept {
+    int frames = g_backFrames.load(std::memory_order_acquire);
+    while (frames > 0) {
+        if (g_backFrames.compare_exchange_weak(frames, frames - 1, std::memory_order_acq_rel)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void CastawayOptions_Draw() noexcept {
+    if (g_open.load(std::memory_order_acquire)) {
+        DrawPanel();
+    }
+}
+
+extern "C" void func_801A26E0(CpuContext* ctx);  // CRDTarget::ShowCredits
+extern "C" void func_801CF868(CpuContext* ctx);  // MMUTarget::GetLocalizable
+
+extern "C" void CRDTarget_ShowCredits_Castaway(CpuContext* ctx) {
+    func_801A26E0(ctx);
+    g_open.store(true, std::memory_order_release);
+}
+REGISTER_NATIVE_FUNCTION_AS(0x801A26E0, CRDTarget_ShowCredits_Castaway, "CRDTarget_ShowCredits_Castaway");
+
+extern "C" void MMUTarget_GetLocalizable_Castaway(CpuContext* ctx) {
+    func_801CF868(ctx);
+    const uint32_t label = ctx->gpr[3];
+    if (label == 0) return;
+    try {
+        const std::u16string text = ReadGuestWide(label, 32);
+        for (const auto& swap : LabelSwaps()) {
+            if (text == swap.credits) {
+                WriteGuestWide(label, swap.options);
+                if (swap.spanish) g_spanish.store(true, std::memory_order_relaxed);
+                break;
+            }
+        }
+    } catch (const Memory::AccessViolation&) {
+    }
+}
+REGISTER_NATIVE_FUNCTION_AS(0x801CF868, MMUTarget_GetLocalizable_Castaway, "MMUTarget_GetLocalizable_Castaway");
+
+#endif // CASTAWAY_BUILD

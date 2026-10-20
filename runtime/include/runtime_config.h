@@ -299,7 +299,7 @@ inline void EnsureConfigFile() {
               "[video]\n"
               "widescreen = true\n"
 #ifdef CASTAWAY_BUILD
-              "resolution_multiplier = 2.0\n"
+              "resolution_multiplier = 4.0\n"
 #else
               "resolution_multiplier = 1.0\n"
 #endif

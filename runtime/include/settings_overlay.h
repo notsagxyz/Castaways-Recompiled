@@ -14,4 +14,9 @@ void NotifyStrapInputAccepted() noexcept;
 void AdvancePresentedFrame() noexcept;
 // Put host controllers back to a neutral state before the process ends.
 void ReleaseControllers() noexcept;
+// Shared with the Castaway in-game Options panel.
+float ResolutionScale() noexcept;
+void ApplyResolutionScale(float scale) noexcept;
+bool ShowFpsEnabled() noexcept;
+void SetShowFpsEnabled(bool enabled) noexcept;
 } // namespace settings_overlay

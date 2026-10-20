@@ -53,6 +53,10 @@ namespace AxDspHle {
 void SetMixWorkerEnabled(bool enabled);
 }
 
+#ifdef CASTAWAY_BUILD
+void CastawayOptions_Draw() noexcept;
+#endif
+
 namespace settings_overlay {
 namespace {
 
@@ -1457,6 +1461,9 @@ void Draw() noexcept {
     DrawExitPrompt();
     controller_mapping_wizard::Draw();
     ApplyInputBlockState();
+#ifdef CASTAWAY_BUILD
+    CastawayOptions_Draw();
+#endif
     DrawStartupScreen();
 }
 
@@ -1474,4 +1481,14 @@ void NotifyStrapInputAccepted() noexcept {
 }
 
 void AdvancePresentedFrame() noexcept { ++g_presentedFrame; }
+
+// Shared with the Castaway in-game Options panel.
+float ResolutionScale() noexcept { return g_resolutionScale; }
+void ApplyResolutionScale(float scale) noexcept { SetResolutionScale(scale); }
+bool ShowFpsEnabled() noexcept { return g_showFps; }
+void SetShowFpsEnabled(bool enabled) noexcept {
+    g_showFps = enabled;
+    RuntimeConfigFile::SetShowFps(enabled);
+}
+
 } // namespace settings_overlay
