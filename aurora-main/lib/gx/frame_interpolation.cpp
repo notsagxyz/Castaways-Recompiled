@@ -272,12 +272,19 @@ constexpr uint32_t kPacingWindowFrames = 60; // ~1 second of guest frames
 constexpr uint32_t kPacingReducePercent = 75;
 constexpr uint32_t kPacingRestorePercent = 25;
 
-uint32_t maximum_interpolation_samples() noexcept {
-  const uint32_t targetFps = frame_interpolation_fps();
-  if (targetFps == 0) {
+// Guest frame rate the targets are multiples of: 60 by default, 50 for PAL-only games.
+std::atomic_uint32_t s_guestFrameHz{60};
+
+uint32_t samples_for_target(uint32_t targetFps) noexcept {
+  const uint32_t guestHz = s_guestFrameHz.load(std::memory_order_acquire);
+  if (targetFps == 0 || guestHz == 0 || targetFps < guestHz * 2) {
     return 0;
   }
-  return std::min(targetFps / 60 - 1, MaxInterpolatedFrames);
+  return std::min(targetFps / guestHz - 1, MaxInterpolatedFrames);
+}
+
+uint32_t maximum_interpolation_samples() noexcept {
+  return samples_for_target(frame_interpolation_fps());
 }
 
 constexpr float kMinimumScale = 1.0e-5f;
@@ -725,12 +732,14 @@ float snapshot_match_distance_squared(const FrameTransformEntry& previousEntry,
 }
 
 void set_frame_interpolation_fps(uint32_t targetFps) noexcept {
-  if (targetFps != 120 && targetFps != 180 && targetFps != 240) {
+  // Any whole multiple of the guest rate from 2x to (MaxInterpolatedFrames + 1)x.
+  const uint32_t guestHz = s_guestFrameHz.load(std::memory_order_acquire);
+  if (guestHz == 0 || targetFps % guestHz != 0 || samples_for_target(targetFps) == 0) {
     targetFps = 0;
   }
   detail::g_frameInterpolationFps.store(targetFps, std::memory_order_release);
   // Start at the configured quality; the controller only ever backs off from here.
-  s_interpolationSampleTarget.store(targetFps == 0 ? 0u : std::min(targetFps / 60 - 1, MaxInterpolatedFrames),
+  s_interpolationSampleTarget.store(targetFps == 0 ? 0u : samples_for_target(targetFps),
                                     std::memory_order_release);
   s_dropInterpolationAtSeal.store(false, std::memory_order_release);
   s_pacingWindowFrames.store(0, std::memory_order_release);
@@ -741,6 +750,10 @@ void set_frame_interpolation_fps(uint32_t targetFps) noexcept {
   s_diagFramesReplayUnsafe.store(0, std::memory_order_relaxed);
   s_diagSlotReductions.store(0, std::memory_order_relaxed);
   s_diagLateSealDrops.store(0, std::memory_order_relaxed);
+}
+
+void set_frame_interpolation_guest_hz(uint32_t guestHz) noexcept {
+  s_guestFrameHz.store(guestHz == 0 ? 60u : guestHz, std::memory_order_release);
 }
 
 void report_producer_paced(bool paced) noexcept {

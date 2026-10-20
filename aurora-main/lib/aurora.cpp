@@ -1843,6 +1843,13 @@ void aurora_set_frame_interpolation_fps(uint32_t targetFps) {
   (void)targetFps;
 #endif
 }
+void aurora_set_frame_interpolation_guest_hz(uint32_t guestHz) {
+#ifdef AURORA_ENABLE_GX
+  aurora::gx::set_frame_interpolation_guest_hz(guestHz);
+#else
+  (void)guestHz;
+#endif
+}
 uint32_t aurora_get_frame_interpolation_fps() {
 #ifdef AURORA_ENABLE_GX
   return aurora::gx::frame_interpolation_fps();

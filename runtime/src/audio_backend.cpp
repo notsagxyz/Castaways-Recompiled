@@ -74,6 +74,17 @@ bool AudioBackend::EnsureInitializedLocked(uint32_t sampleRate, uint32_t channel
         return false;
     }
 
+    {
+        std::lock_guard<std::mutex> ringLock(m_ringMutex);
+        // Same 120 ms budget the SDL queue used to have.
+        m_ring.assign((static_cast<size_t>(sampleRate) * channels * 120u) / 1000u, 0);
+        m_ringHead = 0;
+        m_ringCount = 0;
+    }
+    if (!SDL_SetAudioStreamGetCallback(stream, &AudioBackend::GetCallback, this)) {
+        RT_LOG(RT_TAG_AUDIO) << "SDL_SetAudioStreamGetCallback failed: " << SDL_GetError() << std::endl;
+    }
+
     m_stream = stream;
     m_spec = spec;
     m_sampleRate = sampleRate;
@@ -103,38 +114,50 @@ void AudioBackend::Shutdown() {
     m_convertBuffer.clear();
 }
 
-uint32_t AudioBackend::QueueLimitBytesLocked() const {
-    constexpr uint32_t queueMs = 120;
-
-    const uint64_t bytesPerSecond = static_cast<uint64_t>(m_spec.freq) *
-                                    static_cast<uint64_t>(m_spec.channels) *
-                                    sizeof(int16_t);
-    return static_cast<uint32_t>((bytesPerSecond * queueMs) / 1000u);
-}
-
-bool AudioBackend::QueueHasCapacityLocked(int incomingBytes) {
-    if (!m_stream) {
-        return false;
-    }
-    const int queued = SDL_GetAudioStreamQueued(m_stream);
-    if (queued < 0) {
-        return true;
-    }
-    const uint32_t maxQueued = QueueLimitBytesLocked();
-    if (static_cast<uint64_t>(queued) + static_cast<uint64_t>(std::max(incomingBytes, 0)) > maxQueued) {
-        // Match Dolphin's FIFO overflow behavior: preserve the continuous audio
-        // already queued and discard the new block.  Clearing SDL's entire
-        // stream creates an audible discontinuity (the severe crackle seen when
-        // VI-batched DMA briefly outran playback).
-        // A drop is audible; report the first one so it is not invisible.
+bool AudioBackend::AppendToRing(const int16_t* samples, size_t sampleCount) {
+    std::lock_guard<std::mutex> ringLock(m_ringMutex);
+    const size_t capacity = m_ring.size();
+    if (capacity == 0 || m_ringCount + sampleCount > capacity) {
+        // Match Dolphin's FIFO overflow behaviour: keep the continuous audio
+        // already queued and discard the new block.
         if (!m_reportedDroppedBlock) {
             m_reportedDroppedBlock = true;
-            RT_LOG(RT_TAG_AUDIO) << "output queue full (" << queued << "/" << maxQueued
-                      << " bytes); dropping blocks to preserve continuity" << std::endl;
+            RT_LOG(RT_TAG_AUDIO) << "output ring full (" << m_ringCount << "/" << capacity
+                      << " samples); dropping blocks to preserve continuity" << std::endl;
         }
         return false;
     }
+    size_t tail = (m_ringHead + m_ringCount) % capacity;
+    for (size_t i = 0; i < sampleCount; ++i) {
+        m_ring[tail] = samples[i];
+        tail = (tail + 1 == capacity) ? 0 : tail + 1;
+    }
+    m_ringCount += sampleCount;
     return true;
+}
+
+void SDLCALL AudioBackend::GetCallback(void* userdata, SDL_AudioStream* stream, int additionalAmount, int) {
+    auto* self = static_cast<AudioBackend*>(userdata);
+    if (additionalAmount <= 0) {
+        return;
+    }
+    thread_local std::vector<int16_t> scratch;
+    size_t take = 0;
+    {
+        std::lock_guard<std::mutex> ringLock(self->m_ringMutex);
+        const size_t capacity = self->m_ring.size();
+        take = std::min(self->m_ringCount, static_cast<size_t>(additionalAmount) / sizeof(int16_t));
+        if (take == 0 || capacity == 0) {
+            return;
+        }
+        scratch.resize(take);
+        for (size_t i = 0; i < take; ++i) {
+            scratch[i] = self->m_ring[self->m_ringHead];
+            self->m_ringHead = (self->m_ringHead + 1 == capacity) ? 0 : self->m_ringHead + 1;
+        }
+        self->m_ringCount -= take;
+    }
+    SDL_PutAudioStreamData(stream, scratch.data(), static_cast<int>(take * sizeof(int16_t)));
 }
 
 bool AudioBackend::PushWiiAiSamplesBE16(const uint8_t* data, size_t bytes) {
@@ -168,15 +191,7 @@ bool AudioBackend::PushWiiAiSamplesBE16(const uint8_t* data, size_t bytes) {
         m_convertBuffer[frame * 2 + 1] = static_cast<int16_t>(right);
     }
 
-    const int lenBytes = static_cast<int>(frameCount * 2 * sizeof(int16_t));
-    if (!QueueHasCapacityLocked(lenBytes)) {
-        return true;
-    }
-    if (!SDL_PutAudioStreamData(m_stream, m_convertBuffer.data(), lenBytes)) {
-        RT_LOG(RT_TAG_AUDIO) << "SDL_PutAudioStreamData failed: " << SDL_GetError() << std::endl;
-        return false;
-    }
-
+    AppendToRing(m_convertBuffer.data(), frameCount * 2);
     return true;
 }
 
@@ -190,14 +205,6 @@ bool AudioBackend::PushSamplesLE16(const int16_t* samples, size_t sampleCount) {
         return false;
     }
 
-    const int lenBytes = static_cast<int>(sampleCount * sizeof(int16_t));
-    if (!QueueHasCapacityLocked(lenBytes)) {
-        return true;
-    }
-    if (!SDL_PutAudioStreamData(m_stream, samples, lenBytes)) {
-        RT_LOG(RT_TAG_AUDIO) << "SDL_PutAudioStreamData failed: " << SDL_GetError() << std::endl;
-        return false;
-    }
-
+    AppendToRing(samples, sampleCount);
     return true;
 }

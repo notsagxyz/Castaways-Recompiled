@@ -48,6 +48,8 @@ inline uint32_t frame_interpolation_fps() noexcept {
 inline bool frame_interpolation_active() noexcept { return frame_interpolation_fps() != 0; }
 
 void set_frame_interpolation_fps(uint32_t targetFps) noexcept;
+// Guest frame rate interpolation targets are multiples of (default 60).
+void set_frame_interpolation_guest_hz(uint32_t guestHz) noexcept;
 
 // Feedback for the adaptive slot controller: whether the producer met its
 // retrace boundary for the frame that just presented.

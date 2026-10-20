@@ -14,6 +14,7 @@
 #include "settings_overlay.h"
 
 #include <aurora/aurora.h>
+#include <aurora/gfx.h>
 #include <imgui.h>
 
 #include <algorithm>
@@ -199,10 +200,13 @@ void DrawPanel() {
             settings_overlay::ApplyResolutionScale(kScales[static_cast<size_t>(next)]);
         }
 
-        // Frame rate: the VI retrace rate the game paces its frame loop on.
-        static constexpr std::array<uint32_t, 5> kRates = {0, 60, 90, 120, 144};
-        const std::array<const char*, 5> rateNames = {
-            Text("Original (50)", "Original (50)"), "60", "90", "120", "144",
+        // Frame rate: the game logic steps at 50 Hz; extra frames are interpolated.
+        static constexpr std::array<uint32_t, 4> kRates = {0, 100, 150, 200};
+        const std::array<const char*, 4> rateNames = {
+            Text("Original (50)", "Original (50)"),
+            Text("100 (interpolated)", "100 (interpolado)"),
+            Text("150 (interpolated)", "150 (interpolado)"),
+            Text("200 (interpolated)", "200 (interpolado)"),
         };
         const uint32_t rate = CastawayOptions_TargetFps();
         int rateIndex = 0;
@@ -297,19 +301,19 @@ extern "C" void CastawayOptions_OnImGuiInit(const AuroraWindowSize*) {
 
 uint32_t CastawayOptions_TargetFps() noexcept {
     if (!g_targetFpsLoaded.exchange(true, std::memory_order_acq_rel)) {
-        g_targetFps.store(ReadConfiguredFps(), std::memory_order_release);
+        const uint32_t fps = ReadConfiguredFps();
+        // Only whole multiples of the 50 Hz game rate interpolate (older builds wrote 60/90/...).
+        g_targetFps.store((fps == 100 || fps == 150 || fps == 200) ? fps : 0, std::memory_order_release);
     }
     return g_targetFps.load(std::memory_order_acquire);
 }
-
-void VI_HLE_RefreshRetraceInterval();
 
 namespace {
 void SetTargetFps(uint32_t fps) {
     g_targetFps.store(fps, std::memory_order_release);
     g_targetFpsLoaded.store(true, std::memory_order_release);
     RuntimeConfigFile::WriteSetting("video", "castaway_fps", std::to_string(fps));
-    VI_HLE_RefreshRetraceInterval();
+    aurora_set_frame_interpolation_fps(fps);
 }
 } // namespace
 

@@ -45,10 +45,6 @@ extern "C" int32_t OS__RestoreInterrupts_801a65d4(int32_t level);
 std::atomic_bool g_auroraFrameActive{false};
 std::atomic_bool g_auroraFrameHadWork{false};
 
-#ifdef CASTAWAY_BUILD
-uint32_t CastawayOptions_TargetFps() noexcept;
-#endif
-
 namespace {
 
 using namespace std::chrono_literals;
@@ -155,12 +151,6 @@ constexpr uint32_t kViRetraceQueueAddr      = 0x805DCC60; // Castaway retraceQue
 constexpr uint32_t kEggSSystemAddr = 0x80386F60;
 
 std::chrono::microseconds IntervalForFormat(uint32_t tvFormat) {
-#ifdef CASTAWAY_BUILD
-    // Castaway paces its frame loop on VI retrace; Options can raise the retrace rate.
-    if (const uint32_t fps = CastawayOptions_TargetFps(); fps != 0) {
-        return std::chrono::microseconds(1000000u / fps);
-    }
-#endif
     // NTSC-ish defaults to 60 Hz; PAL uses 50 Hz.
     return tvFormat == 1 ? 20000us : 16666us;
 }
@@ -945,12 +935,3 @@ extern "C" void VIWaitForRetrace_HLE_801b99ec(CpuContext* ctx)
     ViSetR3(cpu, 0);
 }
 PPC_NATIVE_OVERRIDE_VOID(803EEE70, VIWaitForRetrace_HLE_801b99ec, (CpuContext* ctx), (ctx));
-
-#ifdef CASTAWAY_BUILD
-// Re-reads the retrace interval after the Options panel changes the target rate.
-void VI_HLE_RefreshRetraceInterval() {
-    std::lock_guard<std::mutex> lock(g_viMutex);
-    g_vi.retraceInterval = IntervalForFormat(g_vi.tvFormat);
-    g_vi.pendingRetraceInterval = g_vi.retraceInterval;
-}
-#endif
