@@ -1,12 +1,14 @@
 # Interactive play session: launches WiiCompiled.exe with stdout/stderr logged
 # and saves a window capture every -Interval seconds until the game is closed.
 # Output: projects\castaway\session\ (run.log, run.err, cap_NNNN.png)
+# Press F8 in the game to save a burst of ~40 back-to-back captures (burst_N_MM.png).
 param([int]$Interval = 10)
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public class PlayW { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+[DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
 public struct RECT { public int L, T, R, B; } }
 "@
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -15,9 +17,27 @@ if (Test-Path $out) { Remove-Item "$out\*" -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
 Set-Location "$root\native-build"
 $p = Start-Process -FilePath .\WiiCompiled.exe -RedirectStandardOutput "$out\run.log" -RedirectStandardError "$out\run.err" -PassThru
-$n = 0
+function Capture($h, $path) {
+    $r = New-Object PlayW+RECT; [PlayW]::GetWindowRect($h, [ref]$r) | Out-Null
+    if ($r.R - $r.L -le 0) { return }
+    $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+    $g = [System.Drawing.Graphics]::FromImage($bmp); $hdc = $g.GetHdc()
+    [PlayW]::PrintWindow($h, $hdc, 2) | Out-Null; $g.ReleaseHdc($hdc)
+    $bmp.Save($path); $bmp.Dispose(); $g.Dispose()
+}
+$n = 0; $burst = 0; $nextShot = (Get-Date).AddSeconds($Interval)
 while (-not $p.HasExited) {
-    Start-Sleep -Seconds $Interval
+    Start-Sleep -Milliseconds 50
+    $p.Refresh(); if ($p.HasExited) { break }
+    if (([PlayW]::GetAsyncKeyState(0x77) -band 0x8000) -ne 0) {
+        $h = $p.MainWindowHandle
+        for ($i = 0; $i -lt 40; $i++) { Capture $h ("$out\burst_{0}_{1:D2}.png" -f $burst, $i) }
+        $burst++
+        while (([PlayW]::GetAsyncKeyState(0x77) -band 0x8000) -ne 0) { Start-Sleep -Milliseconds 50 }
+        continue
+    }
+    if ((Get-Date) -lt $nextShot) { continue }
+    $nextShot = (Get-Date).AddSeconds($Interval)
     $p.Refresh(); if ($p.HasExited) { break }
     $h = $p.MainWindowHandle; if ($h -eq 0) { continue }
     $r = New-Object PlayW+RECT; [PlayW]::GetWindowRect($h, [ref]$r) | Out-Null

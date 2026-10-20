@@ -20,8 +20,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <chrono>
-#include <cstdio>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -206,9 +204,9 @@ void DrawPanel() {
         static constexpr std::array<uint32_t, 4> kRates = {0, 100, 150, 200};
         const std::array<const char*, 4> rateNames = {
             Text("Original (50)", "Original (50)"),
-            Text("100 (interpolated)", "100 (interpolado)"),
-            Text("150 (interpolated)", "150 (interpolado)"),
-            Text("200 (interpolated)", "200 (interpolado)"),
+            Text("100 (interpolated, experimental)", "100 (interpolado, experimental)"),
+            Text("150 (interpolated, experimental)", "150 (interpolado, experimental)"),
+            Text("200 (interpolated, experimental)", "200 (interpolado, experimental)"),
         };
         const uint32_t rate = CastawayOptions_TargetFps();
         int rateIndex = 0;
@@ -335,26 +333,6 @@ bool CastawayOptions_TakeBackPress() noexcept {
 void CastawayOptions_Draw() noexcept {
     if (g_open.load(std::memory_order_acquire)) {
         DrawPanel();
-    }
-    // DBG-CASTAWAY: interpolation health every 2 s while it is on.
-    static auto nextLog = std::chrono::steady_clock::now();
-    if (aurora_get_frame_interpolation_fps() != 0 && std::chrono::steady_clock::now() >= nextLog) {
-        nextLog = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-        AuroraFrameInterpolationDiagnostics d{};
-        aurora_get_frame_interpolation_diagnostics(&d);
-        AuroraPresentTiming t{};
-        aurora_get_present_timing(&t);
-        std::fprintf(stderr,
-                     "[interp] target=%u samples=%u/%u candidates=%u matchable=%u matches=%u eligible=%u replaySafe=%u "
-                     "| sealed=%llu lowMatch=%llu replayUnsafe=%llu slotReductions=%llu lateDrops=%llu "
-                     "| fps=%.1f effective=%.1f p95=%.2fms jitter=%.2fms\n",
-                     d.targetFps, d.activeSamples, d.targetSamples, d.candidates, d.matchable, d.matches, d.eligible,
-                     d.replaySafe, static_cast<unsigned long long>(d.framesSealed),
-                     static_cast<unsigned long long>(d.framesLowMatch),
-                     static_cast<unsigned long long>(d.framesReplayUnsafe),
-                     static_cast<unsigned long long>(d.slotReductions),
-                     static_cast<unsigned long long>(d.lateSealDrops), t.framesPerSecond,
-                     t.effectiveFramesPerSecond, t.p95FrameTimeMs, t.jitterMs);
     }
 }
 
