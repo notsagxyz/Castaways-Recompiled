@@ -70,7 +70,16 @@ void DcRangeOp(const char* label, uint32_t addr, uint32_t length)
 
 extern "C" void DCInvalidateRange_801a1600(uint32_t addr, uint32_t length)
 {
+#ifdef CASTAWAY_BUILD
+    // Invalidation writes nothing; every DMA-class writer (DVD, DCZeroRange,
+    // locked-cache stores) already notifies GX itself. Castaway's AX mixer
+    // invalidates each voice block every 5 ms, and the redundant texture/TLUT
+    // dirty sweep cost about a quarter of the guest thread.
+    (void)addr;
+    (void)length;
+#else
     DcRangeOp("DCInvalidateRange_801a1600", addr, length);
+#endif
 }
 
 extern "C" void DCFlushRange_801a162c(uint32_t addr, uint32_t length)
