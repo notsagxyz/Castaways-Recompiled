@@ -30,10 +30,8 @@ private:
     AudioBackend& operator=(const AudioBackend&) = delete;
 
     bool EnsureInitializedLocked(uint32_t sampleRate, uint32_t channels);
-    // Appends to the host-side ring the SDL device thread drains through
-    // GetCallback; false (block dropped) when it is full.
-    bool AppendToRing(const int16_t* samples, size_t sampleCount);
-    static void SDLCALL GetCallback(void* userdata, SDL_AudioStream* stream, int additionalAmount, int totalAmount);
+    bool QueueHasCapacityLocked(int incomingBytes);
+    uint32_t QueueLimitBytesLocked() const;
     float EffectiveGainLocked() const;
     void ApplyGainLocked();
 
@@ -47,11 +45,4 @@ private:
     bool m_muted = false;
     bool m_reportedDroppedBlock = false;
     std::vector<int16_t> m_convertBuffer;
-    // Producer/consumer ring between the guest thread and SDL's device thread.
-    // It has its own short lock so the guest never waits on SDL's stream lock,
-    // which the device thread holds while it converts and mixes.
-    std::mutex m_ringMutex;
-    std::vector<int16_t> m_ring;
-    size_t m_ringHead = 0;
-    size_t m_ringCount = 0;
 };
