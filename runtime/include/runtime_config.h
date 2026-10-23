@@ -567,8 +567,7 @@ inline bool WriteSetting(std::string_view section, std::string_view key, std::st
             // Append after the section's last real line rather than after the blank line that
             // separates it from the next header: this file is edited by hand and by the host
             // installer as well, and a key parked below the separator reads as if it belonged to
-            // the next section. The host writer (Launcher/WiiCompiled.Setup/RuntimeConfiguration.cs)
-            // applies exactly this rule.
+            // the next section. Any tool that writes Config.toml should apply exactly this rule.
             size_t insertAt = sectionEnd;
             while (insertAt > sectionStart + 1 && Trim(lines[insertAt - 1]).empty()) {
                 --insertAt;

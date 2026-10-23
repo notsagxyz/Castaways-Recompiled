@@ -5,7 +5,7 @@ using Translator.Core.Loading;
 namespace Translator.Tests;
 
 /// <summary>
-/// Installs the MKWii PAL save/restore thunk address ranges once for the whole test assembly,
+/// Installs a fixed set of save/restore thunk address ranges once for the whole test assembly,
 /// since several suites translate hand-assembled fragments that call these thunks by address.
 /// </summary>
 internal static class GuestSaveRestoreThunkTestDefaults

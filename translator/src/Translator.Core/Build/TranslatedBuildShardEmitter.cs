@@ -407,7 +407,7 @@ public static partial class TranslatedBuildShardEmitter
         Directory.CreateDirectory(directory);
         // Groups own disjoint records and distinct files, so they build concurrently; results are
         // collected positionally to keep the emitted list byte-for-byte deterministic. Never widen
-        // this parallelism across WriteFunctionShards calls, base and Retro Rewind share records.
+        // this parallelism across WriteFunctionShards calls: partitions may share records.
         var emitted = new ShardInfo?[groups.Count];
         Parallel.For(0, groups.Count, index =>
         {
