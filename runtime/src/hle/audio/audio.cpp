@@ -4,7 +4,6 @@
 #include "ppc_runtime.h"
 #include "audio_backend.h"
 #include "ax_dsp.h"
-#include "music_attenuation.h"
 #include "runtime_log.h"
 
 #include <algorithm>
@@ -497,7 +496,6 @@ int64_t ConsumeAudioPollDeltaMicros()
 
 void Audio_HLE_Poll(CpuContext* ctx)
 {
-    MusicAttenuation::TickGuest();
     Audio_HLE_Tick(ctx, static_cast<uint32_t>(ConsumeAudioPollDeltaMicros()));
 }
 

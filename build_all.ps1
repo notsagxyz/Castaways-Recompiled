@@ -36,7 +36,6 @@ Write-Host "=== CONFIGURING ===" -ForegroundColor Green
   "-DFETCHCONTENT_SOURCE_DIR_XXHASH=$deps/xxhash" `
   "-DFETCHCONTENT_SOURCE_DIR_ZLIB=$deps/zlib" `
   "-DFETCHCONTENT_SOURCE_DIR_ZSTD=$deps/zstd" `
-  "-DMKW_CPPWINRT_INCLUDE_DIR=$deps/cppwinrt" `
   -DMKW_TRANSLATED_COMPILE_JOBS=6 `
   "-DAWK:FILEPATH="
 

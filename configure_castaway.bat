@@ -31,7 +31,6 @@ set "CMAKE=E:\Programas\CMake\bin\cmake.exe"
   "-DFETCHCONTENT_SOURCE_DIR_XXHASH=E:/SimsPort/wiicompiled/Dependencies/xxhash" ^
   "-DFETCHCONTENT_SOURCE_DIR_ZLIB=E:/SimsPort/wiicompiled/Dependencies/zlib" ^
   "-DFETCHCONTENT_SOURCE_DIR_ZSTD=E:/SimsPort/wiicompiled/Dependencies/zstd" ^
-  "-DMKW_CPPWINRT_INCLUDE_DIR=E:/SimsPort/wiicompiled/Dependencies/cppwinrt" ^
   -DMKW_TRANSLATED_COMPILE_JOBS=6 ^
   "-DAWK:FILEPATH="
 

@@ -49,13 +49,8 @@ struct RuntimeUserConfig {
     std::optional<bool> showFps;
     std::optional<uint32_t> disabledPostProcessingPaths;
     std::optional<float> audioVolume;
-    std::optional<float> audioMusicVolume;
-    std::optional<float> audioSoundEffectsVolume;
-    std::optional<float> audioUiVolume;
-    std::optional<float> audioVoicesVolume;
     std::optional<bool> audioMuted;
     std::optional<bool> audioMixWorker;
-    std::optional<bool> attenuateMusicWhenMediaPlays;
     // Real Wii Remotes (with or without Nunchuk / Classic Controller) and Wii U Pro
     // Controllers paired over Bluetooth, driven by SDL's HIDAPI Wii driver. The driver
     // is opt-in on SDL's side, so this decides whether the runtime turns it on.
@@ -340,12 +335,7 @@ inline void EnsureConfigFile() {
               "texture_dumps = false\n\n"
               "[audio]\n"
               "volume = 1.0\n"
-              "music_volume = 1.0\n"
-              "sound_effects_volume = 1.0\n"
-              "ui_volume = 1.0\n"
-              "voices_volume = 1.0\n"
               "muted = false\n"
-              "attenuate_music_when_media_plays = false\n"
               "# Runs the AX/DSP voice mix on its own thread, joined before the\n"
               "# guest can observe it. Set to false to mix inline on the guest\n"
               "# thread exactly as the runtime did before.\n"
@@ -478,14 +468,8 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
         return value && *value >= 0.0f && *value <= 1.0f ? value : std::nullopt;
     };
     config.audioVolume = readVolume("volume");
-    config.audioMusicVolume = readVolume("music_volume");
-    config.audioSoundEffectsVolume = readVolume("sound_effects_volume");
-    config.audioUiVolume = readVolume("ui_volume");
-    config.audioVoicesVolume = readVolume("voices_volume");
     config.audioMuted = FindConfigValue<bool>(document, "audio", "muted");
     config.audioMixWorker = FindConfigValue<bool>(document, "audio", "mix_worker");
-    config.attenuateMusicWhenMediaPlays =
-        FindConfigValue<bool>(document, "audio", "attenuate_music_when_media_plays");
     config.wiiRemotes = FindConfigValue<bool>(document, "controller", "wii_remotes");
     config.wiiContinuousScan = FindConfigValue<bool>(document, "controller", "wii_continuous_scan");
     config.wiiAccelOffsetX = FindConfigValue<double>(document, "controller", "wii_accel_offset_x");
@@ -725,38 +709,6 @@ inline bool SetAudioVolume(float value) {
     return WriteSetting("audio", "volume", formatted.str());
 }
 
-inline bool SetMusicVolume(float value) {
-    value = std::clamp(value, 0.0f, 1.0f);
-    Mutable().audioMusicVolume = value;
-    std::ostringstream formatted;
-    formatted << value;
-    return WriteSetting("audio", "music_volume", formatted.str());
-}
-
-inline bool SetSoundEffectsVolume(float value) {
-    value = std::clamp(value, 0.0f, 1.0f);
-    Mutable().audioSoundEffectsVolume = value;
-    std::ostringstream formatted;
-    formatted << value;
-    return WriteSetting("audio", "sound_effects_volume", formatted.str());
-}
-
-inline bool SetUiVolume(float value) {
-    value = std::clamp(value, 0.0f, 1.0f);
-    Mutable().audioUiVolume = value;
-    std::ostringstream formatted;
-    formatted << value;
-    return WriteSetting("audio", "ui_volume", formatted.str());
-}
-
-inline bool SetVoicesVolume(float value) {
-    value = std::clamp(value, 0.0f, 1.0f);
-    Mutable().audioVoicesVolume = value;
-    std::ostringstream formatted;
-    formatted << value;
-    return WriteSetting("audio", "voices_volume", formatted.str());
-}
-
 inline bool SetAudioMuted(bool value) {
     Mutable().audioMuted = value;
     return WriteSetting("audio", "muted", value ? "true" : "false");
@@ -765,11 +717,6 @@ inline bool SetAudioMuted(bool value) {
 inline bool SetAudioMixWorker(bool value) {
     Mutable().audioMixWorker = value;
     return WriteSetting("audio", "mix_worker", value ? "true" : "false");
-}
-
-inline bool SetAttenuateMusicWhenMediaPlays(bool value) {
-    Mutable().attenuateMusicWhenMediaPlays = value;
-    return WriteSetting("audio", "attenuate_music_when_media_plays", value ? "true" : "false");
 }
 
 inline bool WidescreenEnabled(bool fallback = false) {
@@ -801,22 +748,6 @@ inline float AudioVolume(float fallback = 1.0f) {
     return std::clamp(Get().audioVolume.value_or(fallback), 0.0f, 1.0f);
 }
 
-inline float MusicVolume(float fallback = 1.0f) {
-    return std::clamp(Get().audioMusicVolume.value_or(fallback), 0.0f, 1.0f);
-}
-
-inline float SoundEffectsVolume(float fallback = 1.0f) {
-    return std::clamp(Get().audioSoundEffectsVolume.value_or(fallback), 0.0f, 1.0f);
-}
-
-inline float UiVolume(float fallback = 1.0f) {
-    return std::clamp(Get().audioUiVolume.value_or(fallback), 0.0f, 1.0f);
-}
-
-inline float VoicesVolume(float fallback = 1.0f) {
-    return std::clamp(Get().audioVoicesVolume.value_or(fallback), 0.0f, 1.0f);
-}
-
 inline bool AudioMuted(bool fallback = false) {
     return Get().audioMuted.value_or(fallback);
 }
@@ -824,11 +755,6 @@ inline bool AudioMuted(bool fallback = false) {
 // Off-thread AX/DSP mix. Default on; false restores the fully synchronous mix.
 inline bool AudioMixWorkerEnabled(bool fallback = true) {
     return Get().audioMixWorker.value_or(fallback);
-}
-
-// Whether background music should duck automatically for other media playback.
-inline bool AttenuateMusicWhenMediaPlays(bool fallback = false) {
-    return Get().attenuateMusicWhenMediaPlays.value_or(fallback);
 }
 
 // Bluetooth Wii Remotes / Wii U Pro Controllers. Read once before SDL's joystick
