@@ -63,7 +63,8 @@ PPC_NATIVE_OVERRIDE(803EAD1C, SCGetAspectRatio_HLE, uint32_t, (), ());
 
 extern "C" uint32_t SCGetProductArea_HLE()
 {
-    return LookupProductRegion(0x8029CEB0u, 5, 13,
+    // Castaway ProductAreaAndStringTbl (.data 0x80487820, 12 entries + 0xFF terminator)
+    return LookupProductRegion(0x80487820u, 5, 13,
                                RuntimeConsoleIdentity::Current().area);
 }
 

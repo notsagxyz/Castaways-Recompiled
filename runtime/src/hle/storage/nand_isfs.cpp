@@ -560,15 +560,14 @@ static bool g_isfsInitialized = false;
 // load-bearing and must not be "tidied". Names come from the RVL IPC/ISFS
 // sources; only the naming changed here, never a value.
 namespace {
-constexpr uint32_t kIsfsFdSda1Offset = 29408u;              // __ISFS_fd
-constexpr uint32_t kIsfsPathSda1Offset = 29400u;            // __ISFS_path ("/dev/fs")
-constexpr uint32_t kIpcBufferLoSda1Offset = 25620u;         // IPC buffer window, low
-constexpr uint32_t kIpcBufferHiSda1Offset = 25616u;         // IPC buffer window, high
-constexpr uint32_t kIpcArenaLoSda1Offset = 25732u;          // __IPCArenaLo
-constexpr uint32_t kIpcArenaHiSda1Offset = 25728u;          // __IPCArenaHi
-constexpr uint32_t kIsfsHeapHandleSda1Offset = 25724u;      // ISFS heap handle
-constexpr uint32_t kIsfsHeapBaseSda1Offset = 25740u;        // ISFS heap base address
-constexpr uint32_t kIsfsHeapInitializedSda1Offset = 25744u; // ISFS heap created flag
+// r13 = 0x805E0360 (SDA1 base).
+constexpr uint32_t kIsfsFdSda1Offset = 21384u;              // __fsFd .sdata 0x805DAFD8
+constexpr uint32_t kIsfsPathSda1Offset = 21376u;            // "@1652" "/dev/fs" .sdata 0x805DAFE0
+constexpr uint32_t kIpcBufferLoSda1Offset = 14756u;         // IPCCurrentBufferLo .sbss 0x805DC9BC
+constexpr uint32_t kIpcBufferHiSda1Offset = 14752u;         // IPCCurrentBufferHi .sbss 0x805DC9C0
+constexpr uint32_t kIsfsHeapHandleSda1Offset = 15176u;      // hId .sbss 0x805DC818
+constexpr uint32_t kIsfsHeapBaseSda1Offset = 15192u;        // __devfs .sbss 0x805DC808
+constexpr uint32_t kIsfsFirstFlagSda1Offset = 21380u;       // firstFl$691 .sdata 0x805DAFDC, 1 until heap created
 } // namespace
 
 static void WriteGuestString(uint32_t address, const char* value) {
@@ -607,11 +606,9 @@ int32_t ISFS_OpenLib_Initialize(CpuContext* ctx) {
     const uint32_t isfsPathGlobal = r13 - kIsfsPathSda1Offset;
     const uint32_t ipcBufferLoGlobal = r13 - kIpcBufferLoSda1Offset;
     const uint32_t ipcBufferHiGlobal = r13 - kIpcBufferHiSda1Offset;
-    const uint32_t ipcArenaLoGlobal = r13 - kIpcArenaLoSda1Offset;
-    const uint32_t ipcArenaHiGlobal = r13 - kIpcArenaHiSda1Offset;
     const uint32_t isfsHeapGlobal = r13 - kIsfsHeapHandleSda1Offset;
     const uint32_t isfsHeapBaseGlobal = r13 - kIsfsHeapBaseSda1Offset;
-    const uint32_t isfsHeapInitializedGlobal = r13 - kIsfsHeapInitializedSda1Offset;
+    const uint32_t isfsFirstFlagGlobal = r13 - kIsfsFirstFlagSda1Offset;
 
     WriteGuestString(isfsPathGlobal, "/dev/fs");
 
@@ -619,11 +616,10 @@ int32_t ISFS_OpenLib_Initialize(CpuContext* ctx) {
         Memory::Write32(isfsFdGlobal, static_cast<uint32_t>(ISFS_DEV_FD));
     }
 
-    // The heap bring-up below reads and writes all seven IPC globals, so it only
+    // The heap bring-up below reads and writes all five IPC/ISFS globals, so it only
     // runs when every one of them is inside guest memory.
-    for (const uint32_t global : {ipcBufferLoGlobal, ipcBufferHiGlobal, ipcArenaLoGlobal,
-                                  ipcArenaHiGlobal, isfsHeapGlobal, isfsHeapBaseGlobal,
-                                  isfsHeapInitializedGlobal}) {
+    for (const uint32_t global : {ipcBufferLoGlobal, ipcBufferHiGlobal, isfsHeapGlobal,
+                                  isfsHeapBaseGlobal, isfsFirstFlagGlobal}) {
         if (!Memory::Contains(global, 4)) {
             return ISFS_OK;
         }
@@ -635,10 +631,8 @@ int32_t ISFS_OpenLib_Initialize(CpuContext* ctx) {
         return ISFS_OK;
     }
 
-    if (Memory::Read32(isfsHeapInitializedGlobal) == 0) {
-        Memory::Write32(ipcArenaLoGlobal, ipcLo);
-        Memory::Write32(ipcArenaHiGlobal, ipcHi);
-
+    // Castaway firstFl$691 is 1 until the heap has been created (note the inverted sense).
+    if (Memory::Read32(isfsFirstFlagGlobal) != 0) {
         const uint32_t heapBase = (ipcLo + 31u) & ~31u;
         const uint32_t heapSize = 5440u;
         if (heapBase + heapSize <= ipcHi) {
@@ -665,7 +659,7 @@ int32_t ISFS_OpenLib_Initialize(CpuContext* ctx) {
             ctx->lr = savedLr;
 
             Memory::Write32(isfsHeapGlobal, heapHandle);
-            Memory::Write32(isfsHeapInitializedGlobal, 1u);
+            Memory::Write32(isfsFirstFlagGlobal, 0u);
         }
     }
 

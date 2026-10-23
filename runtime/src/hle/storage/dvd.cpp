@@ -673,8 +673,9 @@ static void CompleteDvdCancelState()
     Memory::Write32(0x805DC730, 0); // Canceling (Castaway; MKWii 0x80386664)
     Memory::Write32(0x805DC734, 0); // ResumeFromHere (Castaway; MKWii 0x80386668)
     Memory::Write32(0x805DC728, 0); // PausingFlag (Castaway; MKWii 0x80386670)
-    // MKWii also set its CancelAllSync/PrepareReset completion statics
-    // (0x8038667C/0x803866A8); their Castaway locations are not identified yet.
+    // Castaway's SDK has no DVDCancelAll sync wrapper (DVDCancelAllAsync is inlined), and
+    // __DVDPrepareReset clears Prepared (.sbss 0x805DC764) itself and sets it to 1 via its
+    // Callback when executing == NULL, so nothing else needs to be written here.
     Memory::Write32(0x805DC7A0, 0); // executing (Castaway; MKWii 0x803866F0)
 }
 

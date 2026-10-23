@@ -82,11 +82,13 @@ extern "C" int32_t NANDInit_HLE(void) {
     // Initialize ISFS
     ISFS_OpenLib_Initialize(&GetPersistentCpuContext());
 
-    // NANDHomeDir is at 0x80346D20 (from ESP_GetDataDir output)
-    WriteGuestNandPath(0x80346D20, CurrentNandDataDir());
+    // Castaway s_homeDir (.bss 0x805B6580, 0x40 bytes), filled by _ES_GetDataDir in the real NANDInit
+    WriteGuestNandPath(0x805B6580, CurrentNandDataDir());
+    // Real NANDInit also does strcpy(s_currentDir, s_homeDir): s_currentDir is .data 0x80479B40 (0x40 bytes)
+    WriteGuestNandPath(0x80479B40, CurrentNandDataDir());
 
-    // Mark NAND as initialized (0x80386848 = 2)
-    Memory::Write32(0x80386848, 2);
+    // Mark NAND as initialized: s_libState (.sbss 0x805DCA28) = 2
+    Memory::Write32(0x805DCA28, 2);
 
     return NAND_RESULT_OK;
 }
