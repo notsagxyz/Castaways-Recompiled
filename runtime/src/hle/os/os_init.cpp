@@ -19,7 +19,6 @@
 #include "system_bridge.h"
 
 extern "C" void func_803E4800(CpuContext* ctx);
-extern "C" void func_8055531C(CpuContext* ctx);
 
 extern "C" void OSInitAlarm_RecompModLateInit_801a961c(CpuContext* ctx) {
     func_803E4800(ctx);
@@ -27,13 +26,7 @@ extern "C" void OSInitAlarm_RecompModLateInit_801a961c(CpuContext* ctx) {
 
 REGISTER_NATIVE_FUNCTION_AS(0x803E4800, OSInitAlarm_RecompModLateInit_801a961c, "OSInitAlarm_RecompModLateInit_801a961c");
 
-extern "C" void StaticRProlog_RecompModInit_8055531c(CpuContext* ctx) {
-    RecompMod::RunMemoryInitializers();
-    func_8055531C(ctx);
-    RecompMod::RunPostRelInitializers();
-}
 
-REGISTER_NATIVE_FUNCTION_AS_UNMAPPED(0x8055531C, StaticRProlog_RecompModInit_8055531c, "StaticRProlog_RecompModInit_8055531c");
 
 namespace {
 std::string ReadGuestCStringLimited(uint32_t address, size_t limit = 4096) {
@@ -324,10 +317,6 @@ extern "C" void PPCMthid2_8012e638(CpuContext* ctx)
     }
 }
 PPC_NATIVE_OVERRIDE_VOID(8033ca2c, PPCMthid2_8012e638, (CpuContext* ctx), (ctx));
-
-PPC_SPR_STUB_BODY(PPCMfwpar_8012e640,
-                  "PPCMfwpar called (stubbed) - Move From Write Pipe Address Register")
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(8012e640, PPCMfwpar_8012e640, (), ());
 
 PPC_SPR_STUB_BODY(PPCMtwpar_8012e64c,
                   "PPCMtwpar called (stubbed) - Move To Write Pipe Address Register")

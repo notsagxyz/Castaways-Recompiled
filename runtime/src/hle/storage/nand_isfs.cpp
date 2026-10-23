@@ -250,12 +250,6 @@ extern "C" int32_t NAND_IOS_Open_HLE(uint32_t pathPtr, uint32_t mode) {
 }
 PPC_NATIVE_OVERRIDE(803D04C0, NAND_IOS_Open_HLE, int32_t, (uint32_t pathPtr, uint32_t mode), (pathPtr, mode));
 
-extern "C" void NAND_IOS_OpenBody_HLE_801938FC(CpuContext* ctx) {
-    const int32_t result = NAND_IOS_Open_HLE(ctx->gpr[3], ctx->gpr[4]);
-    ctx->gpr[3] = static_cast<uint32_t>(result);
-    ctx->gpr[1] = ctx->gpr[1] + 32u;
-}
-REGISTER_NATIVE_FUNCTION_AS_UNMAPPED(0x801938FC, NAND_IOS_OpenBody_HLE_801938FC, "NAND_IOS_OpenBody_HLE_801938FC");
 
 extern "C" int32_t NAND_IOS_Close_HLE(uint32_t fd) {
     if (fd == ISFS_DEV_FD) {

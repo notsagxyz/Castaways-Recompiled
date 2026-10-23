@@ -31,11 +31,6 @@ PPC_NATIVE_OVERRIDE_VOID(8037B830, GX__SetIndTexMtx_80171814, (uint32_t id, uint
 extern "C" void GX__SetTevDirect_80171b58(uint32_t s) { GXSetTevDirect((GXTevStageID)s); }
 PPC_NATIVE_OVERRIDE_VOID(8037bb74, GX__SetTevDirect_80171b58, (uint32_t s), (s));
 
-extern "C" void GX__SetTevIndWarp_80171ba0(uint32_t ts, uint32_t is, uint32_t so, uint32_t rm, uint32_t ms) {
-    GXSetTevIndWarp((GXTevStageID)std::min(ts, 15u), (GXIndTexStageID)std::min(is, 3u),
-        (GXBool)so, (GXBool)rm, (GXIndTexMtxID)ms);
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(80171ba0, GX__SetTevIndWarp_80171ba0, (uint32_t ts, uint32_t is, uint32_t so, uint32_t rm, uint32_t ms), (ts, is, so, rm, ms));
 
 extern "C" void GX__SetTevIndirect_801717ac(uint32_t ts, uint32_t is, uint32_t f, uint32_t bs, uint32_t ms, uint32_t ws, uint32_t wt, uint32_t ap, uint32_t il, uint32_t as) {
     GXSetTevIndirect((GXTevStageID)std::min(ts,15u), (GXIndTexStageID)std::min(is,3u), (GXIndTexFormat)f,

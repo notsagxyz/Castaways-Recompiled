@@ -24,8 +24,6 @@ extern "C" void GX__SetDrawSync_8016ed08(uint32_t token) {
     } } catch (...) {}
 }
 
-extern "C" void GX__SetDrawSync_8016e9fc(uint32_t token) { GX__SetDrawSync_8016ed08(token); }
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(8016e9fc, GX__SetDrawSync_8016e9fc, (uint32_t token), (token));
 
 extern "C" void GX__FinishInterruptHandler_8016ed94() {
     try {
@@ -124,7 +122,3 @@ extern "C" void GX__SetDirtyState_8016ee78() {
 }
 PPC_NATIVE_OVERRIDE_VOID(80379288, GX__SetDirtyState_8016ee78, (), ());
 
-extern "C" void GX__ResetWriteGatherPipe_8016e6b0() {
-    // WPAR reset - not needed on host
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(8016e6b0, GX__ResetWriteGatherPipe_8016e6b0, (), ());

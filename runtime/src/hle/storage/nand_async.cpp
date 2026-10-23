@@ -159,9 +159,6 @@ PPC_NATIVE_OVERRIDE(803D9FAC, NANDSeekAsync_HLE, int32_t,
 NAND_ASYNC_FWD_BODY(NANDGetLengthAsync_HLE, NANDGetLength_HLE,
     (uint32_t fileInfoPtr, uint32_t outLengthPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr, outLengthPtr))
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019C048, NANDGetLengthAsync_HLE, int32_t,
-    (uint32_t fileInfoPtr, uint32_t outLengthPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
-    (fileInfoPtr, outLengthPtr, callbackPtr, commandBlockPtr));
 
 // The private/safe variants forward to the same synchronous library; only
 // NANDPrivateSafeOpen has its own implementation.
@@ -181,17 +178,10 @@ NAND_ASYNC_FWD_BODY(NANDPrivateSafeOpenAsync_HLE, NANDSafeOpen_HLE,
     (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t tempBufferPtr, uint32_t tempBufferSize,
      uint32_t callbackPtr, uint32_t commandBlockPtr),
     (pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize))
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019D104, NANDPrivateSafeOpenAsync_HLE, int32_t,
-    (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t tempBufferPtr, uint32_t tempBufferSize,
-     uint32_t callbackPtr, uint32_t commandBlockPtr),
-    (pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDSafeCloseAsync_HLE, NANDSafeClose_HLE,
     (uint32_t fileInfoPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
     (fileInfoPtr))
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019D720, NANDSafeCloseAsync_HLE, int32_t,
-    (uint32_t fileInfoPtr, uint32_t callbackPtr, uint32_t commandBlockPtr),
-    (fileInfoPtr, callbackPtr, commandBlockPtr));
 
 NAND_ASYNC_FWD_BODY(NANDPrivateCreateAsync_HLE, NANDCreate_HLE,
     (uint32_t pathPtr, uint32_t perm, uint32_t attr, uint32_t callbackPtr, uint32_t commandBlockPtr),
@@ -480,9 +470,6 @@ extern "C" int32_t NANDSafeOpen_HLE(uint32_t pathPtr, uint32_t fileInfoPtr, uint
     Memory::Write8(fileInfoPtr + 0x8a, NAND_OPEN_FLAG_SAFE_OPEN);
     return NAND_RESULT_OK;
 }
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019CB74, NANDSafeOpen_HLE, int32_t,
-    (uint32_t pathPtr, uint32_t fileInfoPtr, uint32_t mode, uint32_t tempBufferPtr, uint32_t tempBufferSize),
-    (pathPtr, fileInfoPtr, mode, tempBufferPtr, tempBufferSize));
 
 extern "C" int32_t NANDSafeClose_HLE(uint32_t fileInfoPtr) {
     if (!fileInfoPtr) {
@@ -520,4 +507,3 @@ extern "C" int32_t NANDSafeClose_HLE(uint32_t fileInfoPtr) {
                                                           : NAND_OPEN_FLAG_SAFE_CLOSED_ASYNC);
     return NAND_RESULT_OK;
 }
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019CF28, NANDSafeClose_HLE, int32_t, (uint32_t fileInfoPtr), (fileInfoPtr));

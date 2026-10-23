@@ -468,94 +468,7 @@ extern "C" void OSCancelThread_HLE_801aa1d4(CpuContext* ctx)
 }
 PPC_NATIVE_OVERRIDE_VOID(803E5350, OSCancelThread_HLE_801aa1d4, (CpuContext* ctx), (ctx));
 
-extern "C" void OSJoinThread_HLE_801aa3ac(CpuContext* ctx)
-{
-    CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
-    const uint32_t threadPtr = cpu->gpr[3];
-    const uint32_t outExitValue = cpu->gpr[4];
-    if (threadPtr == 0) {
-        cpu->gpr[3] = 0;
-        return;
-    }
 
-    const int32_t irqState = OS__DisableInterrupts_801a65ac();
-    uint32_t result = 0;
-
-    try {
-        const uint16_t attributes = ::Memory::Read16(threadPtr + kThreadAttrOffset);
-        uint16_t state = ::Memory::Read16(threadPtr + kThreadStateOffset);
-        const uint32_t joinHead = ::Memory::Read32(threadPtr + kThreadJoinQueueOffset);
-
-        if ((attributes & 1u) == 0 && state != kThreadStateMoribund && joinHead == 0) {
-            cpu->gpr[3] = threadPtr + kThreadJoinQueueOffset;
-            OSSleepThread_HLE_801aa9b8(cpu);
-            state = ::Memory::Read16(threadPtr + kThreadStateOffset);
-
-            bool foundInList = false;
-            if (state != 0) {
-                for (uint32_t it = ::Memory::Read32(kThreadListHeadAddr); it != 0;
-                     it = ::Memory::Read32(it + kThreadListNextOffset)) {
-                    if (it == threadPtr) {
-                        foundInList = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!foundInList && state != kThreadStateMoribund) {
-                OS__RestoreInterrupts_801a65d4(irqState);
-                cpu->gpr[3] = 0;
-                return;
-            }
-        }
-
-        if (state == kThreadStateMoribund) {
-            if (outExitValue != 0) {
-                ::Memory::Write32(outExitValue, ::Memory::Read32(threadPtr + kThreadExitValueOffset));
-            }
-            RemoveThreadFromList(threadPtr);
-            ::Memory::Write16(threadPtr + kThreadStateOffset, 0);
-            result = 1;
-        }
-    } catch (const ::Memory::AccessViolation& e) {
-        LogMemoryError(RT_TAG_OS, "OSJoinThread", e);
-        result = 0;
-    }
-
-    OS__RestoreInterrupts_801a65d4(irqState);
-    cpu->gpr[3] = result;
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801AA3AC, OSJoinThread_HLE_801aa3ac, (CpuContext* ctx), (ctx));
-
-extern "C" void OSDetachThread_HLE_801aa4ec(CpuContext* ctx)
-{
-    CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
-    const uint32_t threadPtr = cpu->gpr[3];
-    if (threadPtr == 0) {
-        return;
-    }
-
-    const int32_t irqState = OS__DisableInterrupts_801a65ac();
-
-    try {
-        const uint16_t attributes = ::Memory::Read16(threadPtr + kThreadAttrOffset);
-        ::Memory::Write16(threadPtr + kThreadAttrOffset, attributes | 1u);
-
-        const uint16_t state = ::Memory::Read16(threadPtr + kThreadStateOffset);
-        if (state == kThreadStateMoribund) {
-            RemoveThreadFromList(threadPtr);
-            ::Memory::Write16(threadPtr + kThreadStateOffset, 0);
-            MarkFiberThreadTerminated(threadPtr, 0);
-        }
-
-        WakeThreadJoiners(cpu, threadPtr);
-    } catch (const ::Memory::AccessViolation& e) {
-        LogMemoryError(RT_TAG_OS, "OSDetachThread", e);
-    }
-
-    OS__RestoreInterrupts_801a65d4(irqState);
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801AA4EC, OSDetachThread_HLE_801aa4ec, (CpuContext* ctx), (ctx));
 
 extern "C" void OSSuspendThread_HLE_801aa6a8(CpuContext* ctx)
 {
@@ -611,7 +524,6 @@ extern "C" void OSSuspendThread_HLE_801aa6a8(CpuContext* ctx)
 
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801AA6A8, OSSuspendThread_HLE_801aa6a8, (CpuContext* ctx), (ctx));
 
 // OSResumeThread (0x803e5528)
 // Resumes a suspended thread, making it eligible for scheduling.

@@ -178,19 +178,6 @@ extern "C" void DCZeroRange_HLE_801a16e4(CpuContext* ctx)
     }
 }
 
-extern "C" void LCLoadBlocks_HLE_801a1894(CpuContext* ctx)
-{
-    const uint32_t dstAddr = static_cast<uint32_t>(ctx->gpr[3]);
-    const uint32_t srcAddr = static_cast<uint32_t>(ctx->gpr[4]);
-    const uint32_t blocks = DecodeLcBlockCount(static_cast<uint32_t>(ctx->gpr[5]));
-    const uint32_t len = blocks * kCacheOpLineSize;
-    if (CopyGuestRange(dstAddr, srcAddr, len, "LCLoadBlocks")) {
-        // RAM->LC loads are DMA reads on console, but the destination range is
-        // still a guest RAM alias as far as the runtime is concerned; notify it
-        // the same way LCStoreBlocks below does.
-        GxNotifyGuestRamDmaWrite(dstAddr, len);
-    }
-}
 
 extern "C" void LCStoreBlocks_HLE_801a18b8(CpuContext* ctx)
 {
@@ -218,11 +205,6 @@ extern "C" uint32_t LCStoreData_HLE_801a18dc(CpuContext* ctx)
     return pagesQueued;
 }
 
-extern "C" uint32_t LCQueueLength_HLE_801a197c(CpuContext*)
-{
-    // We execute LC transfers synchronously, so the DMA queue is always drained.
-    return 0;
-}
 
 extern "C" void LCQueueWait_HLE_801a1988(CpuContext*)
 {
@@ -237,9 +219,7 @@ PPC_NATIVE_OVERRIDE_VOID(803ddfa0, Cache_Maintenance_Stub, (), ()); // ICEnable
 PPC_NATIVE_OVERRIDE_VOID(803ddfb4, Cache_Maintenance_Stub, (), ()); // __LCEnable
 PPC_NATIVE_OVERRIDE_VOID(803de080, Cache_Maintenance_Stub, (), ()); // LCEnable
 PPC_NATIVE_OVERRIDE_VOID(803de0b8, Cache_Maintenance_Stub, (), ()); // LCDisable
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801a1894, LCLoadBlocks_HLE_801a1894, (CpuContext* ctx), (ctx)); // LCLoadBlocks
 PPC_NATIVE_OVERRIDE_VOID(803de0e0, LCStoreBlocks_HLE_801a18b8, (CpuContext* ctx), (ctx)); // LCStoreBlocks
 PPC_NATIVE_OVERRIDE(803de104, LCStoreData_HLE_801a18dc, uint32_t, (CpuContext* ctx), (ctx)); // LCStoreData
-PPC_NATIVE_OVERRIDE_UNMAPPED(801a197c, LCQueueLength_HLE_801a197c, uint32_t, (CpuContext* ctx), (ctx)); // LCQueueLength
 PPC_NATIVE_OVERRIDE_VOID(803de1a4, LCQueueWait_HLE_801a1988, (CpuContext* ctx), (ctx)); // LCQueueWait
 PPC_NATIVE_OVERRIDE_VOID(803de300, Cache_Maintenance_Stub, (), ()); // OS____CacheInit

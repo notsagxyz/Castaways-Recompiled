@@ -35,14 +35,6 @@ namespace {
 // Viewport
 // ============================================================================
 
-// Viewport and scissor go to aurora in guest EFB coordinates, mapped to the active render target
-// exactly once inside gx::map_logical_viewport/map_logical_scissor. A prior VI origin/scale
-// transform double-transformed menu viewports and broke 640x480 overscan, so it was removed.
-extern "C" void GX__SetViewportJitter_80173378(float l, float t, float w, float h, float nz, float fz, uint32_t f) {
-    g_viewportState[0]=l; g_viewportState[1]=t; g_viewportState[2]=w; g_viewportState[3]=h; g_viewportState[4]=nz; g_viewportState[5]=fz;
-    GXSetViewportJitter(l, t, w, h, nz, fz, f);
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(80173378, GX__SetViewportJitter_80173378, (float l, float t, float w, float h, float nz, float fz, uint32_t f), (l, t, w, h, nz, fz, f));
 
 extern "C" void GX__SetViewport_801733b4(float l, float t, float w, float h, float nz, float fz) {
     g_viewportState[0]=l; g_viewportState[1]=t; g_viewportState[2]=w; g_viewportState[3]=h; g_viewportState[4]=nz; g_viewportState[5]=fz;
@@ -50,20 +42,6 @@ extern "C" void GX__SetViewport_801733b4(float l, float t, float w, float h, flo
 }
 PPC_NATIVE_OVERRIDE_VOID(8037cc4c, GX__SetViewport_801733b4, (float l, float t, float w, float h, float nz, float fz), (l, t, w, h, nz, fz));
 
-extern "C" void GX__GetViewportv_801733e0(uint32_t oa) {
-    // EGG::StateGX::GXSetViewport (0x802418D0) reads the current viewport unconditionally, and
-    // every offscreen bake reaches it via its clear pass (0x8023DE7C) before building its own
-    // projection, so arming the frustum-scale bypass here always beats the bake, including
-    // RaceScene::createSubsystems's frame-boundary-less ones. Gated to one walk per GX frame to
-    // skip the cross-TU call on repeats, while the first viewport read of each frame stays unthrottled.
-    static int lastBypassFrame = -1;
-    if (lastBypassFrame != g_gxFrameCount) {
-        lastBypassFrame = g_gxFrameCount;
-        AssertMkwOffscreenScreenBypass();
-    }
-    if (!oa) return; for(int i=0; i<6; ++i) WriteGuestFloat(oa + i*4, g_viewportState[i]);
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801733e0, GX__GetViewportv_801733e0, (uint32_t oa), (oa));
 
 extern "C" void GX__SetZScaleOffset_80173400(float s, float o) {
     GXSetZScaleOffset(s, o);
@@ -159,13 +137,6 @@ extern "C" void GX__LoadPosMtxImm_8017310c(uint32_t ma, uint32_t id) {
 }
 PPC_NATIVE_OVERRIDE_VOID(8037ca40, GX__LoadPosMtxImm_8017310c, (uint32_t ma, uint32_t id), (ma, id));
 
-extern "C" void GX__LoadPosMtxIndx_8017315c(uint32_t mi, uint32_t id) {
-    const auto& arr=g_hleGxState.vtxArray[GX_POS_MTX_ARRAY];
-    if(arr.base==0||arr.stride==0) return;
-    const uint32_t* raw=(const uint32_t*)GuestToHostPtr(arr.base+mi*arr.stride, 48);
-    if(raw){ float m[12]; SwapBeF32ArrayToHost(raw,m,12); GXLoadPosMtxImm((float(*)[4])m,id); }
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(8017315c, GX__LoadPosMtxIndx_8017315c, (uint32_t mi, uint32_t id), (mi, id));
 
 extern "C" void GX__LoadNrmMtxImm_80173188(uint32_t ma, uint32_t id) {
     const uint32_t* raw=(const uint32_t*)GuestToHostPtr(ma, 48); float m[12];
@@ -173,23 +144,6 @@ extern "C" void GX__LoadNrmMtxImm_80173188(uint32_t ma, uint32_t id) {
 }
 PPC_NATIVE_OVERRIDE_VOID(8037CA90, GX__LoadNrmMtxImm_80173188, (uint32_t ma, uint32_t id), (ma, id));
 
-extern "C" void GX__LoadNrmMtxIndx3x3_801731e0(uint32_t mi, uint32_t id) {
-    const auto& arr=g_hleGxState.vtxArray[GX_NRM_MTX_ARRAY];
-    if(arr.base==0||arr.stride==0) return;
-    const uint32_t* raw=(const uint32_t*)GuestToHostPtr(arr.base+mi*arr.stride, 36);
-    if(raw){
-        float src[9]{};
-        float m[12]{};
-        SwapBeF32ArrayToHost(raw, src, 9);
-        for (uint32_t row = 0; row < 3; ++row) {
-            for (uint32_t col = 0; col < 3; ++col) {
-                m[row * 4 + col] = src[row * 3 + col];
-            }
-        }
-        GXLoadNrmMtxImm((float(*)[4])m, id);
-    }
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801731e0, GX__LoadNrmMtxIndx3x3_801731e0, (uint32_t mi, uint32_t id), (mi, id));
 
 extern "C" void GX__LoadTexMtxImm_80173234(uint32_t ma, uint32_t id, uint32_t t) {
     size_t c=(t==(uint32_t)GX_MTX3x4)?12:8;

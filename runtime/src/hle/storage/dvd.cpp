@@ -1042,8 +1042,6 @@ PPC_NATIVE_OVERRIDE(80371570, DVDLowUnencryptedRead_80165708, int32_t, (uint32_t
 // Other Necessary Stubs
 // ============================================================================
 
-extern "C" int32_t DVDCheckDevice_801643FC() { return 1; } // Ready
-PPC_NATIVE_OVERRIDE_UNMAPPED(801643FC, DVDCheckDevice_801643FC, int32_t, (), ());
 
 extern "C" int32_t DVDLowClearCoverInterrupt_80166964(uint32_t cb) { return 1; }
 PPC_NATIVE_OVERRIDE(803724C4, DVDLowClearCoverInterrupt_80166964, int32_t, (uint32_t cb), (cb));

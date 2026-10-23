@@ -92,10 +92,6 @@ extern "C" int32_t NANDInit_HLE(void) {
 }
 PPC_NATIVE_OVERRIDE(803DAF30, NANDInit_HLE, int32_t, (void), ());
 
-extern "C" int32_t NANDGetCurrentDir_HLE(uint32_t outPathPtr) {
-    return WriteNandDataDir(outPathPtr);
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019E390, NANDGetCurrentDir_HLE, int32_t, (uint32_t outPathPtr), (outPathPtr));
 
 extern "C" int32_t NANDCheck_HLE(uint32_t blockSize, uint32_t blockCount, uint32_t outResults) {
     const int32_t result = NandCheckContract::WriteHealthyResult(
@@ -311,7 +307,6 @@ extern "C" int32_t NANDGetLength_HLE(uint32_t fileInfoPtr, uint32_t outLengthPtr
     Memory::Write32(outLengthPtr, static_cast<uint32_t>(extent.size));
     return NAND_RESULT_OK;
 }
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019BF4C, NANDGetLength_HLE, int32_t, (uint32_t fileInfoPtr, uint32_t outLengthPtr), (fileInfoPtr, outLengthPtr));
 
 extern "C" int32_t NANDCreate_HLE(uint32_t pathPtr, uint32_t perm, uint32_t attr) {
     const char* path = pathPtr ? (const char*)Memory::GetPointer(pathPtr) : nullptr;
@@ -379,158 +374,7 @@ extern "C" int32_t NANDCreateDir_HLE(uint32_t pathPtr, uint32_t perm, uint32_t a
     
     return NAND_RESULT_UNKNOWN;
 }
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019BBE0, NANDCreateDir_HLE, int32_t, (uint32_t pathPtr, uint32_t perm, uint32_t attr), (pathPtr, perm, attr));
 
-extern "C" int32_t NANDMove_HLE(uint32_t srcPathPtr, uint32_t dstPathPtr) {
-    // A cross-mount move is implemented as several host operations. Keep two
-    // guest moves from interleaving those operations and corrupting recovery.
-    static std::mutex moveMutex;
-    std::lock_guard<std::mutex> lock(moveMutex);
-
-    const char* srcPath = srcPathPtr ? (const char*)Memory::GetPointer(srcPathPtr) : nullptr;
-    const char* dstPath = dstPathPtr ? (const char*)Memory::GetPointer(dstPathPtr) : nullptr;
-    
-    if (!srcPath || !dstPath) {
-        return NAND_RESULT_INVALID;
-    }
-    
-    const std::filesystem::path srcHost = TranslateNandPath(srcPath);
-    const std::filesystem::path dstDirectoryHost = TranslateNandPath(dstPath);
-    const std::filesystem::path srcName = srcHost.filename();
-    if (srcName.empty()) {
-        return NAND_RESULT_INVALID;
-    }
-
-    // RVL SDK nandMove always appends the source entry's relative name to the
-    // second argument. The latter is a directory, not a complete destination
-    // filename (for example /tmp/banner.bin -> <title home>/banner.bin).
-    const std::filesystem::path dstHost = dstDirectoryHost / srcName;
-
-    if (!PathExists(srcHost)) {
-        return NAND_RESULT_NOEXISTS;
-    }
-    if (!IsDirectory(dstDirectoryHost)) {
-        return NAND_RESULT_NOEXISTS;
-    }
-    if (PathExists(dstHost)) {
-        return NAND_RESULT_EXISTS;
-    }
-
-    std::error_code ec;
-    std::filesystem::rename(srcHost, dstHost, ec);
-    if (!ec) {
-        return NAND_RESULT_OK;
-    }
-
-    // Flatpak can expose parts of the managed NAND as separate mounts. Linux cannot rename across mounts, but
-    // nandMove must still work for files such as banner.bin. Preserve the
-    // operation's semantics with a copy followed by source removal.
-    if (ec == std::errc::cross_device_link) {
-        static std::atomic<uint64_t> moveSequence{0};
-#ifdef _WIN32
-        const auto processId = GetCurrentProcessId();
-#else
-        const auto processId = getpid();
-#endif
-        std::filesystem::path scratchHost;
-        std::error_code scratchEc;
-        for (unsigned attempt = 0; attempt < 128; ++attempt) {
-            const auto name = ".nandmove-" + std::to_string(processId) + "-" +
-                              std::to_string(moveSequence.fetch_add(1)) + "-" +
-                              std::to_string(attempt);
-            const auto candidate = dstDirectoryHost / name;
-            scratchEc.clear();
-            if (std::filesystem::create_directory(candidate, scratchEc)) {
-                scratchHost = candidate;
-                break;
-            }
-            if (scratchEc && scratchEc != std::errc::file_exists) {
-                LogNandError("NANDMove", "failed to claim temporary directory '%s': %s",
-                             HostPathText(candidate).c_str(), scratchEc.message().c_str());
-                return NAND_RESULT_UNKNOWN;
-            }
-        }
-        if (scratchHost.empty()) {
-            LogNandError("NANDMove", "could not claim a unique temporary directory");
-            return NAND_RESULT_UNKNOWN;
-        }
-
-        const bool sourceIsDirectory = IsDirectory(srcHost);
-        const std::filesystem::path tempHost = scratchHost / srcName;
-        const auto cleanupScratch = [&]() {
-            std::error_code cleanupEc;
-            std::filesystem::remove_all(scratchHost, cleanupEc);
-            if (cleanupEc) {
-                LogNandError("NANDMove", "failed to clean up temporary directory '%s': %s",
-                             HostPathText(scratchHost).c_str(), cleanupEc.message().c_str());
-            }
-        };
-
-        std::error_code copyEc;
-        if (sourceIsDirectory) {
-            std::filesystem::copy(srcHost, tempHost,
-                                  std::filesystem::copy_options::recursive, copyEc);
-        } else {
-            std::filesystem::copy_file(srcHost, tempHost, copyEc);
-        }
-
-        if (copyEc) {
-            LogNandError("NANDMove", "cross-mount copy failed: %s", copyEc.message().c_str());
-            cleanupScratch();
-            return NAND_RESULT_UNKNOWN;
-        }
-
-        std::error_code publishEc;
-        if (sourceIsDirectory) {
-            RenameNoReplace(tempHost, dstHost, publishEc);
-        } else {
-            // link(2) and CreateHardLink do not replace an existing destination,
-            // unlike rename(2) on POSIX. Both paths are already on the target
-            // filesystem, so the link is a no-replace publication operation.
-            std::filesystem::create_hard_link(tempHost, dstHost, publishEc);
-        }
-        if (publishEc) {
-            LogNandError("NANDMove", "failed to publish cross-mount copy: %s",
-                         publishEc.message().c_str());
-            cleanupScratch();
-            return NAND_RESULT_UNKNOWN;
-        }
-        cleanupScratch();
-
-        std::error_code removeEc;
-        std::filesystem::remove_all(srcHost, removeEc);
-        if (!removeEc) {
-            LogNandWarning("NANDMove", "used copy/remove fallback across mounts");
-            return NAND_RESULT_OK;
-        }
-
-        // Keep the source as the authoritative copy when cleanup fails. The
-        // destination was published atomically on its own mount; regular files
-        // are rolled back below, while directories keep the complete copy when
-        // their source removal was only partial. Cross-mount moves cannot
-        // provide crash-atomicity, so this is best effort.
-        LogNandError("NANDMove", "copy succeeded but source removal failed: %s",
-                     removeEc.message().c_str());
-        if (sourceIsDirectory) {
-            // remove_all may have removed only part of a directory tree. Keep
-            // the complete published copy rather than rolling it back to a
-            // partially deleted source.
-            LogNandWarning("NANDMove", "preserving published directory copy after partial source removal");
-        } else {
-            std::error_code rollbackEc;
-            std::filesystem::remove_all(dstHost, rollbackEc);
-            if (rollbackEc) {
-                LogNandError("NANDMove", "failed to roll back destination '%s': %s",
-                             HostPathText(dstHost).c_str(), rollbackEc.message().c_str());
-            }
-        }
-        return NAND_RESULT_UNKNOWN;
-    }
-
-    LogNandError("NANDMove", "FAILED error=%d message='%s'", ec.value(), ec.message().c_str());
-    return NAND_RESULT_UNKNOWN;
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019BEE8, NANDMove_HLE, int32_t, (uint32_t srcPathPtr, uint32_t dstPathPtr), (srcPathPtr, dstPathPtr));
 
 extern "C" int32_t NANDGetStatus_HLE(uint32_t pathPtr, uint32_t outStatusPtr) {
     const char* path = pathPtr ? (const char*)Memory::GetPointer(pathPtr) : nullptr;
@@ -551,7 +395,6 @@ extern "C" int32_t NANDGetStatus_HLE(uint32_t pathPtr, uint32_t outStatusPtr) {
     
     return NAND_RESULT_OK;
 }
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019C380, NANDGetStatus_HLE, int32_t, (uint32_t pathPtr, uint32_t outStatusPtr), (pathPtr, outStatusPtr));
 
 extern "C" int32_t NANDGetType_HLE(uint32_t pathPtr, uint32_t outTypePtr) {
     const char* path = pathPtr ? (const char*)Memory::GetPointer(pathPtr) : nullptr;
@@ -577,12 +420,4 @@ PPC_NATIVE_OVERRIDE(803DB63C, NANDGetType_HLE, int32_t, (uint32_t pathPtr, uint3
 // exists here, everything comes from the DVD image, so refusing is the correct SDK answer.
 // ============================================================================
 
-extern "C" int32_t contentFastOpenNAND_HLE(uint32_t contentId, uint32_t outHandlePtr) {
-    return ISFS_ENOENT;
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(8015BC80, contentFastOpenNAND_HLE, int32_t, (uint32_t contentId, uint32_t outHandlePtr), (contentId, outHandlePtr));
 
-extern "C" int32_t contentReadNAND_HLE(uint32_t handlePtr, uint32_t buffer, uint32_t length, uint32_t outReadPtr) {
-    return ISFS_EINVAL;
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(8015BCF8, contentReadNAND_HLE, int32_t, (uint32_t handlePtr, uint32_t buffer, uint32_t length, uint32_t outReadPtr), (handlePtr, buffer, length, outReadPtr));

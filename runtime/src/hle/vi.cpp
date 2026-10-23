@@ -681,30 +681,8 @@ extern "C" void __VIInit_HLE_801b9294(CpuContext* ctx)
 }
 PPC_NATIVE_OVERRIDE_VOID(803EE718, __VIInit_HLE_801b9294, (CpuContext* ctx), (ctx));
 
-// -----------------------------------------------------------------------------
-// Helper stubs referenced by VIInit switch cases (case D variants).
-// These are hardware-specific; treat as no-ops to keep control flow intact.
-// -----------------------------------------------------------------------------
-extern "C" void VIInit_caseD_0_HLE_801b9934(CpuContext* ctx)
-{
-    (void)ctx;
-    RT_LOG(RT_TAG_VI) << "VIInit_caseD_0_801b9934 stubbed" << std::endl;
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801B9934, VIInit_caseD_0_HLE_801b9934, (CpuContext* ctx), (ctx));
 
-extern "C" void VIInit_caseD_1_HLE_801b993c(CpuContext* ctx)
-{
-    (void)ctx;
-    RT_LOG(RT_TAG_VI) << "VIInit_caseD_1_801b993c stubbed" << std::endl;
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801B993C, VIInit_caseD_1_HLE_801b993c, (CpuContext* ctx), (ctx));
 
-extern "C" void VIInit_caseD_2_HLE_801b9944(CpuContext* ctx)
-{
-    (void)ctx;
-    RT_LOG(RT_TAG_VI) << "VIInit_caseD_2_801b9944 stubbed" << std::endl;
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801B9944, VIInit_caseD_2_HLE_801b9944, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // VISetPreRetraceCallback (0x803EE588)
@@ -846,19 +824,6 @@ extern "C" void VISetNextFrameBuffer_HLE_801baab8(CpuContext* ctx)
 }
 PPC_NATIVE_OVERRIDE_VOID(803EFF08, VISetNextFrameBuffer_HLE_801baab8, (CpuContext* ctx), (ctx));
 
-extern "C" void VIGetNextFrameBuffer_HLE_801bab24(CpuContext* ctx)
-{
-    uint32_t fb = 0;
-    {
-        std::lock_guard<std::mutex> lock(g_viMutex);
-        EnsureInitializedLocked();
-        // Return PENDING value - what was set by VISetNextFrameBuffer
-        fb = g_vi.pendingNextFrameBuffer;
-    }
-    ViSetR3(ctx, fb);
-    VI_HLE_PollRetrace(ctx);
-}
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(801BAB24, VIGetNextFrameBuffer_HLE_801bab24, (CpuContext* ctx), (ctx));
 
 extern "C" void VISetBlack_HLE_801bab2c(CpuContext* ctx)
 {

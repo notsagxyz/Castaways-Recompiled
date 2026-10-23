@@ -195,24 +195,3 @@ extern "C" int32_t OS__ReceiveMessage_HLE_801a7424(CpuContext* ctx)
 }
 REGISTER_NATIVE_FUNCTION(0x803E2928, OS__ReceiveMessage_HLE_801a7424);
 
-extern "C" int32_t OS__JamMessage_HLE_801a7500(CpuContext* ctx)
-{
-    CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
-    const uint32_t queuePtr = cpu->gpr[3];
-    const uint32_t msg = cpu->gpr[4];
-    const uint32_t flags = cpu->gpr[5];
-    const bool block = (flags & 1u) != 0;
-
-    if (queuePtr == 0) {
-        cpu->gpr[3] = 0;
-        return 0;
-    }
-
-    // Prepend instead of append; otherwise identical to OSSendMessage.
-    return MsgQueueOp(
-        cpu, "OS__JamMessage", queuePtr, block,
-        [](uint32_t queue) { return !MsgQueueIsFull(queue); },
-        [msg](uint32_t queue) { MsgQueueJam(queue, msg); },
-        kMsgQueueRecvOffset, kMsgQueueSendOffset);
-}
-REGISTER_NATIVE_FUNCTION_UNMAPPED(0x801A7500, OS__JamMessage_HLE_801a7500);

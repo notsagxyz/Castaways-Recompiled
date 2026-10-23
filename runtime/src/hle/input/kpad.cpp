@@ -239,28 +239,3 @@ extern "C" int32_t KPAD__Read_HLE(uint32_t chan, uint32_t statusPtr, uint32_t co
 PPC_NATIVE_OVERRIDE(803D3BF0, KPAD__Read_HLE, int32_t, (uint32_t chan, uint32_t statusPtr, uint32_t count),
          (chan, statusPtr, count));
 
-// KPADGetUnifiedWpadStatus: the raw WPAD status behind KPADStatus. The game
-// reads the Classic Controller's buttons, sticks and triggers from here. The
-// SDK fills `count` entries with the channel's recent samples (the game asks for
-// as many as it asked KPADRead for and looks at entry 0); with one sample per
-// frame here, every entry gets the current one.
-extern "C" int32_t KPAD__GetUnifiedWpadStatus_HLE(uint32_t chan, uint32_t statusPtr, uint32_t count)
-{
-    constexpr uint32_t kMaxEntries = 16; // KPAD_MAX_READ_BUFS
-    if (chan >= g_channels.size() || statusPtr == 0 || count == 0) {
-        return 0;
-    }
-    WiiRemoteInput::KpadSample sample;
-    const bool have = WiiRemoteInput::ReadKpadSample(chan, sample);
-    try {
-        const uint32_t entries = std::min(count, kMaxEntries);
-        for (uint32_t i = 0; i < entries; ++i) {
-            WriteUnifiedStatus(statusPtr + i * kUnifiedSize, have ? &sample : nullptr);
-        }
-    } catch (const Memory::AccessViolation&) {
-        return 0;
-    }
-    return have ? 1 : 0;
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(8019812C, KPAD__GetUnifiedWpadStatus_HLE, int32_t,
-         (uint32_t chan, uint32_t statusPtr, uint32_t count), (chan, statusPtr, count));

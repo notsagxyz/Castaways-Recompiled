@@ -296,20 +296,7 @@ extern "C" uint32_t AIGetDMAStartAddr_8012406c()
 }
 PPC_NATIVE_OVERRIDE(803375B8, AIGetDMAStartAddr_8012406c, uint32_t, (), ());
 
-extern "C" uint32_t AIGetDMALength_80124084()
-{
-    std::lock_guard<std::mutex> lock(g_ai.mutex);
-    return g_ai.length;
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(80124084, AIGetDMALength_80124084, uint32_t, (), ());
 
-extern "C" uint32_t AIGetDSPSampleRate_8012409c()
-{
-    std::lock_guard<std::mutex> lock(g_ai.mutex);
-    // SDK AIGetDSPSampleRate returns AIDFR^1: 0 for 32 kHz, 1 for 48 kHz.
-    return (g_ai.sampleRate == 48000u) ? 1u : 0u;
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(8012409C, AIGetDSPSampleRate_8012409c, uint32_t, (), ());
 
 extern "C" void DSPSendMailToDSP_8015d430(uint32_t mail)
 {
@@ -317,13 +304,7 @@ extern "C" void DSPSendMailToDSP_8015d430(uint32_t mail)
 }
 PPC_NATIVE_OVERRIDE_VOID(8036AA5C, DSPSendMailToDSP_8015d430, (uint32_t mail), (mail));
 
-extern "C" void SoundPlayerSetVolume_800a35e0(uint32_t soundPlayer, float volume)
-{
-    MusicAttenuation::SetSoundPlayerVolume(soundPlayer, volume);
-}
 
-PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(800A35E0, SoundPlayerSetVolume_800a35e0,
-              (uint32_t soundPlayer, float volume), (soundPlayer, volume));
 
 extern "C" uint32_t DSPCheckMailToDSP_8015d3fc()
 {

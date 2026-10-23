@@ -430,36 +430,3 @@ extern "C" void OS__SetPeriodicAlarm_801a08e0(CpuContext* ctx)
 // Register the function
 PPC_NATIVE_OVERRIDE_VOID(803DD218, OS__SetPeriodicAlarm_801a08e0, (CpuContext* ctx), (ctx));
 
-// RFLiIsWorking (RFL, the Mii library) lives here because its whole job is to
-// pump this file's alarm queue: RFLInitRes spins on it waiting for async RFL
-// work that only completes when the interrupt-driven alarmCheckCb_ fires.
-// Original at 0x800BD860 reads the "working" flag at RFL manager + 0x1B34,
-// returning 0 when the manager pointer (0x80386298) is null.
-extern "C" uint32_t RFLiIsWorking_HLE_800bd860()
-{
-    // Pump alarms/callbacks on the current guest thread when available. Using a
-    // detached persistent context here can leave the busy loop waiting on work
-    // that completed on the wrong scheduling context.
-    CpuContext* cpu = TryGetCpuContext();
-    if (!cpu) {
-        cpu = &GetPersistentCpuContext();
-    }
-    EnsureSda1Base(cpu);
-    ProcessAlarmQueue(cpu, 32);
-
-    // Now return the actual "working" status
-    constexpr uint32_t kRflManagerPtrAddr = 0x80386298u;
-    constexpr uint32_t kWorkingFlagOffset = 0x1b34u;
-
-    try {
-        const uint32_t managerBase = ::Memory::Read32(kRflManagerPtrAddr);
-        if (managerBase == 0) {
-            return 0;
-        }
-        return ::Memory::Read32(managerBase + kWorkingFlagOffset);
-    } catch (const ::Memory::AccessViolation& e) {
-        LogMemoryError(RT_TAG_OS, "RFLiIsWorking", e);
-        return 0;
-    }
-}
-PPC_NATIVE_OVERRIDE_UNMAPPED(800BD860, RFLiIsWorking_HLE_800bd860, uint32_t, (), ());
