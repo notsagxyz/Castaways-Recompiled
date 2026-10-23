@@ -512,9 +512,9 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     constexpr uint32_t kBusClockHz =
         static_cast<uint32_t>(TimeBaseContract::kBusClockHz);
     constexpr uint32_t kCpuClockHz = kBusClockHz * 3u;
-    // Mario Kart Wii boots under IOS36. These are the IOS kernel values that
-    // Dolphin exposes in low memory for IOS36 (VersionInfo.cpp). SDK helpers
-    // read them through the 0xC0000000 MEM1 alias.
+    // IOS kernel values that Dolphin exposes in low memory for IOS36
+    // (VersionInfo.cpp); SDK helpers read them through the 0xC0000000 MEM1
+    // alias. Castaway's TMD asks for IOS21, but it boots and saves with these.
     constexpr uint32_t kIos36Version = 0x00240E18u;
     constexpr uint32_t kIos36Date = 0x00030110u;
 
@@ -527,14 +527,13 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     constexpr uint32_t kIPCArenaSize = 0x20000u;
     constexpr uint32_t kIosReservedSize = 0x20000u;
 
-    // The boot code exposes the current disc ID in low memory before DVDInit.
-    // Retro Rewind reads the region byte directly from here while building its
-    // Retro-WFC payload URL, and OSGetAppGamename reads the app code mirrors
-    // at 0x80003180/0x80003194 while building NAS auth fields.
-    entries.push_back({0x80000000u, 0x524D4350u, "Disc game code"}); // RMCP
-    entries.push_back({0x80000004u, 0x30310100u, "Disc maker/id"});  // 01 + disc 1
-    entries.push_back({0x80003180u, 0x524D4350u, "OS app game code"}); // RMCP
-    entries.push_back({0x80003194u, 0x524D4350u, "OS app gamename"});  // RMCP
+    // The boot code exposes the disc ID in low memory before DVDInit, and
+    // OSGetAppGamename reads the app code mirrors at 0x80003180/0x80003194.
+    constexpr uint32_t kDiscMakerDiscVersion = static_cast<uint32_t>(RuntimeProduct::kMakerCode) << 16;
+    entries.push_back({0x80000000u, RuntimeProduct::kGameCode, "Disc game code"});
+    entries.push_back({0x80000004u, kDiscMakerDiscVersion, "Disc maker code, disc 0, version 0"});
+    entries.push_back({0x80003180u, RuntimeProduct::kGameCode, "OS app game code"});
+    entries.push_back({0x80003194u, RuntimeProduct::kGameCode, "OS app gamename"});
     if (RuntimeProduct::IsRetroRewind()) {
         entries.push_back({0x800017D8u, 0x00000001u, "Retro Rewind recomp runtime marker", true});
     }

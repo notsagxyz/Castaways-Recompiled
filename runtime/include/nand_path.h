@@ -164,6 +164,22 @@ inline std::filesystem::path CreateManagedNandRoot() {
     return root;
 }
 
+// Builds before the game's own title ID was wired in kept Castaway's saves under Mario Kart Wii's
+// title (00010004-524d4350). Copy them once to the real title directory; the old copy stays.
+inline void MigrateLegacyTitleData(const std::filesystem::path& root) {
+    std::error_code ec;
+    const auto legacy = root / "title" / "00010004" / "524d4350";
+    const auto current = root / "title" / "00010000" / "52343250";
+    if (!std::filesystem::is_directory(legacy / "data", ec) || std::filesystem::exists(current, ec)) {
+        return;
+    }
+    std::filesystem::create_directories(current.parent_path(), ec);
+    std::filesystem::copy(legacy, current, std::filesystem::copy_options::recursive, ec);
+    RT_LOG(RT_TAG_NAND) << (ec ? "failed to copy legacy saves " : "copied legacy saves ")
+                        << RuntimeConfigFile::PathToUtf8(legacy) << " -> "
+                        << RuntimeConfigFile::PathToUtf8(current) << std::endl;
+}
+
 inline std::filesystem::path ResolveNandRootPath() {
     const std::string configPath = RuntimeConfigFile::NandRoot();
     if (!configPath.empty()) {
@@ -183,6 +199,7 @@ inline std::filesystem::path ResolveNandRootPath() {
 inline std::filesystem::path DiscoverNandRootPath() {
     static const auto root = [] {
         const auto resolved = ResolveNandRootPath();
+        MigrateLegacyTitleData(resolved);
         std::string error;
         if (!RuntimeNandSettings::Ensure(resolved, error)) {
             FailNandRoot(error.c_str(), RuntimeNandSettings::FilePath(resolved));

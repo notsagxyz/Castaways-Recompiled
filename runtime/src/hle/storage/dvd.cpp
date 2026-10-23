@@ -44,7 +44,7 @@ static fs::path g_dvdRoot;
 static std::once_flag g_dvdRootOnce;
 
 static uint32_t CurrentDiscGameCode() {
-    return RuntimeHle::CurrentGameCode(0x524D4350u); // RMCP
+    return RuntimeHle::CurrentGameCode(RuntimeProduct::kGameCode);
 }
 
 // ============================================================================
@@ -811,12 +811,12 @@ extern "C" void DVDInit_8015EA1C()
         Memory::Write32(ctx + 0x10, i);
     }
 
-    // 3. Set Low Memory Globals (The "Magic" Identification)
-    // This tells the game "Yes, I am Mario Kart Wii"
+    // 3. Low memory disc header (the first bytes of boot.bin): game code,
+    // maker code and disc number.
     uint32_t diskHeader = 0x80000000;
     Memory::Write32(diskHeader + 0x00, CurrentDiscGameCode());
-    Memory::Write16(diskHeader + 0x04, 0x3031);     // '01' (Maker)
-    Memory::Write8(diskHeader + 0x06, 0x01);        // Disk #1
+    Memory::Write16(diskHeader + 0x04, RuntimeProduct::kMakerCode);
+    Memory::Write8(diskHeader + 0x06, 0x00);
     // 4. Scan Files
     const fs::path& rootPath = GetDvdRoot();
     

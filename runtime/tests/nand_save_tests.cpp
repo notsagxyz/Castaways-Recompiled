@@ -48,7 +48,7 @@ int main() {
     const auto root = fs::temp_directory_path() / ("wiicomp-save-scenarios-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     try {
-        const auto save = root / "title/00010004/524d4350/data/rksys.dat";
+        const auto save = root / "title/00010000/52343250/data/SaveGame";
         const auto shadow = fs::path(save.native() + fs::path(".nandsafe.tmp").native());
         // Save inspection must leave unrelated NAND data alone. Settings
         // initialization is covered separately by nand_settings_tests.

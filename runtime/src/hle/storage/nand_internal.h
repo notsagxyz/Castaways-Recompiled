@@ -10,6 +10,7 @@
 #include "memory.h"
 #include "nand_path.h"
 #include "nand_save_probe.h"
+#include "runtime_product.h"
 #include "hle/net/network.h"
 #include "recomp_mod_loader.h"
 #include "runtime_config.h"
@@ -41,10 +42,10 @@
 #include <unistd.h>
 #endif
 
-// Mario Kart Wii Title ID
+// Title ID of the game's NAND data (see runtime_product.h).
 namespace {
-constexpr uint32_t kNandTitleIdHi = 0x00010004;
-constexpr uint32_t kNandTitleIdLo = 0x524D4350; // "RMCP" fallback
+constexpr uint32_t kNandTitleIdHi = RuntimeProduct::kTitleIdHi;
+constexpr uint32_t kNandTitleIdLo = RuntimeProduct::kTitleIdLo;
 } // anonymous namespace
 
 // ============================================================================
@@ -89,7 +90,7 @@ void CloseFd(int32_t fd);
 // Path Translation
 // ============================================================================
 
-uint32_t CurrentMkwTitleIdLo();
+uint32_t CurrentTitleIdLo();
 std::string CurrentNandDataDir();
 const std::filesystem::path& GetNandBasePath();
 std::filesystem::path TranslateNandPath(const char* wiiPath);
