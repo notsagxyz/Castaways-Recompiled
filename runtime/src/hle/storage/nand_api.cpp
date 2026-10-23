@@ -422,8 +422,7 @@ extern "C" int32_t NANDMove_HLE(uint32_t srcPathPtr, uint32_t dstPathPtr) {
         return NAND_RESULT_OK;
     }
 
-    // Flatpak can expose the managed NAND and an external Riivolution save
-    // directory as separate mounts. Linux cannot rename across mounts, but
+    // Flatpak can expose parts of the managed NAND as separate mounts. Linux cannot rename across mounts, but
     // nandMove must still work for files such as banner.bin. Preserve the
     // operation's semantics with a copy followed by source removal.
     if (ec == std::errc::cross_device_link) {

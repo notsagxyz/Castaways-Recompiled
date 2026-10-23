@@ -14,26 +14,14 @@ inline constexpr uint16_t kMakerCode = 0x3639u;    // "69"
 inline constexpr uint32_t kTitleIdHi = 0x00010000u;
 inline constexpr uint32_t kTitleIdLo = kGameCode;
 
-enum class Kind {
-    BaseGame,
-    RetroRewind,
-};
-
 struct Descriptor {
-    Kind kind;
     // Window title, dialogs and the settings overlay.
     std::string_view displayName;
     // The game the runtime is built for (Discord Rich Presence details line).
     std::string_view gameTitle;
 };
 
-// Each public executable links exactly one small provider definition. Keeping
-// this selection out of target-wide preprocessor definitions lets the native
-// runtime be compiled once and shared by every product.
+// Defined by the product source the executable links (src/product/base_product.cpp).
 const Descriptor& Active() noexcept;
-
-inline bool IsRetroRewind() noexcept {
-    return Active().kind == Kind::RetroRewind;
-}
 
 } // namespace RuntimeProduct

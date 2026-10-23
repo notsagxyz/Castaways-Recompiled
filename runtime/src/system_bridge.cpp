@@ -534,9 +534,6 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     entries.push_back({0x80000004u, kDiscMakerDiscVersion, "Disc maker code, disc 0, version 0"});
     entries.push_back({0x80003180u, RuntimeProduct::kGameCode, "OS app game code"});
     entries.push_back({0x80003194u, RuntimeProduct::kGameCode, "OS app gamename"});
-    if (RuntimeProduct::IsRetroRewind()) {
-        entries.push_back({0x800017D8u, 0x00000001u, "Retro Rewind recomp runtime marker", true});
-    }
 
     for (const auto& reservation : RecompMod::MemoryReservations()) {
         if (reservation.start >= kMem1ArenaLoDefault &&

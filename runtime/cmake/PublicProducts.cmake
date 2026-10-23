@@ -1,8 +1,8 @@
-﻿# Public WiiCompiled product graph.
+﻿# Game executable build graph.
 #
-# The translator owns the translated build graph. Mario Kart's profile-neutral
-# functions are compiled once into mkw_base_shared; only callers whose direct
-# ABI differs between profiles receive small base/RR variants.
+# The translator owns the translated build graph: the translated functions are
+# compiled into mkw_base_shared, plus the few profile-sensitive callers the
+# translator emits separately (mkw_base_sensitive).
 
 set(DATA_INIT_FILE "${MKW_RUNTIME_SOURCE_DIR}/../generated/data_sections_init.cpp")
 set(DATA_INIT_BLOB_ASM "${MKW_RUNTIME_SOURCE_DIR}/../generated/data_sections_init_blobs.S")
@@ -81,7 +81,7 @@ target_compile_definitions(mkw_runtime_common PRIVATE
     _DISABLE_STRING_ANNOTATION _DISABLE_VECTOR_ANNOTATION)
 target_link_libraries(mkw_runtime_common PRIVATE
     aurora::gx aurora::pad aurora::si aurora::vi aurora::mtx)
-target_link_libraries(mkw_runtime_common PRIVATE mkw_platform mkw::pugixml mkw::toml11 mkw::cryptopp)
+target_link_libraries(mkw_runtime_common PRIVATE mkw_platform mkw::toml11 mkw::cryptopp)
 if(MKW_PLATFORM_WINDOWS)
     target_link_libraries(mkw_runtime_common PRIVATE shell32 windowsapp)
 elseif(MKW_PLATFORM_LINUX)
@@ -157,26 +157,6 @@ if(MKW_BASE_PORTABLE_SENSITIVE_SHARDS)
     target_precompile_headers(mkw_base_sensitive REUSE_FROM mkw_base_shared)
 endif()
 
-if(MKW_HAVE_RETRO_REWIND)
-    if(MKW_RETRO_PORTABLE_SENSITIVE_SHARDS)
-        add_library(mkw_retro_sensitive OBJECT ${MKW_RETRO_PORTABLE_SENSITIVE_SHARDS})
-        mkw_configure_translated_target(mkw_retro_sensitive)
-        target_precompile_headers(mkw_retro_sensitive REUSE_FROM mkw_base_shared)
-    endif()
-
-    set(MKW_RETRO_TRANSLATED_SOURCES ${MKW_RETRO_MOD_SHARDS} ${MKW_RETRO_EXTRA_SOURCES})
-    set(MKW_RETRO_BLOB_OBJECTS)
-    foreach(source IN LISTS MKW_RETRO_EXTRA_SOURCES)
-        if(source MATCHES "\\.S$")
-            enable_language(ASM)
-            set_source_files_properties("${source}" PROPERTIES LANGUAGE ASM SKIP_PRECOMPILE_HEADERS ON)
-        endif()
-    endforeach()
-    add_library(mkw_retro_rewind_functions OBJECT ${MKW_RETRO_TRANSLATED_SOURCES})
-    mkw_configure_translated_target(mkw_retro_rewind_functions)
-    target_precompile_headers(mkw_retro_rewind_functions REUSE_FROM mkw_base_shared)
-endif()
-
 function(mkw_configure_product target)
     target_sources(${target} PRIVATE $<TARGET_OBJECTS:mkw_runtime_common>)
     # Startup CPU check. Must stay a separate object library so it keeps the
@@ -199,7 +179,7 @@ function(mkw_configure_product target)
     # include the same fat translated headers; bound them by the same pool.
     mkw_bound_translated_compiles(${target})
     target_link_libraries(${target} PRIVATE
-        mkw_platform mkw_base_shared mkw::pugixml mkw::toml11 mkw::cryptopp)
+        mkw_platform mkw_base_shared mkw::toml11 mkw::cryptopp)
 
     target_link_libraries(${target} PRIVATE
         aurora::gx aurora::pad aurora::si aurora::vi aurora::mtx)
@@ -227,7 +207,7 @@ function(mkw_configure_product target)
 
         set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
     elseif(MKW_PLATFORM_LINUX)
-        # mkw_runtime_common is an OBJECT library: WiiCompiled/RetroRewind only pull in its .o
+        # mkw_runtime_common is an OBJECT library: the executable only pulls in its .o
         # files via $<TARGET_OBJECTS:>, which does not propagate mkw_runtime_common's own
         # target_link_libraries (object libraries don't carry usage requirements to a consumer
         # that isn't itself linked against as a target). fiber_manager.cpp's co_* calls live in
@@ -296,22 +276,7 @@ if(TARGET mkw_base_sensitive)
     target_sources(CastawaysRecompiled PRIVATE $<TARGET_OBJECTS:mkw_base_sensitive>)
 endif()
 
-if(MKW_HAVE_RETRO_REWIND)
-    add_executable(RetroRewind "${MKW_RETRO_REWIND_PRODUCT_SOURCE}" ${MKW_RETRO_REGISTRATION_SOURCES})
-    mkw_configure_product(RetroRewind)
-    target_precompile_headers(RetroRewind REUSE_FROM CastawaysRecompiled)
-    if(TARGET mkw_retro_sensitive)
-        target_sources(RetroRewind PRIVATE $<TARGET_OBJECTS:mkw_retro_sensitive>)
-    endif()
-    target_sources(RetroRewind PRIVATE $<TARGET_OBJECTS:mkw_retro_rewind_functions>)
-    if(MKW_RETRO_BLOB_OBJECTS)
-        target_sources(RetroRewind PRIVATE ${MKW_RETRO_BLOB_OBJECTS})
-    endif()
-    add_custom_target(mkw_release DEPENDS CastawaysRecompiled RetroRewind)
-else()
-    add_custom_target(mkw_release DEPENDS CastawaysRecompiled)
-    message(STATUS "RetroRewind target disabled (run translate-mod and emit-build-shards)")
-endif()
+add_custom_target(mkw_release DEPENDS CastawaysRecompiled)
 
 # Windows and Linux x86_64 share the x86-64-v3 floor that the CPU baseline
 # object above checks. AArch64 builds are compiled locally for the host that
@@ -326,8 +291,7 @@ else()
 endif()
 
 set(MKW_ALL_BUILD_TARGETS
-    mkw_runtime_common mkw_base_shared mkw_base_sensitive mkw_retro_sensitive
-    mkw_retro_rewind_functions CastawaysRecompiled RetroRewind)
+    mkw_runtime_common mkw_base_shared mkw_base_sensitive CastawaysRecompiled)
 foreach(target IN LISTS MKW_ALL_BUILD_TARGETS)
     if(TARGET ${target} AND MKW_BASELINE_ARCH_FLAG)
         target_compile_options(${target} PRIVATE ${MKW_BASELINE_ARCH_FLAG})

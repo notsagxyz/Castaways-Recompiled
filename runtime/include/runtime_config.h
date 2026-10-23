@@ -82,10 +82,6 @@ struct RuntimeUserConfig {
     std::optional<std::string> discordClientId;
     std::optional<std::string> nandRoot;
     std::optional<std::string> dvdRoot;
-    // The one canonical Retro Rewind installation, owned and updated by the frontend. Setup records
-    // it here instead of copying the pack, so an asset-only update is visible on the next launch.
-    std::optional<std::string> retroRewindRoot;
-    std::vector<std::string> overlayRoots;
     // Controller mappings use Wii/GameCube button names as keys and up to two
     // comma-separated SDL-style physical button names ("south", or
     // "dpad_up,left_shoulder") as values; pressing either bound button counts.
@@ -369,9 +365,7 @@ inline void EnsureConfigFile() {
               "# client_id = \"123456789012345678\"\n\n"
               "[paths]\n"
               "# dvd_root = \"D:\\\\Castaway\\\\DATA\"\n"
-              "# nand_root = \"D:\\\\WiiNand\"\n"
-              "# retro_rewind_root = \"D:\\\\RetroRewind\\\\RetroRewind6\"\n"
-              "# overlay_roots = [\"D:\\\\RetroRewind\"]\n";
+              "# nand_root = \"D:\\\\WiiNand\"\n";
 }
 
 template <typename T>
@@ -416,21 +410,6 @@ inline std::optional<float> FindConfigFloat(
         return std::nullopt;
     }
     return static_cast<float>(*value);
-}
-
-inline void AppendOverlayRoots(RuntimeUserConfig& config, const std::string& roots) {
-    size_t begin = 0;
-    while (begin < roots.size()) {
-        const size_t end = roots.find(';', begin);
-        std::string root = Trim(std::string_view(roots).substr(begin, end - begin));
-        if (!root.empty()) {
-            config.overlayRoots.push_back(std::move(root));
-        }
-        if (end == std::string::npos) {
-            break;
-        }
-        begin = end + 1;
-    }
 }
 
 // Reads every supported setting out of a parsed Config.toml document.
@@ -525,18 +504,6 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
 
     config.nandRoot = FindConfigValue<std::string>(document, "paths", "nand_root");
     config.dvdRoot = FindConfigValue<std::string>(document, "paths", "dvd_root");
-    config.retroRewindRoot = FindConfigValue<std::string>(document, "paths", "retro_rewind_root");
-    if (auto roots = FindConfigValue<std::vector<std::string>>(document, "paths", "overlay_roots")) {
-        for (auto& root : *roots) {
-            root = Trim(root);
-            if (!root.empty()) {
-                config.overlayRoots.push_back(std::move(root));
-            }
-        }
-    } else if (auto roots = FindConfigValue<std::string>(document, "paths", "overlay_roots")) {
-        AppendOverlayRoots(config, *roots);
-    }
-
     return config;
 }
 
@@ -1003,21 +970,12 @@ inline std::filesystem::path ResolvedDvdRoot() {
     return configured.empty() ? std::filesystem::path{} : ResolveRelativeToConfig(configured);
 }
 
-/// The canonical Retro Rewind installation the frontend owns, or "" when none is recorded.
-inline std::string RetroRewindRoot(std::string fallback = "") {
-    return Get().retroRewindRoot.value_or(std::move(fallback));
-}
-
 inline bool DiscordPresenceEnabled(bool fallback = true) {
     return Get().discordPresenceEnabled.value_or(fallback);
 }
 
 inline std::string DiscordClientId(std::string fallback = {}) {
     return Get().discordClientId.value_or(std::move(fallback));
-}
-
-inline const std::vector<std::string>& OverlayRoots() {
-    return Get().overlayRoots;
 }
 
 inline void LogLoadedConfig() {
@@ -1077,9 +1035,6 @@ inline void LogLoadedConfig() {
             }
             if (config.nandRoot) {
                 std::cout << " nand_root=" << *config.nandRoot;
-            }
-            if (config.retroRewindRoot) {
-                std::cout << " retro_rewind_root=" << *config.retroRewindRoot;
             }
         }
         std::cout << std::endl;

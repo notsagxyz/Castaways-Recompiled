@@ -61,7 +61,7 @@ std::string Lower(std::string_view text) {
 }
 
 bool RetroRewindProfileActive() {
-    return RuntimeProduct::IsRetroRewind();
+    return false;
 }
 
 bool StartsWith(std::string_view text, std::string_view prefix) {
