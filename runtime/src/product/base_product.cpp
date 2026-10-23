@@ -6,6 +6,7 @@ const Descriptor& Active() noexcept {
     static constexpr Descriptor descriptor{
         Kind::BaseGame,
         "Sims2Castaway",
+        "The Sims 2: Castaway",
     };
     return descriptor;
 }

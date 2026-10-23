@@ -76,9 +76,8 @@ struct RuntimeUserConfig {
     std::optional<bool> wiiAccelTrace;
     std::optional<bool> networkEnabled;
     std::optional<bool> discordPresenceEnabled;
-    // The application ID of the WiiCompiled Discord application. This is only
-    // used by the base product; Retro Rewind supplies its own ID through the
-    // standard Dolphin /dev/dolphin interface.
+    // Application ID of the Discord application that Rich Presence reports
+    // as. There is no default: without it nothing is sent to Discord.
     std::optional<std::string> discordClientId;
     std::optional<std::string> nandRoot;
     std::optional<std::string> dvdRoot;
@@ -332,9 +331,9 @@ inline void EnsureConfigFile() {
               "[network]\n"
               "enabled = true\n\n"
               "[discord]\n"
-              "# Rich Presence talks only to a locally-running Discord client.\n"
-              "# Retro Rewind supplies its official app ID automatically. Set this\n"
-              "# to WiiCompiled's Discord application ID for basic base-game presence.\n"
+              "# Rich Presence talks only to a locally running Discord client, and\n"
+              "# only when client_id is set to the application ID of a Discord\n"
+              "# application (Discord Developer Portal). There is no default ID.\n"
               "enabled = true\n"
               "# client_id = \"123456789012345678\"\n\n"
               "[paths]\n"
@@ -982,7 +981,7 @@ inline bool DiscordPresenceEnabled(bool fallback = true) {
     return Get().discordPresenceEnabled.value_or(fallback);
 }
 
-inline std::string DiscordClientId(std::string fallback = "1543984562369990706") {
+inline std::string DiscordClientId(std::string fallback = {}) {
     return Get().discordClientId.value_or(std::move(fallback));
 }
 

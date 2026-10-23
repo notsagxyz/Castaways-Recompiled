@@ -12,6 +12,8 @@ enum class Kind {
 struct Descriptor {
     Kind kind;
     std::string_view displayName;
+    // Discord Rich Presence "details" line.
+    std::string_view presenceDetails;
 };
 
 // Each public executable links exactly one small provider definition. Keeping

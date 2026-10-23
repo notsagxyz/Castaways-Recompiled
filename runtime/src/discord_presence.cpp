@@ -30,6 +30,19 @@
 namespace DiscordPresence {
 namespace {
 
+struct Activity {
+    std::string details;
+    std::string state;
+    std::string largeImageKey;
+    std::string largeImageText;
+    std::string smallImageKey;
+    std::string smallImageText;
+    int64_t startTimestamp = 0;
+    int64_t endTimestamp = 0;
+    uint32_t partySize = 0;
+    uint32_t partyMax = 0;
+};
+
 constexpr uint32_t kHandshakeOpcode = 0;
 constexpr uint32_t kFrameOpcode = 1;
 constexpr size_t kMaxClientIdLength = 32;
@@ -79,7 +92,7 @@ void AppendJsonString(std::ostringstream& output, bool& hasValue, std::string_vi
 
 std::string BuildActivityPayload(const Activity& activity) {
     std::ostringstream json;
-    json << "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"wiicompiled\",\"args\":{\"pid\":";
+    json << "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"presence\",\"args\":{\"pid\":";
 #if defined(_WIN32)
     json << static_cast<unsigned long>(::GetCurrentProcessId());
 #else
@@ -136,47 +149,15 @@ std::string BuildActivityPayload(const Activity& activity) {
 
 class Client {
 public:
-    void Initialize(const std::string& clientId, const std::string& title) {
+    void Initialize(const std::string& clientId, const std::string& details) {
         std::lock_guard<std::mutex> lock(mutex_);
-        basicClientId_ = IsClientId(clientId) ? clientId : std::string{};
-        basicActivity_ = {};
-        basicActivity_.details = title;
-        basicActivity_.startTimestamp = UnixSeconds();
-        customClient_ = false;
-        activity_ = basicActivity_;
-        ReconnectAndSendLocked();
-    }
-
-    void SetClient(const std::string& clientId) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!IsClientId(clientId)) {
-            RT_LOG(RT_TAG_RUNTIME) << "Ignoring invalid Discord client ID from /dev/dolphin" << std::endl;
-            return;
+        if (!clientId.empty() && !IsClientId(clientId)) {
+            RT_LOG(RT_TAG_RUNTIME) << "Ignoring invalid Discord client_id in Config.toml" << std::endl;
         }
-        if (clientId_ == clientId && connected_) {
-            return;
-        }
-        customClient_ = true;
-        clientId_ = clientId;
-        CloseLocked();
-        ReconnectAndSendLocked();
-    }
-
-    void SetActivity(Activity activity) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!customClient_) {
-            return;
-        }
-        activity_ = std::move(activity);
-        SendActivityLocked();
-    }
-
-    void Reset() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        customClient_ = false;
-        clientId_.clear();
-        activity_ = basicActivity_;
-        CloseLocked();
+        clientId_ = IsClientId(clientId) ? clientId : std::string{};
+        activity_ = {};
+        activity_.details = details;
+        activity_.startTimestamp = UnixSeconds();
         ReconnectAndSendLocked();
     }
 
@@ -191,10 +172,6 @@ private:
             std::chrono::system_clock::now().time_since_epoch()).count();
     }
 
-    std::string ActiveClientIdLocked() const {
-        return customClient_ ? clientId_ : basicClientId_;
-    }
-
     bool WriteFrameLocked(uint32_t opcode, std::string_view payload) {
         std::array<uint8_t, 8> header{};
         const uint32_t size = static_cast<uint32_t>(payload.size());
@@ -207,11 +184,10 @@ private:
     }
 
     void ReconnectAndSendLocked() {
-        const std::string clientId = ActiveClientIdLocked();
-        if (clientId.empty() || !ConnectLocked()) {
+        if (clientId_.empty() || !ConnectLocked()) {
             return;
         }
-        const std::string handshake = "{\"v\":1,\"client_id\":\"" + clientId + "\"}";
+        const std::string handshake = "{\"v\":1,\"client_id\":\"" + clientId_ + "\"}";
         if (!WriteFrameLocked(kHandshakeOpcode, handshake)) {
             RecordFailedConnectionLocked();
             CloseLocked();
@@ -230,7 +206,7 @@ private:
             ReconnectAndSendLocked();
             return;
         }
-        if (ActiveClientIdLocked().empty()) {
+        if (clientId_.empty()) {
             return;
         }
         if (!WriteFrameLocked(kFrameOpcode, BuildActivityPayload(activity_))) {
@@ -431,11 +407,8 @@ private:
 
     std::mutex mutex_;
     bool connected_ = false;
-    bool customClient_ = false;
     std::optional<std::chrono::steady_clock::time_point> lastFailedConnectionAttempt_;
-    std::string basicClientId_;
     std::string clientId_;
-    Activity basicActivity_;
     Activity activity_;
 };
 
@@ -443,20 +416,8 @@ Client g_client;
 
 } // namespace
 
-void Initialize(const std::string& basicClientId, const std::string& basicTitle) {
-    g_client.Initialize(basicClientId, basicTitle);
-}
-
-void SetClient(const std::string& clientId) {
-    g_client.SetClient(clientId);
-}
-
-void SetActivity(Activity activity) {
-    g_client.SetActivity(std::move(activity));
-}
-
-void Reset() {
-    g_client.Reset();
+void Initialize(const std::string& clientId, const std::string& details) {
+    g_client.Initialize(clientId, details);
 }
 
 void Shutdown() {
