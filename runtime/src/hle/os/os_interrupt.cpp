@@ -394,11 +394,11 @@ extern "C" uint32_t OSSetPowerCallback_801ab75c(CpuContext* ctx)
     const uint32_t r13 = cpu->gpr[13];
 
     // Assembly defines the default callback address as (0x801b0000 - 0x43f4)
-    constexpr uint32_t kDefaultCallbackAddr = 0x801b0000u - 0x43f4u; // 0x803e6790
+    constexpr uint32_t kDefaultCallbackAddr = 0x803E6790u; // __OSDefaultPowerCallback (Castaway)
 
-    // Offsets from R13 (SDA2)
-    const uint32_t kCallbackPtrAddr = r13 - 0x62b8u;
-    const uint32_t kHandlerActiveAddr = r13 - 0x62c0u;
+    // Offsets from R13 (SDA1, 0x805E0360): PowerCallback=0x805DCB20, StmEhRegistered=0x805DCB18
+    const uint32_t kCallbackPtrAddr = r13 - 0x3840u;
+    const uint32_t kHandlerActiveAddr = r13 - 0x3848u;
 
     RT_LOG(RT_TAG_OS) << "OSSetPowerCallback_801ab75c called: newCB=0x"
               << std::hex << newCallback << std::dec << std::endl;

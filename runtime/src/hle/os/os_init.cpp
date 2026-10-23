@@ -84,7 +84,7 @@ extern "C" uint32_t BTM_IsDeviceUp_HLE_8013a300(CpuContext* ctx)
 {
     // Force Bluetooth stack to "up" to avoid endless polling loops while we lack
     // real hardware bring-up.
-    constexpr uint32_t kBtmCbBase = 0x80336278u;
+    constexpr uint32_t kBtmCbBase = 0x80587F18u; // Castaway btm_cb (.bss)
     constexpr uint32_t kDevStateOffset = 0x64Eu;
     try {
         ::Memory::Write8(kBtmCbBase + kDevStateOffset, 5u);
@@ -193,18 +193,26 @@ extern "C" uint32_t __OSInitSTM_HLE_801ab848(CpuContext* ctx)
          return 0;
     }
 
-    // Offsets from disassembly: r13-0x62cc=STM_Initialized, r13-0x62c8=/dev/stm/immediate,
-    // r13-0x62c4=/dev/stm/eventhook.
+    // Castaway SDA1 offsets (r13=0x805E0360), from __OSInitSTM @0x803E640C:
+    // r13-0x3858=ResetDown, -0x3854=StmReady, -0x3850=StmImDesc (/dev/stm/immediate),
+    // -0x384C=StmEhDesc (/dev/stm/eventhook), -0x3848=StmEhRegistered, -0x3844=StmVdInUse,
+    // -0x3840=PowerCallback, -0x383C=ResetCallback.
     try {
         // Mark STM as initialized
-        ::Memory::Write32(r13 - 0x62ccu, 1);
+        ::Memory::Write32(r13 - 0x3854u, 1); // StmReady
 
         // Fake non-zero handles so callers' zero-checks pass.
-        ::Memory::Write32(r13 - 0x62c8u, 0x00535401); // "ST\x01"
-        ::Memory::Write32(r13 - 0x62c4u, 0x00535402); // "ST\x02"
+        ::Memory::Write32(r13 - 0x3850u, 0x00535401); // StmImDesc "ST\x01"
+        ::Memory::Write32(r13 - 0x384Cu, 0x00535402); // StmEhDesc "ST\x02"
 
-        // Default Power/Reset callback pointers are left unset; safe since we never fire
-        // the STM hardware interrupt that would invoke them.
+        // Mirror the rest of the real __OSInitSTM: default callbacks, flags cleared, and
+        // the event handler marked registered so OSSet{Power,Reset}Callback never issue
+        // IOS_IoctlAsync on the fake StmEhDesc.
+        ::Memory::Write32(r13 - 0x3840u, 0x803E6790u); // PowerCallback = __OSDefaultPowerCallback
+        ::Memory::Write32(r13 - 0x383Cu, 0x803E678Cu); // ResetCallback = __OSDefaultResetCallback
+        ::Memory::Write32(r13 - 0x3858u, 0);           // ResetDown
+        ::Memory::Write32(r13 - 0x3844u, 0);           // StmVdInUse
+        ::Memory::Write32(r13 - 0x3848u, 1);           // StmEhRegistered
     } catch (const ::Memory::AccessViolation& e) {
         RT_LOG(RT_TAG_OS) << "__OSInitSTM: Failed to write STM state to SDA @ 0x"
                   << std::hex << e.address() << std::dec << " (" << e.reason() << ")" << std::endl;

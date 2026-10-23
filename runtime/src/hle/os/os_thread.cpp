@@ -71,17 +71,6 @@ int32_t ComputeThreadEffectivePriority(uint32_t threadPtr)
     return priority;
 }
 
-bool IsThpVideoDecoderEntry(uint32_t entryFunc)
-{
-    switch (entryFunc) {
-    case 0x805529A8u:
-    case 0x80552A74u:
-        return true;
-    default:
-        return false;
-    }
-}
-
 void InsertThreadIntoQueueByPriority(uint32_t queuePtr, uint32_t threadPtr, int32_t priority)
 {
     ::Memory::Write32(threadPtr + kThreadQueueOffset, queuePtr);
@@ -314,17 +303,6 @@ extern "C" void OSCreateThread_HLE_801a9e84(CpuContext* ctx)
             InvokeIndirectCpu(0x803DE8D8u, cpu); // OSInitContext
         }
 
-        if (IsThpVideoDecoderEntry(entryFunc)) {
-            // Decoder threads restore their own context via OSLoadContext, so the saved
-            // context needs these GQR2-GQR5 values or paired-single THP decode breaks
-            // under the all-zero OSInitContext defaults.
-            ::Memory::Write32(threadPtr + 0x1ACu, 0x00040004u);
-            ::Memory::Write32(threadPtr + 0x1B0u, 0x00050005u);
-            ::Memory::Write32(threadPtr + 0x1B4u, 0x00060006u);
-            ::Memory::Write32(threadPtr + 0x1B8u, 0x00070007u);
-
-        }
-
         ::Memory::Write32(threadPtr + 0x84u, 0x803E526Cu); // LR = OSExitThread
         ::Memory::Write32(threadPtr + 0x0Cu, entryArg);    // r3 = argument
 
@@ -341,8 +319,10 @@ extern "C" void OSCreateThread_HLE_801a9e84(CpuContext* ctx)
         // Match the original OSCreateThread slow-path initialization that runs
         // once scheduler globals are live. THP worker threads depend on these
         // queue/list blocks being fully zeroed.
-        constexpr uint32_t kSchedulerInitFlagAddr = 0x80347130u;
-        constexpr uint32_t kThreadAttrSourceAddr = 0x80385AA8u;
+        // Castaway: __OSErrorTable[16] (FPE handler slot, 0x805B6630+0x40) gates the FP init;
+        // __OSFpscrEnableBits (.sdata 0x805DB428) supplies the FPSCR enable bits.
+        constexpr uint32_t kSchedulerInitFlagAddr = 0x805B6670u;
+        constexpr uint32_t kThreadAttrSourceAddr = 0x805DB428u;
         if (Memory::Contains(kSchedulerInitFlagAddr, 4) &&
             ::Memory::Read32(kSchedulerInitFlagAddr) != 0) {
             uint32_t srr1 = ::Memory::Read32(threadPtr + 0x19Cu);
