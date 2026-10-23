@@ -10,7 +10,7 @@ body:
       options:
         - label: I searched the existing issues and nobody has suggested this yet.
           required: true
-        - label: This is about WiiCompiled itself, not WheelWizard or Retro Rewind content.
+        - label: This is about Castaways Recompiled itself, not about the original game design.
           required: true
   - type: textarea
     id: idea

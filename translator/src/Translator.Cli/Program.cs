@@ -1958,7 +1958,7 @@ bool LooksLikeFunctionStart(uint address)
 
 
 TranslationProjectConfig RequireProject() => project ?? throw new InvalidOperationException(
-    "This command requires --project <path>. See projects/mkwii/recomp.yml for an example.");
+    "This command requires --project <path>. See projects/castaway/manifest.yml for an example.");
 
 int ShowHelp(string invalidCommand)
 {

@@ -8,28 +8,25 @@ body:
       value: |
         Thanks for the report! Crashes are almost impossible to fix without logs, so please fill this in fully.
 
-        **Where to find your logs** (paste the path into the File Explorer address bar):
-        - Playing through **WheelWizard** (most people): `%APPDATA%\CT-MKWII\Recomp\UserData\Logs`
-        - Installed with the standalone setup exe: `%LOCALAPPDATA%\WiiCompiled\Logs`
-
-        Every run gets its own folder. Open the **newest** one and attach (drag & drop) `console.log` and any `crash_*.txt` file from it.
+        **Where to find your logs:** paste `%LOCALAPPDATA%\CastawaysRecompiled\Logs` into the File Explorer
+        address bar. Every run gets its own folder; open the **newest** one and attach `console.log` and any
+        `crash_*.txt` file from it.
   - type: checkboxes
     id: preflight
     attributes:
       label: Before you continue
       options:
-        - label: I'm on the latest release of WiiCompiled.
+        - label: I'm on the latest version of Castaways Recompiled.
           required: true
         - label: I searched the existing issues and nobody has reported this crash yet.
           required: true
-        - label: This is about the game runtime, not the WheelWizard app itself (WheelWizard problems go to their tracker - see the link on the "New issue" page).
+        - label: My disc image is the unmodified PAL release (game ID R42P69).
           required: true
   - type: input
     id: version
     attributes:
-      label: WiiCompiled version
-      description: It's the very first line of `console.log` (the log you're attaching below) - it starts with `[runtime] WiiCompiled v…`.
-      placeholder: "e.g. v0.2.12"
+      label: Version
+      description: The first line of `console.log` (it starts with `[runtime] Castaways Recompiled`).
     validations:
       required: true
   - type: dropdown
@@ -39,10 +36,9 @@ body:
       options:
         - During startup / before the menus
         - In the menus
-        - When loading a race
-        - During a race (offline)
-        - During a race (online)
-        - After finishing a race / results screen
+        - While loading a save or an island
+        - While playing
+        - When saving
         - Randomly / no clear pattern
     validations:
       required: true
@@ -61,15 +57,13 @@ body:
     id: doing
     attributes:
       label: What were you doing when it crashed?
-      description: Game mode, track, character/vehicle, how many players, anything you pressed right before. The more specific, the better.
-      placeholder: "e.g. Retro Rewind online room, playing SNES Mario Circuit 3, crashed right as I crossed the finish line…"
+      description: Island, activity, what you pressed right before. The more specific, the better.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: If you can make it crash on purpose, list the steps.
       placeholder: |
         1. Start the game
         2. …
@@ -77,7 +71,7 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Drag & drop `console.log` and any `crash_*.txt` from your newest run folder here, or paste the tail end of them below.
+      description: Drag & drop `console.log` and any `crash_*.txt` from your newest run folder here.
       render: text
     validations:
       required: true
