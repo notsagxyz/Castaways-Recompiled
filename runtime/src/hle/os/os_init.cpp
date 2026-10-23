@@ -18,13 +18,6 @@
 #include "runtime_log.h"
 #include "system_bridge.h"
 
-extern "C" void func_803E4800(CpuContext* ctx);
-
-extern "C" void OSInitAlarm_RecompModLateInit_801a961c(CpuContext* ctx) {
-    func_803E4800(ctx);
-}
-
-REGISTER_NATIVE_FUNCTION_AS(0x803E4800, OSInitAlarm_RecompModLateInit_801a961c, "OSInitAlarm_RecompModLateInit_801a961c");
 
 
 

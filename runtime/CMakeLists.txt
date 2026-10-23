@@ -352,7 +352,7 @@ if(MKW_BUILD_PRODUCTS)
     endif()
     include("${MKW_TRANSLATED_SHARD_MANIFEST}")
     message(STATUS
-        "Translator graph: ${MKW_SHARED_BASE_FUNCTION_COUNT}/${MKW_BASE_FUNCTION_COUNT} base functions shared")
+        "Translator graph: ${MKW_BASE_FUNCTION_COUNT} translated functions")
 
     set(MKW_RUNTIME_SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}")
     include("${CMAKE_CURRENT_LIST_DIR}/cmake/PublicProducts.cmake")

@@ -521,18 +521,6 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     entries.push_back({0x80003180u, RuntimeProduct::kGameCode, "OS app game code"});
     entries.push_back({0x80003194u, RuntimeProduct::kGameCode, "OS app gamename"});
 
-    for (const auto& reservation : RecompMod::MemoryReservations()) {
-        if (reservation.start >= kMem1ArenaLoDefault &&
-            reservation.start < mem1ArenaHiDefault &&
-            reservation.end <= 0x81800000u) {
-            mem1ArenaHiDefault = reservation.start;
-            RT_LOG(RT_TAG_MOD) << "Reserved MEM1 range 0x" << std::hex << std::uppercase
-                      << reservation.start << "-0x" << reservation.end
-                      << " for " << reservation.name
-                      << "; MEM1 arena hi now 0x" << mem1ArenaHiDefault
-                      << std::dec << std::nouppercase << std::endl;
-        }
-    }
 
     // Seed OS clock values used by SDK timing helpers (OSBusClock/OSClock).
     entries.push_back({0x800000F8u, kBusClockHz, "__OSBusClock"});

@@ -46,13 +46,3 @@ extern "C" void OS_HLE_EndDeferredGuestCallbacks();
     extern "C" void func_##addr_hex arg_list { name call_list; } \
     REGISTER_NATIVE_FUNCTION(0x##addr_hex, name)
 
-// Hooks whose MKWii target has no Castaway equivalent (see
-// projects/castaway/remap_hle.py). Expand to nothing and, by not matching the
-// translator's registration regexes, stop excluding the Castaway code that
-// lives at the old MKWii address.
-#define PPC_NATIVE_OVERRIDE_UNMAPPED(...)
-#define PPC_NATIVE_OVERRIDE_VOID_UNMAPPED(...)
-#define REGISTER_NATIVE_FUNCTION_UNMAPPED(...)
-#define REGISTER_NATIVE_FUNCTION_AS_UNMAPPED(...)
-#define REGISTER_TRANSLATED_FUNCTION_UNMAPPED(...)
-#define GX_FATAL_STUB_UNMAPPED(...)

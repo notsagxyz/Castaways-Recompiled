@@ -6,8 +6,6 @@
 // are declared above its single mid-file include site in abi_bridge.h. It
 // cannot compile standalone and must never be included anywhere else.
 
-extern "C" void nw4r__lyt__detail__DrawQuad_800847c0(CpuContext* ctx);
-extern "C" void nw4r__lyt__detail__DrawQuad_80084d20(CpuContext* ctx);
 
 extern "C" void GX__SetVtxDesc_8016d3a4(uint32_t a, uint32_t t);
 extern "C" void GX__ClearVtxDesc_8016dc34();
@@ -92,7 +90,5 @@ template <> struct KnownNativeCpuCall<addr> { \
     static constexpr void (*Entry)(CpuContext*) = &fn; \
 }
 
-MKW_KNOWN_NATIVE_CPU_CALL(0x800847C0u, nw4r__lyt__detail__DrawQuad_800847c0);
-MKW_KNOWN_NATIVE_CPU_CALL(0x80084D20u, nw4r__lyt__detail__DrawQuad_80084d20);
 
 #undef MKW_KNOWN_NATIVE_CPU_CALL
