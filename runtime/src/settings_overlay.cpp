@@ -155,9 +155,6 @@ constexpr std::array<std::string_view, 3> kDisplayModeConfigNames = {
 };
 
 uint64_t g_presentedFrame = 0;
-std::atomic_bool g_strapInputAccepted = false;
-std::atomic_uint64_t g_startupDismissFrame = UINT64_MAX;
-constexpr uint64_t kStrapTransitionCoverFrames = 60;
 
 constexpr std::array<ResolutionItem, 8> kResolutions = {{
     {"Auto (window size)", 0.0f}, {"Native (1x)", 1.0f}, {"1.5x", 1.5f}, {"2x", 2.0f},
@@ -292,7 +289,7 @@ void DrawWiiRemoteAccelerometer(uint32_t port) {
     float kpad[3] = {};
     if (WiiRemoteInput::ReadAccelDebug(port, sdlG, kpad)) {
         ImGui::Text("KPAD acc: x %+.2f  y %+.2f  z %+.2f g", kpad[0], kpad[1], kpad[2]);
-        ImGui::TextDisabled("Flat, buttons up: (0, -1, 0). Sideways as a wheel: (1, 0, 0); z follows the turn.");
+        ImGui::TextDisabled("At rest, flat with the buttons up: (0, -1, 0).");
     } else {
         ImGui::TextDisabled("No accelerometer data yet.");
     }
@@ -306,7 +303,7 @@ void DrawWiiRemoteAccelerometer(uint32_t port) {
     }
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Put the remote down on a flat surface with the buttons facing up and do not touch it\n"
-                          "for about two seconds. Corrects the steering offset of a remote held sideways.");
+                          "for about two seconds. Corrects a constant tilt offset in the readings.");
     }
     ImGui::SameLine();
     ImGui::BeginDisabled(!RuntimeConfigFile::HasWiiAccelOffset() || WiiRemoteInput::IsAccelCalibrating());
@@ -1014,7 +1011,7 @@ void DrawGraphicsSettings() {
     const char* currentFrameInterpolationMode =
         kFrameInterpolationModes[static_cast<size_t>(g_frameInterpolationMode)];
     bool frameInterpolationModeChanged = false;
-    if (ImGui::BeginCombo("Race frame interpolation (experimental)", currentFrameInterpolationMode)) {
+    if (ImGui::BeginCombo("Frame interpolation (experimental)", currentFrameInterpolationMode)) {
         for (int mode = 0; mode < static_cast<int>(kFrameInterpolationModes.size()); ++mode) {
             const bool selected = g_frameInterpolationMode == mode;
             if (ImGui::Selectable(kFrameInterpolationModes[static_cast<size_t>(mode)], selected)) {
@@ -1118,38 +1115,6 @@ void DrawShaderCompilationStatus() {
     }
     ImGui::End();
     ImGui::PopStyleVar();
-}
-
-void DrawStartupScreen() {
-    if (!StartupScreenVisible()) {
-        return;
-    }
-
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->Pos, ImGuiCond_Always);
-    ImGui::SetNextWindowSize(viewport->Size, ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(1.0f);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(0, 0, 0, 255));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration |
-                                        ImGuiWindowFlags_NoFocusOnAppearing |
-                                        ImGuiWindowFlags_NoInputs |
-                                        ImGuiWindowFlags_NoMove |
-                                        ImGuiWindowFlags_NoNav |
-                                        ImGuiWindowFlags_NoSavedSettings |
-                                        ImGuiWindowFlags_NoBringToFrontOnFocus;
-    if (ImGui::Begin("Wiicompiled Startup", nullptr, kFlags)) {
-        ImGui::SetWindowFontScale(1.25f);
-        constexpr const char* kTitle = "WiiCompiled";
-        const ImVec2 titleSize = ImGui::CalcTextSize(kTitle);
-        const float titleX = std::max(0.0f, (viewport->Size.x - titleSize.x) * 0.5f);
-        const float startY = std::max(0.0f, (viewport->Size.y - titleSize.y) * 0.5f);
-        ImGui::SetCursorPos(ImVec2(titleX, startY));
-        ImGui::TextUnformatted(kTitle);
-    }
-    ImGui::End();
-    ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
 }
 
 void DrawExitPrompt() {
@@ -1324,8 +1289,6 @@ void InitializeRuntimeSettings() noexcept {
     g_displayMode = static_cast<int>(aurora_get_display_mode());
     aurora_set_disable_copy_filter(g_disableCopyFilter);
     aurora_set_skip_unready_pipelines(g_skipUnreadyPipelines);
-    g_strapInputAccepted.store(false, std::memory_order_relaxed);
-    g_startupDismissFrame.store(UINT64_MAX, std::memory_order_relaxed);
     PADBlockInput(false);
     InputBindings::SetInputBlocked(false);
 }
@@ -1406,30 +1369,13 @@ void Draw() noexcept {
     ApplyConfiguredMappings();
     PersistDisplayModeIfChanged();
     UpdateCursorAutoHide();
-    if (!StartupScreenVisible()) {
-        DrawShaderCompilationStatus();
-    }
+    DrawShaderCompilationStatus();
     DrawFpsOverlay();
     DrawTopBar();
     DrawExitPrompt();
     controller_mapping_wizard::Draw();
     ApplyInputBlockState();
     CastawayOptions_Draw();
-    DrawStartupScreen();
-}
-
-bool StartupScreenVisible() noexcept {
-    return false;  // Castaway boots straight into its own EA logo, no runtime cover.
-    return !g_strapInputAccepted.load(std::memory_order_acquire) ||
-           g_presentedFrame < g_startupDismissFrame.load(std::memory_order_relaxed);
-}
-
-void NotifyStrapInputAccepted() noexcept {
-    bool expected = false;
-    if (g_strapInputAccepted.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
-        g_startupDismissFrame.store(g_presentedFrame + kStrapTransitionCoverFrames,
-                                    std::memory_order_release);
-    }
 }
 
 void AdvancePresentedFrame() noexcept { ++g_presentedFrame; }
