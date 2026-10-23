@@ -1,10 +1,8 @@
-// IOS Async Stubs
-// Synchronous IOS functions are now in hle/storage/ which provides proper
-// NAND filesystem redirection to Dolphin's Wii directory.
+// Asynchronous IOS entry points. The synchronous ones live in hle/storage/,
+// which maps the guest NAND onto the host NAND root.
 
 #include "hle_stubs.h"
 #include "memory.h"
-#include "hle/net/network.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -40,34 +38,6 @@ void CompleteAsync(CpuContext* ctx, uint32_t callback, int32_t result, uint32_t 
     SetIosReturn(ctx, 0);
 }
 
-// Shared network-fd body of IOS_IoctlAsync / IOS_IoctlvAsync. Returns false when
-// the fd is not ours, leaving the caller to take the NAND path. `start` performs
-// the matching Network_HLE_Start*Async call and `blockingFallback` the matching
-// synchronous ioctl; neither call signature is changed here.
-template <typename Start, typename BlockingFallback>
-bool TryDeferredNetworkAsync(CpuContext* ctx, uint32_t fd, uint32_t callback,
-                             uint32_t callbackArg, Start&& start,
-                             BlockingFallback&& blockingFallback)
-{
-    if (!Network_HLE_IsFd(fd)) {
-        return false;
-    }
-
-    const NetworkDeferredContract::StartOutcome deferred = start();
-    if (deferred.disposition == NetworkDeferredContract::StartDisposition::Started) {
-        SetIosReturn(ctx, 0);
-        return true;
-    }
-    if (deferred.disposition == NetworkDeferredContract::StartDisposition::ImmediateResult) {
-        CompleteAsync(ctx, callback, deferred.result, callbackArg);
-        return true;
-    }
-
-    const int32_t result = blockingFallback();
-    CompleteAsync(ctx, callback, result, callbackArg);
-    return true;
-}
-
 // IOS_ReadAsync and IOS_WriteAsync differ only in the NAND entry point they call.
 void IosBufferAsync(CpuContext* ctx, int32_t (*op)(uint32_t fd, uint32_t bufferPtr, uint32_t length))
 {
@@ -97,18 +67,8 @@ extern "C" void IOS_IoctlAsync_80194158(CpuContext* ctx)
     const uint32_t outLen = ctx->gpr[8];
     const uint32_t callback = ctx->gpr[9];
     const uint32_t callbackArg = ctx->gpr[10];
-    if (TryDeferredNetworkAsync(
-            ctx, fd, callback, callbackArg,
-            [&] {
-                return Network_HLE_StartIoctlAsync(fd, cmd, inBuf, inLen, outBuf, outLen,
-                                                   callback, callbackArg);
-            },
-            [&] { return Network_HLE_Ioctl(fd, cmd, inBuf, inLen, outBuf, outLen); })) {
-        return;
-    }
-
     const int32_t result = NAND_IOS_Ioctl_HLE(fd, cmd, inBuf, inLen, outBuf, outLen);
-    CompleteAsync(ctx, callback, result, callbackArg); // Success
+    CompleteAsync(ctx, callback, result, callbackArg);
 }
 PPC_NATIVE_OVERRIDE_VOID(803D0D20, IOS_IoctlAsync_80194158, (CpuContext* ctx), (ctx));
 
@@ -118,15 +78,8 @@ extern "C" void IOS_OpenAsync_HLE(CpuContext* ctx) {
     const uint32_t mode = ctx->gpr[4];
     const uint32_t callback = ctx->gpr[5];
     const uint32_t callbackArg = ctx->gpr[6];
-    const char* path = pathPtr ? (const char*)Memory::GetPointer(pathPtr) : "(null)";
-    if (pathPtr) {
-        if (const int32_t netFd = Network_HLE_OpenDevice(path, mode)) {
-            CompleteAsync(ctx, callback, netFd, callbackArg);
-            return;
-        }
-    }
     const int32_t result = NAND_IOS_Open_HLE(pathPtr, mode);
-    CompleteAsync(ctx, callback, result, callbackArg); // Queued successfully
+    CompleteAsync(ctx, callback, result, callbackArg);
 }
 PPC_NATIVE_OVERRIDE_VOID(803D03A8, IOS_OpenAsync_HLE, (CpuContext* ctx), (ctx));
 
@@ -135,11 +88,6 @@ extern "C" void IOS_CloseAsync_HLE(CpuContext* ctx) {
     const uint32_t fd = ctx->gpr[3];
     const uint32_t callback = ctx->gpr[4];
     const uint32_t callbackArg = ctx->gpr[5];
-    if (Network_HLE_IsFd(fd)) {
-        const int32_t result = Network_HLE_Close(fd);
-        CompleteAsync(ctx, callback, result, callbackArg);
-        return;
-    }
     const int32_t result = NAND_IOS_Close_HLE(fd);
     CompleteAsync(ctx, callback, result, callbackArg);
 }
@@ -179,16 +127,6 @@ extern "C" void IOS_IoctlvAsync_HLE(CpuContext* ctx)
     const uint32_t vectorPtr = ctx->gpr[7];
     const uint32_t callback = ctx->gpr[8];
     const uint32_t callbackArg = ctx->gpr[9];
-    if (TryDeferredNetworkAsync(
-            ctx, fd, callback, callbackArg,
-            [&] {
-                return Network_HLE_StartIoctlvAsync(fd, cmd, numIn, numOut, vectorPtr,
-                                                    callback, callbackArg);
-            },
-            [&] { return Network_HLE_Ioctlv(fd, cmd, numIn, numOut, vectorPtr); })) {
-        return;
-    }
-
     const int32_t result = NAND_IOS_Ioctlv_HLE(fd, cmd, numIn, numOut, vectorPtr);
     CompleteAsync(ctx, callback, result, callbackArg);
 }

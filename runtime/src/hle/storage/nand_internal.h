@@ -11,7 +11,6 @@
 #include "nand_path.h"
 #include "nand_save_probe.h"
 #include "runtime_product.h"
-#include "hle/net/network.h"
 #include "recomp_mod_loader.h"
 #include "runtime_config.h"
 #include "runtime_product.h"

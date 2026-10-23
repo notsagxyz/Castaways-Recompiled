@@ -75,7 +75,6 @@ struct RuntimeUserConfig {
     // Debugging aid: append every KPAD sample of the Bluetooth remote (raw and
     // corrected accelerometer, buttons) to wii_accel_trace.csv next to Config.toml.
     std::optional<bool> wiiAccelTrace;
-    std::optional<bool> networkEnabled;
     std::optional<bool> discordPresenceEnabled;
     // Application ID of the Discord application that Rich Presence reports
     // as. There is no default: without it nothing is sent to Discord.
@@ -355,8 +354,7 @@ inline void EnsureConfigFile() {
               "# guest can observe it. Set to false to mix inline on the guest\n"
               "# thread exactly as the runtime did before.\n"
               "mix_worker = true\n\n"
-              "[network]\n"
-              "enabled = true\n\n"
+
               "[discord]\n"
               "# Rich Presence talks only to a locally running Discord client, and\n"
               "# only when client_id is set to the application ID of a Discord\n"
@@ -498,7 +496,6 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     config.wiiAccelOffsetY = FindConfigValue<double>(document, "controller", "wii_accel_offset_y");
     config.wiiAccelOffsetZ = FindConfigValue<double>(document, "controller", "wii_accel_offset_z");
     config.wiiAccelTrace = FindConfigValue<bool>(document, "controller", "wii_accel_trace");
-    config.networkEnabled = FindConfigValue<bool>(document, "network", "enabled");
     config.discordPresenceEnabled = FindConfigValue<bool>(document, "discord", "enabled");
     config.discordClientId = FindConfigValue<std::string>(document, "discord", "client_id");
 
@@ -936,9 +933,6 @@ inline std::string DisplayMode(std::string fallback = "windowed") {
     return Get().displayMode.value_or(std::move(fallback));
 }
 
-inline bool NetworkEnabled(bool fallback = true) {
-    return Get().networkEnabled.value_or(fallback);
-}
 
 inline std::string NandRoot(std::string fallback = "") {
     return Get().nandRoot.value_or(std::move(fallback));
@@ -1026,9 +1020,6 @@ inline void LogLoadedConfig() {
             }
             if (config.audioMuted) {
                 std::cout << " audio_muted=" << (*config.audioMuted ? "true" : "false");
-            }
-            if (config.networkEnabled) {
-                std::cout << " network_enabled=" << (*config.networkEnabled ? "true" : "false");
             }
             if (config.discordPresenceEnabled) {
                 std::cout << " discord_enabled=" << (*config.discordPresenceEnabled ? "true" : "false");
