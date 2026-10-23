@@ -16,7 +16,7 @@ for l in open(r'E:/SimsPort/Castaway/config/R42P69/symbols.txt'):
     if m: gsyms[m.group(2)]=m.group(1)
 def name(a):
     mod,off=a.rsplit('+',1); off=int(off,16)
-    if mod=='WiiCompiled.exe':
+    if mod=='CastawaysRecompiled.exe':
         i=bisect.bisect_right(sa,off)-1; n=syms[i][1]
         m=re.match(r'func_([0-9A-F]{8})',n)
         if m: n=n+' '+gsyms.get(m.group(1),'')[:70]

@@ -1,4 +1,4 @@
-# Interactive play session: launches WiiCompiled.exe with stdout/stderr logged
+# Interactive play session: launches CastawaysRecompiled.exe with stdout/stderr logged
 # and saves a window capture every -Interval seconds until the game is closed.
 # Output: projects\castaway\session\ (run.log, run.err, cap_NNNN.png)
 # Press F8 in the game to save a burst of ~40 back-to-back captures (burst_N_MM.png).
@@ -23,7 +23,7 @@ if ($BuildDir -ne "native-build") {
     New-Item -ItemType Directory -Force "$root\pgo" | Out-Null
     $env:LLVM_PROFILE_FILE = "$root\pgo\castaway-%p-%m.profraw"
 }
-$p = Start-Process -FilePath .\WiiCompiled.exe -RedirectStandardOutput "$out\run.log" -RedirectStandardError "$out\run.err" -PassThru
+$p = Start-Process -FilePath .\CastawaysRecompiled.exe -RedirectStandardOutput "$out\run.log" -RedirectStandardError "$out\run.err" -PassThru
 function Capture($h, $path) {
     $r = New-Object PlayW+RECT; [PlayW]::GetWindowRect($h, [ref]$r) | Out-Null
     if ($r.R - $r.L -le 0) { return }

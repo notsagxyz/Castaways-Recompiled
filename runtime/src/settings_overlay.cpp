@@ -7,6 +7,7 @@
 #include "game_graphics_options.h"
 #include "music_attenuation.h"
 #include "runtime_config.h"
+#include "runtime_product.h"
 #include "runtime_log.h"
 #include "wii_remote_input.h"
 
@@ -1236,7 +1237,7 @@ void DrawTopBar() {
     ImGui::End();
     if (!ImGui::BeginMainMenuBar()) return;
 
-    ImGui::TextUnformatted("WiiCompiled");
+    ImGui::TextUnformatted(RuntimeProduct::Active().displayName.data());
     ImGui::Separator();
     const auto resolutionIt = std::find_if(kResolutions.begin(), kResolutions.end(), [](const ResolutionItem& item) {
         return std::fabs(item.scale - g_resolutionScale) < 0.001f;

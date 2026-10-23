@@ -12,6 +12,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -109,7 +110,10 @@ inline std::filesystem::path PathFromUtf8(std::string_view text) {
 }
 
 inline constexpr const char* kConfigFileName = "Config.toml";
-inline constexpr const char* kApplicationDirectoryName = "WiiCompiled";
+inline constexpr const char* kApplicationDirectoryName = "CastawaysRecompiled";
+// Where this runtime kept its data while it was still built as WiiCompiled. The first run copies
+// the user's settings, saves and texture packs from there (see MigrateLegacyApplicationData).
+inline constexpr const char* kLegacyApplicationDirectoryName = "WiiCompiled";
 
 // Portable layout. A directory holding kPortableMarkerFileName is a portable root; every piece of
 // runtime user state (Config.toml, NAND, Cache, Logs) lives in <root>/UserData instead of
@@ -251,6 +255,32 @@ inline const std::optional<std::filesystem::path>& PortableRootDirectory() {
     return root;
 }
 
+// Copies Config.toml, the NAND (saves) and texture replacements from the legacy sibling directory
+// into a data directory that does not exist yet. The legacy directory is left untouched.
+inline void MigrateLegacyApplicationData(const std::filesystem::path& directory) {
+    static std::once_flag once;
+    std::call_once(once, [&directory] {
+        std::error_code ec;
+        const std::filesystem::path legacy = directory.parent_path() / kLegacyApplicationDirectoryName;
+        if (std::filesystem::exists(directory, ec) || !std::filesystem::is_directory(legacy, ec)) {
+            return;
+        }
+        std::filesystem::create_directories(directory, ec);
+        for (const char* entry : {kConfigFileName, "NAND", "texture_replacements"}) {
+            const std::filesystem::path from = legacy / entry;
+            if (!std::filesystem::exists(from, ec)) {
+                continue;
+            }
+            std::filesystem::copy(from, directory / entry,
+                                  std::filesystem::copy_options::recursive |
+                                      std::filesystem::copy_options::skip_existing,
+                                  ec);
+            std::cerr << "[config] " << (ec ? "failed to copy " : "copied ") << PathToUtf8(from)
+                      << " -> " << PathToUtf8(directory / entry) << std::endl;
+        }
+    });
+}
+
 inline std::filesystem::path ApplicationDataDirectory() {
     if (const auto& portableRoot = PortableRootDirectory()) {
         return *portableRoot / kPortableUserDataDirectoryName;
@@ -260,6 +290,7 @@ inline std::filesystem::path ApplicationDataDirectory() {
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &rawPath)) && rawPath) {
         const std::filesystem::path directory = std::filesystem::path(rawPath) / kApplicationDirectoryName;
         CoTaskMemFree(rawPath);
+        MigrateLegacyApplicationData(directory);
         return directory;
     }
 #elif defined(__APPLE__)
@@ -293,8 +324,8 @@ inline void EnsureConfigFile() {
     if (!output) {
         return;
     }
-    output << "# WiiCompiled user configuration\n"
-              "# Set paths.dvd_root to an extracted Mario Kart Wii DATA directory.\n\n"
+    output << "# Castaways Recompiled user configuration\n"
+              "# Set paths.dvd_root to an extracted The Sims 2: Castaway (R42P69) DATA directory.\n\n"
               "[video]\n"
               "widescreen = true\n"
 #ifdef CASTAWAY_BUILD
@@ -337,7 +368,7 @@ inline void EnsureConfigFile() {
               "enabled = true\n"
               "# client_id = \"123456789012345678\"\n\n"
               "[paths]\n"
-              "# dvd_root = \"D:\\\\MarioKartWii\\\\DATA\"\n"
+              "# dvd_root = \"D:\\\\Castaway\\\\DATA\"\n"
               "# nand_root = \"D:\\\\WiiNand\"\n"
               "# retro_rewind_root = \"D:\\\\RetroRewind\\\\RetroRewind6\"\n"
               "# overlay_roots = [\"D:\\\\RetroRewind\"]\n";

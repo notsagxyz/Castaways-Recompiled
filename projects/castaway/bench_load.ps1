@@ -18,7 +18,7 @@ $job = Start-Job -ScriptBlock {
     & "$root\projects\castaway\run_script.ps1" -Steps $steps -BuildDir $buildDir
 } -ArgumentList $root, $steps, $Worker, $Hz, $BuildDir
 if (-not (Wait-Job $job -Timeout ($Settle + 150))) { Write-Output "TIMEOUT" }
-Get-Process WiiCompiled -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process CastawaysRecompiled -ErrorAction SilentlyContinue | Stop-Process -Force
 $log = "$root\$BuildDir\run.err"
 $fps = Select-String $log -Pattern "frames/2s=(\d+)" | ForEach-Object { [int]$_.Matches[0].Groups[1].Value / 2 } | Select-Object -Last 10
 $prof = Select-String $log -Pattern "\[gxprof\] callDL" | ForEach-Object Line | Select-Object -Last 1

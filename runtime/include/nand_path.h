@@ -145,7 +145,7 @@ inline std::filesystem::path CreateManagedNandRoot() {
         FailNandRoot("Unable to initialize managed NAND", root);
     }
 
-    const auto marker = root / ".mkw_recompiled_managed_nand";
+    const auto marker = root / ".managed_nand";
     ec.clear();
     if (!std::filesystem::exists(marker, ec)) {
         std::ofstream markerFile(marker, std::ios::trunc);

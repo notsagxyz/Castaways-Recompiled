@@ -142,14 +142,14 @@ static bool IsDvdDataRoot(const fs::path& path) {
     }
     std::fprintf(stderr,
                  "\n[dvd] Set [paths] dvd_root in Config.toml "
-                 "to your extracted Mario Kart Wii DATA directory.\n");
+                 "to your extracted The Sims 2: Castaway (R42P69) DATA directory.\n");
     std::string details = source ? source : "The configured DVD root could not be opened.";
     if (!path.empty()) {
         details += "\n\nPath: ";
         details += HostPathText(path);
     }
     details += "\n\nSet [paths] dvd_root in Config.toml to the extracted "
-               "Mario Kart Wii DATA directory.";
+               "The Sims 2: Castaway (R42P69) DATA directory.";
     FailDvd("dvd_root", "DVD data is unavailable", details);
 }
 

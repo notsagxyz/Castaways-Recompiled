@@ -48,6 +48,6 @@ if (-not $hasBuildNinja) { Write-Host "FATAL: no build.ninja" -ForegroundColor R
 
 Write-Host ""
 Write-Host "=== BUILDING ===" -ForegroundColor Green
-& $cmake --build $build --target WiiCompiled --parallel 8
+& $cmake --build $build --target CastawaysRecompiled --parallel 8
 Write-Host ""
 Write-Host "=== BUILD EXIT: $LASTEXITCODE ===" -ForegroundColor $(if ($LASTEXITCODE -eq 0) {'Green'} else {'Red'})

@@ -32,7 +32,7 @@ bool Same(const std::vector<RegionRequest>& a, const std::vector<RegionRequest>&
         [](const auto& x, const auto& y) { return x.base == y.base && x.size == y.size && x.backing == y.backing; });
 }
 int BackingFile(size_t size) {
-    char name[] = "/tmp/wiicompiled-guest-XXXXXX";
+    char name[] = "/tmp/castaways-guest-XXXXXX";
     const int fd = mkstemp(name);
     if (fd >= 0) { unlink(name); if (ftruncate(fd, static_cast<off_t>(size)) != 0) { close(fd); return -1; } }
     return fd;

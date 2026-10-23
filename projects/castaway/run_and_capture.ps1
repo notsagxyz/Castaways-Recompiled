@@ -1,4 +1,4 @@
-# Launch WiiCompiled.exe, save window captures at the given seconds, then kill it.
+# Launch CastawaysRecompiled.exe, save window captures at the given seconds, then kill it.
 param([int[]]$At = @(15, 30, 45))
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
@@ -9,7 +9,7 @@ public struct RECT { public int L, T, R, B; } }
 "@
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location "$root\native-build"
-$p = Start-Process -FilePath .\WiiCompiled.exe -RedirectStandardOutput run.log -RedirectStandardError run.err -PassThru -NoNewWindow
+$p = Start-Process -FilePath .\CastawaysRecompiled.exe -RedirectStandardOutput run.log -RedirectStandardError run.err -PassThru -NoNewWindow
 $elapsed = 0
 foreach ($t in $At) {
     Start-Sleep -Seconds ($t - $elapsed); $elapsed = $t

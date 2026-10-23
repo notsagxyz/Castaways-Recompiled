@@ -5,7 +5,7 @@ namespace RuntimeProduct {
 const Descriptor& Active() noexcept {
     static constexpr Descriptor descriptor{
         Kind::BaseGame,
-        "Sims2Castaway",
+        "Castaways Recompiled",
         "The Sims 2: Castaway",
     };
     return descriptor;

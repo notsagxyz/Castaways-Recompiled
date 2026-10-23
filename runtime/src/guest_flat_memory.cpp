@@ -571,7 +571,7 @@ void Initialize(const std::vector<RegionRequest>& regions) {
         // twice below (once here as the always-accessible host view, once per-region as the
         // guest view whose protection the fault handler controls), the same "one backing store,
         // two VA aliases" trick CreateFileMapping/MapViewOfFile(3) gives Windows.
-        section.fd = memfd_create("wiicompiled-guest-ram", MFD_CLOEXEC);
+        section.fd = memfd_create("castaways-guest-ram", MFD_CLOEXEC);
         if (section.fd < 0) {
             throw std::runtime_error(LastErrorText("memfd_create for guest RAM"));
         }
