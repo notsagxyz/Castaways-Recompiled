@@ -80,6 +80,17 @@ void aurora_set_skip_unready_pipelines(bool enabled);
 bool aurora_get_skip_unready_pipelines();
 uint32_t aurora_get_queued_pipeline_count();
 
+// Decode display lists on a worker thread (see gx/fifo.hpp). aurora_gx_sync() waits until every
+// queued list is decoded; call it before reusing memory the GPU may still read.
+void aurora_set_async_gx_decode(bool enabled);
+void aurora_gx_sync();
+// Per-pixel lighting for generated GX shaders. Only valid before aurora_initialize.
+void aurora_set_per_pixel_lighting(bool enabled);
+// Clears the EFB through the current update masks with one clear draw (no copy texture).
+void AuroraClearEfb(uint8_t r, uint8_t g, uint8_t b, uint8_t a, uint32_t depth24);
+// GXCallDisplayList for a host buffer the caller may overwrite immediately after the call.
+void AuroraCallDisplayListTransient(const void* data, uint32_t nbytes);
+
 // Controls whether display copies bypass the Wii's vertical copy filter.
 void aurora_set_disable_copy_filter(bool disabled);
 bool aurora_get_disable_copy_filter();

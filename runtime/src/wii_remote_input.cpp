@@ -24,7 +24,7 @@
 
 #ifdef CASTAWAY_BUILD
 bool CastawayOptions_IsOpen() noexcept;
-bool CastawayOptions_TakeBackPress() noexcept;
+bool CastawayOptions_TakeSettleFrame() noexcept;
 #endif
 
 namespace WiiRemoteInput {
@@ -589,8 +589,7 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     if (CastawayOptions_IsOpen()) {
         return;
     }
-    if (CastawayOptions_TakeBackPress()) {
-        sample.hold |= kWpadB;
+    if (CastawayOptions_TakeSettleFrame()) {
         return;
     }
 

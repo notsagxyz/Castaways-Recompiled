@@ -1,3 +1,4 @@
+#include <atomic>
 #include "gx.hpp"
 
 #include "pipeline.hpp"
@@ -551,6 +552,9 @@ gfx::TextureHandle get_tlut_texture(const GXTlutObj_& tlut) {
   return handle;
 }
 
+// Texture resolution counters (Castaway frame-rate log diagnostics).
+std::atomic<uint64_t> g_texObjCacheHits{0}, g_texSourceCacheHits{0}, g_texConversions{0}, g_texCacheEvictionScans{0};
+
 gfx::TextureHandle resolve_static_texture(const GXTexObj_& obj) {
   ZoneScoped;
   const bool canCacheUpload = !obj.no_cache() && can_cache_static_texture_upload(obj);
@@ -560,6 +564,7 @@ gfx::TextureHandle resolve_static_texture(const GXTexObj_& obj) {
       const auto& entry = it->second;
       if (entry.handle && entry.texDataVersion == obj.texDataVersion && entry.tlutObjId == 0 &&
           entry.validationRevision == s_staticTextureCacheValidationRevision) {
+        g_texObjCacheHits.fetch_add(1, std::memory_order_relaxed);
         return entry.handle;
       }
     }
@@ -570,6 +575,7 @@ gfx::TextureHandle resolve_static_texture(const GXTexObj_& obj) {
   const size_t sourceHash = canUseSourceCache ? absl::Hash<StaticTextureKey>{}(sourceKey) : 0;
   if (canUseSourceCache) {
     if (auto handle = lookup_static_source_front_cache(sourceKey, sourceHash)) {
+      g_texSourceCacheHits.fetch_add(1, std::memory_order_relaxed);
       if (obj.texObjId != 0) {
         record_tex_obj_source_key(obj.texObjId, sourceKey);
       }
@@ -585,11 +591,13 @@ gfx::TextureHandle resolve_static_texture(const GXTexObj_& obj) {
           record_tex_obj_source_key(obj.texObjId, sourceKey);
         }
         store_static_source_front_cache(sourceKey, sourceHash, handle);
+        g_texSourceCacheHits.fetch_add(1, std::memory_order_relaxed);
         return handle;
       }
     }
   }
 
+  g_texConversions.fetch_add(1, std::memory_order_relaxed);
   gfx::TextureHandle handle;
   if (const auto replacement = gfx::texture_replacement::find_replacement(obj); replacement.has_value()) {
     handle = *replacement;
@@ -610,6 +618,7 @@ gfx::TextureHandle resolve_static_texture(const GXTexObj_& obj) {
     store_cached_texture(obj, handle);
     if (canUseSourceCache) {
       if (s_staticTextureSourceCache.size() >= 512) {
+        g_texCacheEvictionScans.fetch_add(1, std::memory_order_relaxed);
         absl::erase_if(s_staticTextureSourceCache, [](const auto& item) { return item.second.handle.use_count() <= 1; });
         clear_static_source_front_cache();
       }
@@ -632,6 +641,7 @@ gfx::TextureHandle resolve_static_palette_texture(const GXTexObj_& obj, const GX
       if (entry.handle && entry.texDataVersion == obj.texDataVersion && entry.tlutObjId == tlut.tlutObjId &&
           entry.tlutDataVersion == tlut.tlutDataVersion &&
           entry.validationRevision == s_staticTextureCacheValidationRevision) {
+        g_texObjCacheHits.fetch_add(1, std::memory_order_relaxed);
         return entry.handle;
       }
     }
@@ -651,11 +661,13 @@ gfx::TextureHandle resolve_static_palette_texture(const GXTexObj_& obj, const GX
           store_cached_texture(obj, handle, tlut.tlutObjId, tlut.tlutDataVersion);
           record_tex_obj_palette_source_key(obj.texObjId, sourceKey);
         }
+        g_texSourceCacheHits.fetch_add(1, std::memory_order_relaxed);
         return handle;
       }
     }
   }
 
+  g_texConversions.fetch_add(1, std::memory_order_relaxed);
   gfx::TextureHandle handle;
   if (const auto replacement = gfx::texture_replacement::find_replacement(obj); replacement.has_value()) {
     handle = *replacement;
@@ -678,6 +690,7 @@ gfx::TextureHandle resolve_static_palette_texture(const GXTexObj_& obj, const GX
     store_cached_texture(obj, handle, tlut.tlutObjId, tlut.tlutDataVersion);
     if (canUseSourceCache) {
       if (s_staticPaletteTextureSourceCache.size() >= 256) {
+        g_texCacheEvictionScans.fetch_add(1, std::memory_order_relaxed);
         absl::erase_if(s_staticPaletteTextureSourceCache, [](const auto& item) { return item.second.handle.use_count() <= 1; });
       }
       s_staticPaletteTextureSourceCache[sourceKey] = make_static_palette_texture_source_entry(sourceKey, handle);
@@ -2156,3 +2169,12 @@ wgpu::SamplerDescriptor aurora::gfx::TextureBind::get_descriptor() const noexcep
       .maxAnisotropy = maxAnisotropy,
   };
 } // namespace aurora::gx
+
+extern "C" void aurora_debug_texture_stats(uint64_t* out6) {
+  out6[0] = aurora::gx::g_texObjCacheHits.load(std::memory_order_relaxed);
+  out6[1] = aurora::gx::g_texSourceCacheHits.load(std::memory_order_relaxed);
+  out6[2] = aurora::gx::g_texConversions.load(std::memory_order_relaxed);
+  out6[3] = aurora::gx::g_texCacheEvictionScans.load(std::memory_order_relaxed);
+  out6[4] = aurora::gx::s_staticTextureSourceCache.size() + aurora::gx::s_staticPaletteTextureSourceCache.size();
+  out6[5] = aurora::gx::s_textureObjectCaches.size();
+}

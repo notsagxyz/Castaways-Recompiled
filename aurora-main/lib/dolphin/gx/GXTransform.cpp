@@ -1,4 +1,5 @@
 #include "gx.hpp"
+#include "../../gx/fifo.hpp"
 #include "__gx.h"
 #include "dolphin/mtx/GeoTypes.h"
 
@@ -205,8 +206,11 @@ void GXSetZScaleOffset(f32 scale, f32 offset) {
 }
 
 void GXSetScissorBoxOffset(s32 x_off, s32 y_off) {
-  g_gxState.scissorOffsetX = x_off;
-  g_gxState.scissorOffsetY = y_off;
+  // The decoder applies the same offset from BP 0x59 below; with asynchronous decode it owns it.
+  if (!aurora::gx::fifo::async_decode_enabled()) {
+    g_gxState.scissorOffsetX = x_off;
+    g_gxState.scissorOffsetY = y_off;
+  }
 
   const u32 reg = 0x59000000u | (((static_cast<u32>(y_off + 0x156) * 0x200u) & 0x000ffc00u)) |
                   ((static_cast<u32>(x_off + 0x156) >> 1) & 0x000003ffu);

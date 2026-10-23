@@ -1,3 +1,7 @@
+#include <cstdlib>
+#include <cstdio>
+#include <atomic>
+#include <tuple>
 // gx_copy.cpp - Framebuffer Copy Operations
 #include "gx_internal.h"
 
@@ -111,6 +115,10 @@ PPC_NATIVE_OVERRIDE_VOID(8037a0bc, GX__SetDispCopyGamma_8016fc24, (uint32_t g), 
 // Copy Execution
 // ============================================================================
 
+#ifdef CASTAWAY_BUILD
+uint32_t Castaway_NativeTargetFps();
+#endif
+
 extern "C" void GX__CopyDisp_8016fc38(uint32_t da, uint32_t c) {
     EnsureAuroraFrameActive();
     // GX copies are FIFO-ordered on hardware. Drain submitted draws before
@@ -133,7 +141,17 @@ extern "C" void GX__CopyDisp_8016fc38(uint32_t da, uint32_t c) {
     settings_overlay::Draw();
     // Seal, pace to the VI retrace boundary (Aurora renders the sealed frame
     // during the wait), and pre-warm the next frame.
+#ifdef CASTAWAY_BUILD
+    // With a native frame rate the game paces itself (EEngine::PreFrameUpdate's limiter), so an
+    // extra sleep to the next fine retrace here only adds latency. A/B: CASTAWAY_PRESENT_PACE=1.
+    static const bool kForcePace = [] {
+        const char* env = std::getenv("CASTAWAY_PRESENT_PACE");
+        return env != nullptr && env[0] == '1';
+    }();
+    VI_HLE_PresentFrame(/*presentedXfb=*/true, /*paceToRetrace=*/kForcePace || Castaway_NativeTargetFps() == 0);
+#else
     VI_HLE_PresentFrame(/*presentedXfb=*/true, /*paceToRetrace=*/true);
+#endif
 }
 
 PPC_NATIVE_OVERRIDE_VOID(8037a0d0, GX__CopyDisp_8016fc38, (uint32_t da, uint32_t c), (da, c));

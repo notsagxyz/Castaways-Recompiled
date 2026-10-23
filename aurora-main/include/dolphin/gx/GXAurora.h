@@ -63,6 +63,9 @@ extern "C" {
 
 #define GX_LOAD_AURORA_INVALIDATE_TEX_ALL 0x0035
 
+// Payload: u8 attr, u8 type. Ordered form of GXSetSourceVtxDesc for asynchronous decode.
+#define GX_LOAD_AURORA_SOURCE_VTX_DESC 0x0036
+
 
 /*
  * Debug marker stuff

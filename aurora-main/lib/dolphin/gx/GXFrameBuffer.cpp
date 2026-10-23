@@ -313,24 +313,30 @@ void GXAdjustForOverscan(GXRenderModeObj* rmin, GXRenderModeObj* rmout, u16 hor,
 }
 
 void GXSetDispCopySrc(u16 left, u16 top, u16 wd, u16 ht) {
-  g_gxState.dispCopySrc = {left, top, wd, ht};
+  // The decoder applies the same rectangle from BP 0x49/0x4a; GXCopyDisp syncs before reading it.
+  if (!aurora::gx::fifo::async_decode_enabled()) {
+    g_gxState.dispCopySrc = {left, top, wd, ht};
+  }
   GX_WRITE_RAS_REG(0x49000000u | ((static_cast<u32>(top) & 0x3ffu) << 10) | (static_cast<u32>(left) & 0x3ffu));
   GX_WRITE_RAS_REG(0x4a000000u | (((static_cast<u32>(ht) - 1u) * 0x400u) & 0x000ffc00u) |
                    ((static_cast<u32>(wd) - 1u) & 0x3ffu));
 }
 
 void GXSetTexCopySrc(u16 left, u16 top, u16 wd, u16 ht) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.texCopySrc = {left, top, wd, ht};
   g_gxState.texCopySrcRenderSpace = false;
 }
 
 void GXSetDispCopyDst(u16 wd, u16 ht) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.dispCopyDstWidth = wd;
   g_gxState.dispCopyDstHeight = ht;
   GX_WRITE_RAS_REG(0x4d000000u | ((((static_cast<u32>(wd) & 0x7fffu) << 1) >> 5) & 0x3ffu));
 }
 
 void GXSetTexCopyDst(u16 wd, u16 ht, GXTexFmt fmt, GXBool mipmap) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.texCopyFmt = fmt;
   g_gxState.texCopyDstWidth = wd;
   g_gxState.texCopyDstHeight = ht;
@@ -338,14 +344,17 @@ void GXSetTexCopyDst(u16 wd, u16 ht, GXTexFmt fmt, GXBool mipmap) {
 }
 
 void GXSetDispCopyFrame2Field(u32 mode) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.dispCopyFrame2Field = mode & 3;
 }
 
 void GXSetCopyClamp(GXFBClamp clamp) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.copyClamp = static_cast<GXFBClamp>(static_cast<u32>(clamp) & 3);
 }
 
 u32 GXSetDispCopyYScale(f32 vscale) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   const u32 iScale = y_scale_to_integer(vscale);
   g_gxState.dispCopyYScale = vscale;
   GX_WRITE_RAS_REG(0x4e000000u | iScale);
@@ -377,6 +386,7 @@ void GXSetCopyClear(GXColor color, u32 depth) {
 }
 
 void GXSetCopyFilter(GXBool aa, u8 sample_pattern[12][2], GXBool vf, u8 vfilter[7]) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.copyFilterAa = aa;
   g_gxState.copyFilterVf = vf;
   if (sample_pattern) {
@@ -410,12 +420,14 @@ void GXSetCopyFilter(GXBool aa, u8 sample_pattern[12][2], GXBool vf, u8 vfilter[
 }
 
 void GXSetDispCopyGamma(GXGamma gamma) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.dispCopyGamma = static_cast<GXGamma>(static_cast<u32>(gamma) & 3u);
   g_gxState.bpRegCache[0x52] = (g_gxState.bpRegCache[0x52] & ~(3u << 7)) |
                                ((static_cast<u32>(g_gxState.dispCopyGamma) & 3u) << 7);
 }
 
 void GXCopyDisp(void* dest, GXBool clear) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   (void)dest;
   // Finish queued commands before this copy reads live EFB state.
   if (aurora::gx::fifo::get_buffer_size() != 0) {
@@ -450,6 +462,7 @@ void GXCopyDisp(void* dest, GXBool clear) {
 }
 
 void GXCopyTex(void* dest, GXBool clear) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   // Texture copies must see all earlier draws and state changes.
   if (aurora::gx::fifo::get_buffer_size() != 0) {
     aurora::gx::fifo::drain();
@@ -542,6 +555,7 @@ void GXCopyTex(void* dest, GXBool clear) {
 }
 
 void GXClearBoundingBox() {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   g_gxState.boundingBox = {1023, 0, 1023, 0};
   GX_WRITE_RAS_REG(0x550003FFu);
   GX_WRITE_RAS_REG(0x560003FFu);
@@ -549,6 +563,7 @@ void GXClearBoundingBox() {
 }
 
 void GXReadBoundingBox(u16* left, u16* right, u16* top, u16* bottom) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   if (left) {
     *left = g_gxState.boundingBox[0];
   }
@@ -592,4 +607,23 @@ f32 GXGetYScaleFactor(u16 efbHeight, u16 xfbHeight) {
   return resultScale;
 }
 
+}
+
+// Clears the EFB (the channels the current update masks allow) to `color`/`depth24` with a single
+// clear draw: no resolve pass and no copy texture, unlike a GXCopyTex with clear.
+extern "C" void AuroraClearEfb(u8 r, u8 g, u8 b, u8 a, u32 depth24) {
+  aurora::gx::fifo::sync();
+  using aurora::gx::g_gxState;
+  const float normalized = std::min(static_cast<float>(depth24 & 0x00FFFFFFu) / 16777216.f, 16777215.f / 16777216.f);
+  const float depth = aurora::gx::UseReversedZ ? (1.f - normalized) : normalized;
+  aurora::gfx::push_draw_command(aurora::gfx::clear::DrawData{
+      .pipeline = aurora::gfx::pipeline_ref(aurora::gfx::clear::PipelineConfig{
+          .msaaSamples = aurora::gfx::get_sample_count(),
+          .clearColor = g_gxState.colorUpdate,
+          .clearAlpha = g_gxState.alphaUpdate && aurora::gx::render_target_has_alpha(g_gxState.pixelFmt),
+          .clearDepth = g_gxState.depthUpdate,
+      }),
+      .color = wgpu::Color{r / 255.0, g / 255.0, b / 255.0, a / 255.0},
+      .depth = depth,
+  });
 }

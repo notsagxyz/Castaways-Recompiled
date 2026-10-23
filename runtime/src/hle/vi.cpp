@@ -38,6 +38,9 @@ extern "C" void OSSleepThread_HLE_801aa9b8(CpuContext* cpu);
 extern "C" int g_gxFrameCount;
 extern "C" int32_t OS__DisableInterrupts_801a65ac();
 extern "C" int32_t OS__RestoreInterrupts_801a65d4(int32_t level);
+#ifdef CASTAWAY_BUILD
+uint32_t Castaway_NativeRetraceHz();
+#endif
 
 // Aurora frame cycle tracking - needs external linkage for the GX HLE
 // (declared in gx_internal.h, consumed by gx_frame.cpp). We need to call
@@ -151,6 +154,13 @@ constexpr uint32_t kViRetraceQueueAddr      = 0x805DCC60; // Castaway retraceQue
 constexpr uint32_t kEggSSystemAddr = 0x80386F60;
 
 std::chrono::microseconds IntervalForFormat(uint32_t tvFormat) {
+#ifdef CASTAWAY_BUILD
+    // Native high frame rate: the EA engine derives its timestep from the
+    // retrace period (_retracetime), which castaway_engine.cpp keeps in sync.
+    if (const uint32_t hz = Castaway_NativeRetraceHz()) {
+        return std::chrono::microseconds(1000000u / hz);
+    }
+#endif
     // NTSC-ish defaults to 60 Hz; PAL uses 50 Hz.
     return tvFormat == 1 ? 20000us : 16666us;
 }
@@ -254,6 +264,20 @@ uint32_t ExtractTvFormat(uint32_t tvMode) {
     return (tvMode >> 2) & 0x7;
 }
 
+// Window events pumped from the retrace path. With native frame rates VI retraces run several
+// hundred times a second, and pumping the Win32 message queue on every one of them cost ~10% of
+// the game thread; every presented frame still pumps (VI_HLE_PresentFrame), so the retrace path
+// only needs to keep the window responsive while no frame is being presented.
+void PumpAuroraEventsFromRetrace() {
+    static Clock::time_point s_lastPump{};
+    const auto now = Clock::now();
+    if (now - s_lastPump < std::chrono::milliseconds(8)) {
+        return;
+    }
+    s_lastPump = now;
+    UpdateAuroraAndProcessEvents();
+}
+
 // Re-entry guard to prevent AdvanceRetrace calling itself via OSWakeupThread -> SelectThread
 static std::atomic<bool> s_inAdvanceRetrace{false};
 
@@ -323,7 +347,7 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
 
     if (serviceAurora) {
         // Process window events (but don't present - that happens in GXCopyDisp)
-        UpdateAuroraAndProcessEvents();
+        PumpAuroraEventsFromRetrace();
 
         // Start a new Aurora frame if one isn't already active
         if (!g_auroraFrameActive.load(std::memory_order_acquire)) {
@@ -373,7 +397,7 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
         } else if (g_auroraFrameHadWork.load(std::memory_order_acquire) && !shouldPresentXfb && !isBlack) {
             // GX work is in progress but frame not complete - just poll window events
             // Don't call aurora_end_frame() as that would present incomplete work
-            UpdateAuroraAndProcessEvents();
+            PumpAuroraEventsFromRetrace();
         }
     }
 
@@ -408,6 +432,15 @@ bool AdvanceDueRetraces(CpuContext* ctx, int maxToProcess, bool serviceAurora)
 }
 
 } // namespace
+
+#ifdef CASTAWAY_BUILD
+// The native frame-rate option changed: retime retraces from now on.
+void VI_HLE_RefreshRetraceInterval() {
+    std::lock_guard<std::mutex> lock(g_viMutex);
+    g_vi.retraceInterval = IntervalForFormat(g_vi.tvFormat);
+    g_vi.pendingRetraceInterval = g_vi.retraceInterval;
+}
+#endif
 
 // Force one retrace boundary to pass, whether or not its wall-clock deadline
 // has arrived, so the guest's retrace callbacks (AsyncDisplay's counters and

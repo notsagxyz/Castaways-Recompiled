@@ -1368,10 +1368,9 @@ void InitializeRuntimeSettings() noexcept {
     const uint32_t targetFps = kFrameInterpolationTargetFps[static_cast<size_t>(g_frameInterpolationMode)];
     LimitResolutionForFrameRate();
 #ifdef CASTAWAY_BUILD
-    // Castaway's logic steps once per 50 Hz PAL frame; higher rates are interpolated.
+    // Castaway runs high frame rates natively (castaway_engine.cpp), never interpolated.
     (void)targetFps;
-    aurora_set_frame_interpolation_guest_hz(50);
-    aurora_set_frame_interpolation_fps(CastawayOptions_TargetFps());
+    aurora_set_frame_interpolation_fps(0);
 #else
     aurora_set_frame_interpolation_fps(targetFps);
 #endif
@@ -1476,6 +1475,9 @@ void Draw() noexcept {
 }
 
 bool StartupScreenVisible() noexcept {
+#ifdef CASTAWAY_BUILD
+    return false;  // Castaway boots straight into its own EA logo, no runtime cover.
+#endif
     return !g_strapInputAccepted.load(std::memory_order_acquire) ||
            g_presentedFrame < g_startupDismissFrame.load(std::memory_order_relaxed);
 }

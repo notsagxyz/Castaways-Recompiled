@@ -39,6 +39,7 @@ void GXInsertDebugMarker(const char* label) {
 }
 
 void AuroraSetViewportPolicy(AuroraViewportPolicy policy) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   const bool changed = g_gxState.viewportPolicy != policy;
   if (changed) {
     // Finish commands using the old framebuffer mapping before changing it.
@@ -105,6 +106,7 @@ void WriteMappedRenderState(const aurora::gx::MappedRenderState& mapped) {
 } // namespace
 
 void GXSetViewportScissorRenderSafeArea(f32 aspect) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   const auto [targetWidth, targetHeight] = aurora::gfx::get_render_target_size();
   if (targetWidth == 0 || targetHeight == 0 || !std::isfinite(aspect) || aspect <= 0.0f) {
     return;
@@ -154,22 +156,26 @@ void GXSetViewportScissorRenderSafeArea(f32 aspect) {
 }
 
 void GXRestoreViewportScissorRender() {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   // Run queued GX draws before leaving the direct layout safe area.
   aurora::gx::fifo::drain();
   WriteMappedRenderState(aurora::gx::map_logical_render_state());
 }
 
 void GXSetTexCopySrcRender(u16 left, u16 top, u16 wd, u16 ht) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   aurora::gx::g_gxState.texCopySrc = {left, top, wd, ht};
   aurora::gx::g_gxState.texCopySrcRenderSpace = true;
 }
 
 void GXCreateFrameBuffer(u32 width, u32 height) {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   aurora::gx::fifo::drain();
   aurora::gfx::begin_offscreen(width, height);
 }
 
 void GXRestoreFrameBuffer() {
+  aurora::gx::fifo::sync();  // decoded state is read/written here: wait for the async decode worker
   aurora::gx::fifo::drain();
   aurora::gfx::end_offscreen();
 }

@@ -1,4 +1,6 @@
+#include <atomic>
 #include "gx_internal.h"
+#include <aurora/gfx.h>
 #include "gx_stream_common.h"
 #include "gx_cp_decode.h"
 #include "isa/big_endian.h"
@@ -1298,7 +1300,11 @@ extern "C" void GxNotifyDisplayListMemoryWrite(uint32_t addr, uint32_t size) {
     GxGuestWrite::NotifyWrite(addr, size);
 }
 
+// Display lists submitted so far; the Castaway frame-rate log reports it per frame.
+std::atomic<uint64_t> g_gxDisplayListCalls{0};
+
 extern "C" void GX__CallDisplayList_80172f64(uint32_t listAddr, uint32_t nbytes) {
+    g_gxDisplayListCalls.fetch_add(1, std::memory_order_relaxed);
     if (nbytes == 0 || listAddr == 0) return;
     try {
         const uint8_t* list = static_cast<const uint8_t*>(GuestToHostPtr(listAddr, nbytes));
@@ -1453,7 +1459,13 @@ extern "C" void GX__CallDisplayList_80172f64(uint32_t listAddr, uint32_t nbytes)
             if (flattenApplyOk) {
                 EnsureAuroraFrameActive();
                 GXMarkFrameWork();
-                GXCallDisplayList(auroraStream, auroraStreamBytes);
+                if (auroraStream == list) {
+                    GXCallDisplayList(auroraStream, auroraStreamBytes);
+                } else {
+                    // Flattened copy in a scratch/cache buffer that is reused before an
+                    // asynchronous decode would read it.
+                    AuroraCallDisplayListTransient(auroraStream, auroraStreamBytes);
+                }
                 // No flip back to GX_DIRECT here
                 SyncAppliedVtxStateFromHleReal();
                 return;

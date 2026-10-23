@@ -1,5 +1,6 @@
 // GX entry points Castaway calls that Mario Kart Wii never did (their MKWii
 // versions were GX_FATAL_STUBs). Addresses are Castaway's (symbols.txt).
+#include <aurora/gfx.h>
 #include "gx_internal.h"
 #include "hle_stubs.h"
 
@@ -81,18 +82,9 @@ PPC_NATIVE_OVERRIDE_VOID(80379E60, GXSetCopyClear_Castaway, (uint32_t colorPtr, 
 // value; receivers clamp to that border for everything outside the shadow
 // frustum (all distant ground), and 0 there means "unshadowed". The EFB does
 // not reach this point cleared to 0 under Aurora, so the border carried old
-// frame contents and darkened the distance. Clear the EFB to 0 first by a
-// throwaway copy-with-clear, then restore the guest's copy state.
+// frame contents and darkened the distance. Clear the EFB to 0 first with a single clear draw
+// (a throwaway copy-with-clear used to allocate a full-size render texture every frame).
 extern "C" void Castaway_ClearEfbForShadowPass() {
-    static std::vector<uint8_t> s_scratch(640u * 528u * 4u);
     EnsureAuroraFrameActive();
-    GXSetCopyClear(GXColor{0, 0, 0, 0}, g_copyClearZ);
-    GXSetTexCopySrc(0, 0, 640, 528);
-    GXSetTexCopyDst(640, 528, GX_TF_RGBA8, GX_FALSE);
-    GXCopyTex(s_scratch.data(), GX_TRUE);
-    GXDestroyCopyTex(s_scratch.data());
-    GXSetCopyClear(g_copyClearColor, g_copyClearZ);
-    GXSetTexCopySrc(g_texCopyState.srcLeft, g_texCopyState.srcTop, g_texCopyState.srcWidth, g_texCopyState.srcHeight);
-    GXSetTexCopyDst(g_texCopyState.dstWidth, g_texCopyState.dstHeight,
-                    static_cast<GXTexFmt>(g_texCopyState.dstFormat), static_cast<GXBool>(g_texCopyState.dstMipmap));
+    AuroraClearEfb(0, 0, 0, 0, g_copyClearZ);
 }

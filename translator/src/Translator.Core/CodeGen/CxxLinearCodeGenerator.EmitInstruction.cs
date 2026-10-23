@@ -367,6 +367,11 @@ public sealed partial class CxxLinearCodeGenerator
                         // the callee contract does not mention it.
                         boundarySync = boundarySync.WithFpr(1);
                     }
+                    if (!usesStateFreeCall && !resumesThroughLinkRegister)
+                    {
+                        // A plain call that returns here: ABI-preserved registers stay in locals.
+                        boundarySync = boundarySync.ForAbiCall();
+                    }
                     AppendFlush(sb, pad, boundarySync);
                     sb.Append(argumentNormalization);
                     if (usesStateFreeCall)
@@ -427,11 +432,12 @@ public sealed partial class CxxLinearCodeGenerator
                 else if (IsGuestCallTarget(call.Target))
                 {
                     var targetSymbol = FormatSymbol(call.Target);
-                    AppendFlush(sb, pad);
+                    var symbolCallSync = ResidencyBoundarySync.Full.ForAbiCall();
+                    AppendFlush(sb, pad, symbolCallSync);
                     EmitNormalizeGuestCallFloatArguments(call.Target, call.Arguments, sb, pad, localPaired, guestAbiProvider);
                     sb.AppendLine($"{pad}{targetSymbol}(ctx);");
                     EmitNormalizeGuestCallFloatReturn(call.Target, sb, pad, localPaired, guestAbiProvider);
-                    AppendReload(sb, pad);
+                    AppendReload(sb, pad, symbolCallSync);
                 }
                 else
                 {
@@ -499,9 +505,10 @@ public sealed partial class CxxLinearCodeGenerator
             case IrIndirectCall icall:
                 {
                     var indirectTarget = ToExpression(icall.Target, types);
-                    AppendFlush(sb, pad);
+                    var indirectCallSync = ResidencyBoundarySync.Full.ForAbiCall();
+                    AppendFlush(sb, pad, indirectCallSync);
                     sb.AppendLine($"{pad}InvokeIndirectCpu({indirectTarget}, ctx);");
-                    AppendReload(sb, pad);
+                    AppendReload(sb, pad, indirectCallSync);
                     // f1 is the conventional scalar floating-point return.
                     // Do not retag the other volatile FPRs: a callee that leaves
                     // one untouched also leaves its packed payload untouched.

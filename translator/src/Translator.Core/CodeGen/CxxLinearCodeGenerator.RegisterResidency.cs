@@ -257,6 +257,66 @@ public sealed partial class CxxLinearCodeGenerator
             FlushesXer: true,
             ReloadsXer: false);
 
+        /// <summary>r14-r31 / f14-f31: preserved across a call by every ABI-conforming callee.</summary>
+        private const uint AbiNonvolatileMask = 0xFFFFC000u;
+
+        /// <summary>
+        /// Opt-in (RECOMP_ABI_NONVOLATILE_LOCALS=1): trust the PowerPC EABI at guest call boundaries.
+        /// A compiled callee only reads a nonvolatile register to save it and always restores it before
+        /// returning, so the caller can keep r14-r31/f14-f31 in its locals without publishing them to
+        /// <c>CpuContext</c> or reloading them afterwards. Removes most of the per-call context traffic
+        /// that full-fence contracts (indirect calls anywhere below) otherwise force.
+        /// </summary>
+        public static bool TrustAbiNonvolatiles { get; } =
+            Environment.GetEnvironmentVariable("RECOMP_ABI_NONVOLATILE_LOCALS") == "1";
+
+        /// <summary>
+        /// Opt-in (RECOMP_ABI_VOLATILE_LOCALS=1), on top of <see cref="TrustAbiNonvolatiles"/>: a call
+        /// only consumes the argument registers (r3-r10, f1-f8, the cr1 varargs bit) plus r1/r2/r13, and
+        /// only produces r3/r4/f1. r11/r12 are still published because CodeWarrior glue takes inputs there
+        /// (__ptmf_scall's member-pointer in r12, the save/restore helpers' frame base in r11); r0, f0,
+        /// f9-f13 and ctr are dead across the call in compiled code, and r1/r2/r13 come back unchanged.
+        /// </summary>
+        public static bool TrustAbiVolatiles { get; } =
+            Environment.GetEnvironmentVariable("RECOMP_ABI_VOLATILE_LOCALS") == "1";
+
+        private const uint AbiCallInputGprMask =
+            (1u << 1) | (1u << 2) | (1u << 13) | (0xFFu << 3) | (1u << 11) | (1u << 12);            // r1,r2,r13,r3-r12
+        private const uint AbiCallInputFprMask = 0xFFu << 1;                                        // f1-f8
+        private const uint AbiCallResultGprMask = (1u << 3) | (1u << 4);                            // r3,r4
+        private const uint AbiCallResultFprMask = 1u << 1;                                          // f1
+
+        /// <summary>This boundary narrowed by the guest ABI (see <see cref="TrustAbiNonvolatiles"/> and <see cref="TrustAbiVolatiles"/>).</summary>
+        public ResidencyBoundarySync ForAbiCall()
+        {
+            var sync = this;
+            if (TrustAbiNonvolatiles)
+            {
+                sync = sync with
+                {
+                    FlushGprMask = sync.FlushGprMask & ~AbiNonvolatileMask,
+                    ReloadGprMask = sync.ReloadGprMask & ~AbiNonvolatileMask,
+                    FlushFprMask = sync.FlushFprMask & ~AbiNonvolatileMask,
+                    ReloadFprMask = sync.ReloadFprMask & ~AbiNonvolatileMask
+                };
+            }
+            if (TrustAbiNonvolatiles && TrustAbiVolatiles)
+            {
+                sync = sync with
+                {
+                    FlushGprMask = sync.FlushGprMask & AbiCallInputGprMask,
+                    FlushFprMask = sync.FlushFprMask & AbiCallInputFprMask,
+                    FlushesCtr = false,
+                    ReloadGprMask = sync.ReloadGprMask & AbiCallResultGprMask,
+                    ReloadFprMask = sync.ReloadFprMask & AbiCallResultFprMask,
+                    ReloadsCr = false,
+                    ReloadsCtr = false,
+                    ReloadsXer = false
+                };
+            }
+            return sync;
+        }
+
         public bool FlushesGpr(int index) => (FlushGprMask & (1u << index)) != 0;
         public bool FlushesFpr(int index) => (FlushFprMask & (1u << index)) != 0;
         public bool ReloadsGpr(int index) => (ReloadGprMask & (1u << index)) != 0;

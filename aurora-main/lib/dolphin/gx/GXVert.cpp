@@ -570,7 +570,12 @@ void GXEnd() {
     sWriteAttrComps = 0;
   }
   if (!aurora::gx::fifo::in_display_list()) {
-    aurora::gx::fifo::drain();
+    if (aurora::gx::fifo::async_decode_enabled()) {
+      // The vertices live in the FIFO bytes themselves, so the worker can decode them later.
+      aurora::gx::fifo::enqueue_display_list(nullptr, 0, true);
+    } else {
+      aurora::gx::fifo::drain();
+    }
   }
 }
 

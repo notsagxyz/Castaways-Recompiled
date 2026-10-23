@@ -2112,7 +2112,9 @@ bool submit_raw_draw(GXPrimitive prim, GXVtxFmt fmt, const uint8_t* vertices, ui
     return false;
   }
 
-  // This entry point bypasses process(), so it owns the renderer lock itself.
+  // This entry point bypasses process(), so it owns the renderer lock itself, after every queued
+  // display list it must follow has been decoded.
+  sync();
   std::lock_guard gpuLock(aurora::renderer_gpu_mutex());
   const gfx::Range vertRange = gfx::push_verts(vertices, vertexBytes);
   const bool interpolationIdentityActive = frame_interpolation_identity_needed();
@@ -2231,7 +2233,6 @@ static void handle_draw_unmerged(GXPrimitive prim, GXVtxFmt fmt, u16 vtxCount,
 
   const auto& pipelineState = resolve_pipeline_state(prim, fmt);
   const auto& info = pipelineState.shaderInfo;
-
   resolve_sampled_textures(info);
 
   const auto bindGroups = build_bind_groups(info);
@@ -2357,6 +2358,14 @@ bool handle_aurora(const u8* data, u32& pos, u32 size, bool bigEndian) {
       // Only drop the cached upload when the backing array actually changes.
       array.cachedRange = {};
       mark_pipeline_state_dirty();
+    }
+  } else if (subCmd == GX_LOAD_AURORA_SOURCE_VTX_DESC) {
+    CHECK(pos + 2 <= size, "GX_LOAD_AURORA_SOURCE_VTX_DESC read overrun");
+    const u8 attr = data[pos];
+    const u8 type = data[pos + 1];
+    pos += 2;
+    if (attr >= GX_VA_PNMTXIDX && attr < GX_VA_MAX_ATTR) {
+      g_gxState.sourceVtxDesc[attr] = static_cast<GXAttrType>(type);
     }
   } else if (subCmd == GX_LOAD_AURORA_TEXOBJ) {
     CHECK(pos + 34 <= size, "GX_LOAD_AURORA_TEXOBJ read overrun");

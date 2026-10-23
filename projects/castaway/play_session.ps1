@@ -2,7 +2,10 @@
 # and saves a window capture every -Interval seconds until the game is closed.
 # Output: projects\castaway\session\ (run.log, run.err, cap_NNNN.png)
 # Press F8 in the game to save a burst of ~40 back-to-back captures (burst_N_MM.png).
-param([int]$Interval = 10)
+# -NativeHz 100 runs the game at 100 FPS instead of 50.
+# -BuildDir native-build-pgo runs the PGO-instrumented build; its profile lands in pgo\.
+param([int]$Interval = 10, [int]$NativeHz = 0, [string]$BuildDir = "native-build")
+if ($NativeHz -gt 0) { $env:CASTAWAY_NATIVE_HZ = "$NativeHz" } else { Remove-Item Env:CASTAWAY_NATIVE_HZ -ErrorAction SilentlyContinue }
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -15,7 +18,11 @@ $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $out = Join-Path $PSScriptRoot "session"
 if (Test-Path $out) { Remove-Item "$out\*" -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
-Set-Location "$root\native-build"
+Set-Location "$root\$BuildDir"
+if ($BuildDir -ne "native-build") {
+    New-Item -ItemType Directory -Force "$root\pgo" | Out-Null
+    $env:LLVM_PROFILE_FILE = "$root\pgo\castaway-%p-%m.profraw"
+}
 $p = Start-Process -FilePath .\WiiCompiled.exe -RedirectStandardOutput "$out\run.log" -RedirectStandardError "$out\run.err" -PassThru
 function Capture($h, $path) {
     $r = New-Object PlayW+RECT; [PlayW]::GetWindowRect($h, [ref]$r) | Out-Null

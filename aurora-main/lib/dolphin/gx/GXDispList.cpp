@@ -64,7 +64,35 @@ void GXCallDisplayList(const void* data, u32 nbytes) {
     return;
   }
 
+  if (aurora::gx::fifo::async_decode_enabled()) {
+    // Like the hardware command processor, decode behind the CPU; the list stays valid until the
+    // next GX sync point, where fifo::sync() joins the worker.
+    aurora::gx::fifo::enqueue_display_list(static_cast<const u8*>(data), nbytes, true);
+    return;
+  }
+
   // Decode the display list immediately while its borrowed resources are valid.
+  aurora::gx::fifo::drain();
+  aurora::gx::fifo::process(static_cast<const u8*>(data), nbytes, true);
+}
+
+// GXCallDisplayList for a host-owned buffer the caller reuses right away: the async decode path
+// decodes a private copy.
+void AuroraCallDisplayListTransient(const void* data, u32 nbytes) {
+  if (__gx->dirtyState != 0) {
+    __GXSetDirtyState();
+  }
+  if (*reinterpret_cast<u32*>(&__gx->vNum) != 0) {
+    __GXSendFlushPrim();
+  }
+  if (aurora::gx::fifo::in_display_list()) {
+    aurora::gx::fifo::write_data(data, nbytes);
+    return;
+  }
+  if (aurora::gx::fifo::async_decode_enabled()) {
+    aurora::gx::fifo::enqueue_display_list(static_cast<const u8*>(data), nbytes, true, true);
+    return;
+  }
   aurora::gx::fifo::drain();
   aurora::gx::fifo::process(static_cast<const u8*>(data), nbytes, true);
 }

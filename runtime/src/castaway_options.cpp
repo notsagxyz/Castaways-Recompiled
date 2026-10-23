@@ -2,10 +2,11 @@
 //
 // The main menu's "Credits" signpost becomes "Options": MMUTarget's label
 // lookup is wrapped to rewrite the localized "Credits" string, and
-// CRDTarget::ShowCredits is wrapped to open this panel over the credits screen
-// (the game keeps running its own credits flow underneath). While the panel is
-// open the emulated Wii Remote is held neutral; closing it presses B for a few
-// frames so the game leaves the credits screen by itself.
+// MMUTarget::OnButtonSelect is wrapped so that choice opens this panel over the
+// island instead of starting the credits; the signposts are hidden and shown
+// again with the menu's own mmuHide/mmuShow calls. While the panel is open, and for a
+// few frames after it closes, the emulated Wii Remote is held neutral so the
+// click that closed it does not reach the menu.
 #ifdef CASTAWAY_BUILD
 
 #include "abi_bridge.h"
@@ -26,19 +27,21 @@
 #include <string>
 
 uint32_t CastawayOptions_TargetFps() noexcept;
+void VI_HLE_RefreshRetraceInterval();
 
 namespace {
 
 std::atomic<bool> g_open{false};
-std::atomic<int> g_backFrames{0};
+std::atomic<int> g_settleFrames{0};
+std::atomic<bool> g_menuHidden{false};  // mmuHide issued; mmuShow pending on close
 std::atomic<bool> g_spanish{false};
 std::atomic<uint32_t> g_targetFps{0};
 std::atomic<bool> g_targetFpsLoaded{false};
 ImFont* g_titleFont = nullptr;
 ImFont* g_bodyFont = nullptr;
 
-// Frames of a held B after closing: the credits screen polls KPAD once per frame.
-constexpr int kBackPressFrames = 8;
+// KPAD reads held neutral after closing, so the closing click stays in the panel.
+constexpr int kSettleFrames = 8;
 
 const char* Text(const char* english, const char* spanish) {
     return g_spanish.load(std::memory_order_relaxed) ? spanish : english;
@@ -57,7 +60,31 @@ constexpr ImVec4 kPillActive = ImVec4(0.62f, 0.84f, 0.42f, 1.0f);
 constexpr ImVec4 kDone = ImVec4(0.60f, 0.84f, 0.38f, 1.0f);
 constexpr ImVec4 kDoneHover = ImVec4(0.70f, 0.90f, 0.48f, 1.0f);
 
-// [video] castaway_fps in Config.toml: 0 = the game's own 50 Hz.
+// Reads an unsigned [video] key from Config.toml, or `fallback` when missing or malformed.
+uint32_t ReadConfiguredUint(const char* name, uint32_t fallback) {
+    std::ifstream input(RuntimeConfigFile::ResolveConfigPath());
+    std::string line;
+    while (std::getline(input, line)) {
+        const auto key = line.find(name);
+        const auto equals = line.find('=');
+        if (key != std::string::npos && equals != std::string::npos && key < equals) {
+            try {
+                return static_cast<uint32_t>(std::stoul(line.substr(equals + 1)));
+            } catch (...) {
+                return fallback;
+            }
+        }
+    }
+    return fallback;
+}
+
+// [video] castaway_ppl: 1 = per-pixel lighting. Every generated shader depends on it, so it is
+// applied when Aurora starts and a change shows "(restart)" until then.
+bool g_pplAtStartup = false;
+bool g_pplChoice = false;
+
+// [video] castaway_fps in Config.toml: 0 = the game's own 50 Hz; missing = kDefaultFps.
+constexpr uint32_t kDefaultFps = 100;
 uint32_t ReadConfiguredFps() {
     std::ifstream input(RuntimeConfigFile::ResolveConfigPath());
     std::string line;
@@ -68,18 +95,18 @@ uint32_t ReadConfiguredFps() {
             try {
                 return static_cast<uint32_t>(std::stoul(line.substr(equals + 1)));
             } catch (...) {
-                return 0;
+                return kDefaultFps;
             }
         }
     }
-    return 0;
+    return kDefaultFps;
 }
 
 void SetTargetFps(uint32_t fps);
 
 void Close() {
     g_open.store(false, std::memory_order_release);
-    g_backFrames.store(kBackPressFrames, std::memory_order_release);
+    g_settleFrames.store(kSettleFrames, std::memory_order_release);
 }
 
 // One "label   < value >" row. Returns -1/+1 when an arrow was pressed.
@@ -116,11 +143,6 @@ void DrawPanel() {
     const float scale = std::clamp(io.DisplaySize.y / 1080.0f, 0.5f, 3.0f);
     const ImVec2 size(1000.0f * scale, 680.0f * scale);
     const ImVec2 pos((io.DisplaySize.x - size.x) * 0.5f, (io.DisplaySize.y - size.y) * 0.5f);
-
-    // Cover the credits screen the game keeps running underneath.
-    ImGui::GetBackgroundDrawList()->AddRectFilledMultiColor(ImVec2(0, 0), io.DisplaySize,
-                                                           IM_COL32(18, 70, 84, 255), IM_COL32(18, 70, 84, 255),
-                                                           IM_COL32(6, 32, 44, 255), IM_COL32(6, 32, 44, 255));
 
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
@@ -200,13 +222,14 @@ void DrawPanel() {
             settings_overlay::ApplyResolutionScale(kScales[static_cast<size_t>(next)]);
         }
 
-        // Frame rate: the game logic steps at 50 Hz; extra frames are interpolated.
-        static constexpr std::array<uint32_t, 4> kRates = {0, 100, 150, 200};
-        const std::array<const char*, 4> rateNames = {
+        // Frame rate: native, the engine steps with the real frame time (castaway_engine.cpp).
+        static constexpr std::array<uint32_t, 5> kRates = {0, 60, 100, 120, 144};
+        const std::array<const char*, 5> rateNames = {
             Text("Original (50)", "Original (50)"),
-            Text("100 (interpolated, experimental)", "100 (interpolado, experimental)"),
-            Text("150 (interpolated, experimental)", "150 (interpolado, experimental)"),
-            Text("200 (interpolated, experimental)", "200 (interpolado, experimental)"),
+            "60",
+            "100",
+            "120",
+            "144",
         };
         const uint32_t rate = CastawayOptions_TargetFps();
         int rateIndex = 0;
@@ -217,6 +240,16 @@ void DrawPanel() {
                                     rateNames[static_cast<size_t>(rateIndex)], scale)) {
             const int next = std::clamp(rateIndex + d, 0, static_cast<int>(kRates.size()) - 1);
             SetTargetFps(kRates[static_cast<size_t>(next)]);
+        }
+
+        // Lighting model: needs a restart, shown until then.
+        {
+            std::string label = g_pplChoice ? Text("Per pixel", "Por píxel") : Text("Original", "Original");
+            if (g_pplChoice != g_pplAtStartup) label += Text(" (restart)", " (reiniciar)");
+            if (ChoiceRow("ppl", Text("Lighting", "Iluminación"), label.c_str(), scale)) {
+                g_pplChoice = !g_pplChoice;
+                RuntimeConfigFile::WriteSetting("video", "castaway_ppl", g_pplChoice ? "1" : "0");
+            }
         }
 
         // FPS counter.
@@ -302,8 +335,9 @@ extern "C" void CastawayOptions_OnImGuiInit(const AuroraWindowSize*) {
 uint32_t CastawayOptions_TargetFps() noexcept {
     if (!g_targetFpsLoaded.exchange(true, std::memory_order_acq_rel)) {
         const uint32_t fps = ReadConfiguredFps();
-        // Only whole multiples of the 50 Hz game rate interpolate (older builds wrote 60/90/...).
-        g_targetFps.store((fps == 100 || fps == 150 || fps == 200) ? fps : 0, std::memory_order_release);
+        // Older builds stored interpolation targets (150/200); anything unknown falls back.
+        const bool known = fps == 0 || fps == 60 || fps == 100 || fps == 120 || fps == 144;
+        g_targetFps.store(known ? fps : kDefaultFps, std::memory_order_release);
     }
     return g_targetFps.load(std::memory_order_acquire);
 }
@@ -313,17 +347,23 @@ void SetTargetFps(uint32_t fps) {
     g_targetFps.store(fps, std::memory_order_release);
     g_targetFpsLoaded.store(true, std::memory_order_release);
     RuntimeConfigFile::WriteSetting("video", "castaway_fps", std::to_string(fps));
-    aurora_set_frame_interpolation_fps(fps);
+    VI_HLE_RefreshRetraceInterval();
 }
 } // namespace
 
+bool CastawayOptions_PerPixelLightingAtStartup() noexcept {
+    g_pplAtStartup = ReadConfiguredUint("castaway_ppl", 0) != 0;
+    g_pplChoice = g_pplAtStartup;
+    return g_pplAtStartup;
+}
+
 bool CastawayOptions_IsOpen() noexcept { return g_open.load(std::memory_order_acquire); }
 
-// Consumed once per KPAD read: true while the post-close B press is held.
-bool CastawayOptions_TakeBackPress() noexcept {
-    int frames = g_backFrames.load(std::memory_order_acquire);
+// Consumed once per KPAD read: true while input settles after closing.
+bool CastawayOptions_TakeSettleFrame() noexcept {
+    int frames = g_settleFrames.load(std::memory_order_acquire);
     while (frames > 0) {
-        if (g_backFrames.compare_exchange_weak(frames, frames - 1, std::memory_order_acq_rel)) {
+        if (g_settleFrames.compare_exchange_weak(frames, frames - 1, std::memory_order_acq_rel)) {
             return true;
         }
     }
@@ -336,14 +376,52 @@ void CastawayOptions_Draw() noexcept {
     }
 }
 
-extern "C" void func_801A26E0(CpuContext* ctx);  // CRDTarget::ShowCredits
+extern "C" void func_801CFA90(CpuContext* ctx);  // MMUTarget::OnButtonSelect(const char*)
 extern "C" void func_801CF868(CpuContext* ctx);  // MMUTarget::GetLocalizable
+extern "C" void func_801CFC2C(CpuContext* ctx);  // MMUTarget::Update
 
-extern "C" void CRDTarget_ShowCredits_Castaway(CpuContext* ctx) {
-    func_801A26E0(ctx);
-    g_open.store(true, std::memory_order_release);
+namespace {
+constexpr uint32_t kAptCallFunction = 0x8017BE34u;  // UIObjectBase::AptViewer_CallFunction
+constexpr uint32_t kMmuShowString = 0x805D9B90u;    // "mmuShow"
+constexpr uint32_t kMmuHideString = 0x805D9BA0u;    // "mmuHide"
+
+void CallMenuFunction(CpuContext* ctx, uint32_t name) {
+    CpuContext call = *ctx;
+    call.gpr[3] = name;
+    call.gpr[4] = 0;
+    call.gpr[5] = 0;
+    call.gpr[6] = 0;
+    call.gpr[7] = 0;
+    InvokeIndirectCpu(kAptCallFunction, &call);
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801A26E0, CRDTarget_ShowCredits_Castaway, "CRDTarget_ShowCredits_Castaway");
+} // namespace
+
+// Main menu choice "1" is Credits: pause nothing, build no CRDTarget, just open
+// the panel while the island menu keeps running behind it.
+extern "C" void MMUTarget_OnButtonSelect_Castaway(CpuContext* ctx) {
+    const uint32_t choice = ctx->gpr[4];
+    try {
+        if (choice != 0 && Memory::Read8(choice) == '1' && Memory::Read8(choice + 1) == 0) {
+            CallMenuFunction(ctx, kMmuHideString);
+            g_menuHidden.store(true, std::memory_order_release);
+            g_open.store(true, std::memory_order_release);
+            return;
+        }
+    } catch (const Memory::AccessViolation&) {
+    }
+    func_801CFA90(ctx);
+}
+REGISTER_NATIVE_FUNCTION_AS(0x801CFA90, MMUTarget_OnButtonSelect_Castaway, "MMUTarget_OnButtonSelect_Castaway");
+
+// Runs on the game thread every menu frame: bring the signposts back once the
+// panel has closed.
+extern "C" void MMUTarget_Update_Castaway(CpuContext* ctx) {
+    if (!g_open.load(std::memory_order_acquire) && g_menuHidden.exchange(false, std::memory_order_acq_rel)) {
+        CallMenuFunction(ctx, kMmuShowString);
+    }
+    func_801CFC2C(ctx);
+}
+REGISTER_NATIVE_FUNCTION_AS(0x801CFC2C, MMUTarget_Update_Castaway, "MMUTarget_Update_Castaway");
 
 extern "C" void MMUTarget_GetLocalizable_Castaway(CpuContext* ctx) {
     func_801CF868(ctx);

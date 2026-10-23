@@ -1,7 +1,7 @@
 # Launch WiiCompiled.exe and run a timed script of key presses and window captures.
 # Steps: "wait:<s>", "key:<name>", "hold:<name>:<ms>", "shot:<name>",
 #        "move:<fx>:<fy>" (cursor to a fraction of the client area), "click" (left button).
-param([string[]]$Steps)
+param([string[]]$Steps, [string]$BuildDir = "native-build")
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -20,7 +20,7 @@ public class RunW {
 "@
 $vk = @{ enter=0x0D; space=0x20; back=0x08; up=0x26; down=0x28; left=0x25; right=0x27; a=0x41; b=0x42; c=0x43; z=0x5A; w=0x57; s=0x53; d=0x44; h=0x48; '1'=0x31; '2'=0x32; minus=0xBD; equals=0xBB }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-Set-Location "$root\native-build"
+Set-Location "$root\$BuildDir"
 $p = Start-Process -FilePath .\WiiCompiled.exe -RedirectStandardOutput run.log -RedirectStandardError run.err -PassThru -NoNewWindow
 function Press($code, $ms) {
   $h = $p.MainWindowHandle; [RunW]::SetForegroundWindow($h) | Out-Null; Start-Sleep -Milliseconds 100

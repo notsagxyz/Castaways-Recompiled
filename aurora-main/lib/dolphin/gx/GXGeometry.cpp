@@ -154,10 +154,16 @@ static inline void SETVAT(u32* va, u32* vb, u32* vc, GXAttr attr, GXCompCnt cnt,
 }
 
 static inline bool AuroraVtxDescDiffers(GXAttr attr, GXAttrType type) {
+  if (aurora::gx::fifo::async_decode_enabled()) {
+    return true;  // decoded state is owned by the decode worker; republish conservatively
+  }
   return attr >= GX_VA_PNMTXIDX && attr < GX_VA_MAX_ATTR && g_gxState.vtxDesc[attr] != type;
 }
 
 static inline bool AuroraVtxAttrFmtDiffers(GXVtxFmt vtxfmt, GXAttr attr, GXCompCnt cnt, GXCompType type, u8 frac) {
+  if (aurora::gx::fifo::async_decode_enabled()) {
+    return true;  // decoded state is owned by the decode worker; republish conservatively
+  }
   if (vtxfmt < GX_VTXFMT0 || vtxfmt >= GX_MAX_VTXFMT || attr < GX_VA_POS || attr >= GX_VA_MAX_ATTR) {
     return true;
   }
@@ -189,6 +195,13 @@ void GXSetVtxDesc(GXAttr attr, GXAttrType type) {
 }
 
 void GXSetSourceVtxDesc(GXAttr attr, GXAttrType type) {
+  if (aurora::gx::fifo::async_decode_enabled() && !aurora::gx::fifo::in_display_list()) {
+    // Ordered with the queued display lists that read it.
+    GX_WRITE_AURORA(GX_LOAD_AURORA_SOURCE_VTX_DESC);
+    GX_WRITE_U8(attr);
+    GX_WRITE_U8(type);
+    return;
+  }
   if (attr >= GX_VA_PNMTXIDX && attr < GX_VA_MAX_ATTR) {
     g_gxState.sourceVtxDesc[attr] = type;
   }

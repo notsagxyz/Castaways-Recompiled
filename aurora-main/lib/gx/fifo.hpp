@@ -2,11 +2,13 @@
 
 #include "../internal.hpp"
 
+#include <atomic>
 #include <cstring>
 
 namespace aurora::gx::fifo {
 
 namespace detail {
+extern std::atomic<bool> sAsyncDecode;
 extern uint8_t* sBufferData;
 extern uint32_t sBufferSize;
 extern uint32_t sBufferCapacity;
@@ -78,8 +80,21 @@ void begin_display_list(uint8_t* buf, uint32_t size);
 uint32_t end_display_list();
 bool in_display_list();
 
-// Drain the internal FIFO buffer through the command processor
+// Drain the internal FIFO buffer through the command processor. With async decode enabled this
+// first waits for the decode worker, so everything submitted before is decoded on return.
 void drain();
+
+// Asynchronous display-list decode. When enabled, GXCallDisplayList hands the pending FIFO bytes
+// and the list to a worker thread instead of decoding inline; like the hardware command processor,
+// the worker runs behind the CPU and every reader of decoded state calls sync() first. The caller
+// must keep the list's memory unchanged until the next sync point (a GX draw sync, DrawDone or
+// copy), the same contract the GPU imposes on real hardware. Must not be called while holding
+// renderer_gpu_mutex(), which the worker takes per batch.
+void set_async_decode(bool enabled);
+inline bool async_decode_enabled() noexcept { return detail::sAsyncDecode.load(std::memory_order_acquire); }
+void enqueue_display_list(const uint8_t* data, uint32_t size, bool bigEndian, bool copy = false);
+void sync();
+bool on_decode_worker() noexcept;
 
 // Internal buffer inspection
 const uint8_t* get_buffer_data();

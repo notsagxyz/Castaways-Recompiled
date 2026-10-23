@@ -74,3 +74,17 @@ output.txt
 
 # Operating System
 .DS_Store
+
+# Castaway port: local toolchain, vendored dependencies, build trees and profiles
+/toolchain/
+/Dependencies/
+/native-build*/
+/pgo/
+*.profraw
+*.profdata
+# Runtime data (normally under %LOCALAPPDATA%, but never commit a stray copy)
+/Cache/
+/Logs/
+/NAND/
+texture_dumps/
+texture_replacements/

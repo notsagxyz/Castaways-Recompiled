@@ -47,7 +47,9 @@ constexpr float GX_LARGE_NUMBER = -1048576.0f;
 #endif
 
 namespace aurora::gx {
-constexpr bool UsePerPixelLighting = false;
+// Per-pixel (fragment) lighting instead of GX's per-vertex lighting. Set before aurora_initialize
+// (aurora_set_per_pixel_lighting); every generated shader reads it, so it must not change afterwards.
+inline bool UsePerPixelLighting = false;
 constexpr bool UseReversedZ = true;
 
 constexpr u32 MaxTextures = GX_MAX_TEXMAP;

@@ -389,7 +389,9 @@ bool wait_for_frame_worker_private_for(FrameWorkerPhase phase, std::chrono::micr
   lock.unlock();
   // Both phases service the guest's alarm/retrace pump identically; the
   // producer must keep its own timing alive however long it waits.
-  if (const auto callback = g_frameWorkerWaitCallback.load(std::memory_order_acquire)) {
+  // The callback runs guest code: only the producer may service it, never the decode worker.
+  if (const auto callback = g_frameWorkerWaitCallback.load(std::memory_order_acquire);
+      callback != nullptr && !gx::fifo::on_decode_worker()) {
     callback();
   }
   return false;
@@ -1602,7 +1604,9 @@ bool run_frame_worker_cycle(gfx::SealedFrame& sealedFrame) noexcept {
   {
     std::lock_guard gpuLock(g_rendererGpuMutex);
     seal_frame_locked(sealedFrame, ctx);
-    overlapEncode = ctx.interpolationActive;
+    // Overlap the encode with the next frame's decode. Interpolation needs it; with asynchronous
+    // display-list decode it also stops the decode worker from idling for the whole encode.
+    overlapEncode = ctx.interpolationActive || gx::fifo::async_decode_enabled();
     if (!overlapEncode) {
       presentationJobs = encode_sealed_frame(sealedFrame, ctx);
     }
@@ -1671,6 +1675,9 @@ void end_frame_impl(bool pumpEvents, bool drainFifo) noexcept {
   gfx::SealedFrame sealedFrame;
   SealedFrameContext ctx;
   std::vector<PresentationJob> presentationJobs;
+  if (drainFifo) {
+    gx::fifo::sync();  // before the renderer mutex: the decode worker takes it per batch
+  }
   {
     std::lock_guard gpuLock(g_rendererGpuMutex);
     if (drainFifo) {
@@ -1768,6 +1775,7 @@ void end_frame() noexcept {
 
   // Seal all current GX work on the CPU while the renderer is known ready.
   // Later FIFO writes belong exclusively to the next frame.
+  gx::fifo::sync();  // before the renderer mutex: the decode worker takes it per batch
   {
     std::lock_guard gpuLock(g_rendererGpuMutex);
     gx::fifo::drain();
@@ -1955,3 +1963,5 @@ void aurora_set_background_input(bool value) {
 }
 void aurora_set_display_mode(AuroraDisplayMode mode) { aurora::window::set_display_mode(mode); }
 AuroraDisplayMode aurora_get_display_mode() { return aurora::window::get_display_mode(); }
+
+extern "C" void aurora_set_per_pixel_lighting(bool enabled) { aurora::gx::UsePerPixelLighting = enabled; }

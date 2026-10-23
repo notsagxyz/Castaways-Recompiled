@@ -1305,6 +1305,7 @@ static void TerminateHandler() {
 // Runtime entry point: loads the configuration, brings up aurora and runs the game.
 #ifdef CASTAWAY_BUILD
 extern "C" void CastawayOptions_OnImGuiInit(const AuroraWindowSize* size);
+bool CastawayOptions_PerPixelLightingAtStartup() noexcept;
 #endif
 
 int RuntimeMain(int argc, char** argv) {
@@ -1384,6 +1385,9 @@ int RuntimeMain(int argc, char** argv) {
         // No vsync knob: aurora always configures a non-blocking present mode.
         auroraConfig.desiredBackend = BACKEND_AUTO;
 #ifdef CASTAWAY_BUILD
+        aurora_set_per_pixel_lighting(CastawayOptions_PerPixelLightingAtStartup());
+#endif
+#ifdef CASTAWAY_BUILD
         const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(4.0f);
 #else
         const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(1.0f);
@@ -1455,6 +1459,13 @@ int RuntimeMain(int argc, char** argv) {
         }
         aurora_set_frame_worker_wait_callback(ServiceGuestTimingDuringAuroraFrameWait);
         GxGuestWrite::InstallAuroraHooks();
+#ifdef CASTAWAY_BUILD
+        // Decode GX display lists on a worker thread, like the hardware command processor running
+        // behind the CPU (about +20% in heavy island views). CASTAWAY_GX_WORKER=0 disables it.
+        if (const char* gxWorker = std::getenv("CASTAWAY_GX_WORKER"); !gxWorker || gxWorker[0] != '0') {
+            aurora_set_async_gx_decode(true);
+        }
+#endif
 #ifndef CASTAWAY_BUILD
         UpdateMkwDynamicAspectSurface(auroraInfo.windowSize.native_fb_width,
                                       auroraInfo.windowSize.native_fb_height);

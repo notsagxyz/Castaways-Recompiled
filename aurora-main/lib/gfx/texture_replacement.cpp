@@ -1,4 +1,5 @@
 #include "texture_replacement.hpp"
+#include "../gx/fifo.hpp"
 
 #include "../internal.hpp"
 #include "../gx/gx.hpp"
@@ -701,6 +702,7 @@ void register_tlut(const GXTlutObj* obj, const void* data, GXTlutFmt format, uin
   if (!g_config.allowTextureReplacements) {
     return;
   }
+  aurora::gx::fifo::sync();  // the decode worker reads these maps
   if (obj == nullptr || data == nullptr) {
     return;
   }
@@ -729,6 +731,7 @@ void load_tlut(const GXTlutObj* obj, uint32_t idx) noexcept {
   if (!g_config.allowTextureReplacements) {
     return;
   }
+  aurora::gx::fifo::sync();  // the decode worker reads these maps
   if (idx >= s_loadedTluts.size()) {
     return;
   }
