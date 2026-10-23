@@ -295,20 +295,6 @@ extern "C" int32_t NANDSeek_HLE(uint32_t fileInfoPtr, int32_t offset, int32_t wh
 }
 PPC_NATIVE_OVERRIDE(803D9F0C, NANDSeek_HLE, int32_t, (uint32_t fileInfoPtr, int32_t offset, int32_t whence), (fileInfoPtr, offset, whence));
 
-extern "C" int32_t NANDGetLength_HLE(uint32_t fileInfoPtr, uint32_t outLengthPtr) {
-    if (!fileInfoPtr || !outLengthPtr) {
-        return NAND_RESULT_INVALID;
-    }
-
-    FileHandle* handle = ResolveNandFileHandle("NANDGetLength", fileInfoPtr);
-    if (!handle) {
-        return NAND_RESULT_INVALID;
-    }
-
-    const NandFileExtent extent = NandProbeFileExtent(handle->file);
-    Memory::Write32(outLengthPtr, static_cast<uint32_t>(extent.size));
-    return NAND_RESULT_OK;
-}
 
 extern "C" int32_t NANDCreate_HLE(uint32_t pathPtr, uint32_t perm, uint32_t attr) {
     const char* path = pathPtr ? (const char*)Memory::GetPointer(pathPtr) : nullptr;

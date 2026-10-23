@@ -64,7 +64,7 @@ void WriteCrashArtifacts(std::string_view reason,
 // isa/ppc_isa_context.h - that is its standalone host seam, not a duplicate.)
 void ShowRuntimeFatalPopup(std::string_view category, std::string_view details) noexcept;
 
-// Castaway's translated entry point (was MKWii 0x8000403C).
+// Castaway's translated entry point.
 inline constexpr uint32_t kDefaultEntryAddress = 0x8000403Cu;  // castaway-native: __start
 
 class SystemBridge {

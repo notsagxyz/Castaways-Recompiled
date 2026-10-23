@@ -492,7 +492,7 @@ extern "C" int32_t IPCCltInit_80193478(CpuContext* ctx)
     InvokeIndirectCpu(0x803CFBE8u, ctx);
 
     // Advance the buffer lo pointer by 0x1000 (iosHeap size), matching real IPCCltInit.
-    uint32_t bufferLo = Memory::Read32(ctx->gpr[13] + -14756); // Castaway IPCCurrentBufferLo 0x805DC9BC at r13-0x39A4 (MKWii r13-0x6414)
+    uint32_t bufferLo = Memory::Read32(ctx->gpr[13] + -14756); // Castaway IPCCurrentBufferLo 0x805DC9BC at r13-0x39A4
     uint32_t newBufLo = bufferLo + 0x1000; // Advance by 4KB for iosHeap
     Memory::Write32(ctx->gpr[13] + -14756, newBufLo);
     

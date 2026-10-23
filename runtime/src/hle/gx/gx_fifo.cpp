@@ -40,7 +40,7 @@ static void ApplyAuroraVtxStateForRawBegin(GXVtxFmt fmt) {
     // KNOWN DIVERGENCE: this is the only publish site with includeNbt=true, so it also
     // publishes GX_VA_NBT after GX_VA_NRM, which makes aurora's SETVAT fall-through clobber the
     // NRM VAT with the default. Raw-FIFO geometry renders correctly with it; do not "fix" without
-    // an in-race A/B run.
+    // an in-game A/B comparison.
     PublishAuroraVtxState(fmt, AuroraVtxPublishOptions{/*includeNbt=*/true,
                                                        /*fmtLoopFirst=*/0,
                                                        /*fmtLoopLast=*/25});
@@ -346,12 +346,6 @@ void SubmitAttribute(GXAttr attr, float* comps, const VtxAttrFmt& fmt, const u32
 // `val` is a raw big-endian bit pattern: the FIFO stream is type-agnostic, and
 // the float entry point converts before it gets here.
 void HleFifoWrite(u32 val, uint32_t sizeBytes) {
-    const bool recordOnly = IsDisplayListActive();
-    if (recordOnly) {
-        WriteDisplayListData(val, sizeBytes);
-        return;
-    }
-
     auto resetFifoBuffer = [&]() {
         g_hleGxState.fifoReadOffset = 0;
         g_hleGxState.fifoByteCount = 0;
@@ -521,7 +515,7 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
         return;
     }
 
-    if (!recordOnly && !g_hleGxState.auroraBeginCalled) {
+    if (!g_hleGxState.auroraBeginCalled) {
         EnsureAuroraFrameActive();
         ApplyAuroraVtxStateForRawBegin(g_hleGxState.currentVtxFmt);
         EnsureDefaultGxAlphaCompare();
@@ -540,9 +534,7 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
                 if (g_hleGxState.vertsRemaining == 0) {
                     g_hleGxState.inBegin = false;
                     g_hleGxState.auroraBeginCalled = false;
-                    if (!recordOnly) {
-                        GXEnd();
-                    }
+                    GXEnd();
                 }
             }
         }
@@ -565,9 +557,7 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
             if (g_hleGxState.fifoByteCount < 1) break;
             u32 raw = 0;
             if (!consumeBytes(1, raw)) break;
-            if (!recordOnly) {
-                GXMatrixIndex1u8(attr, static_cast<u8>(raw));
-            }
+            GXMatrixIndex1u8(attr, static_cast<u8>(raw));
             finishVertexIfNeeded(attr);
             continue;
         }
@@ -592,12 +582,10 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
                 GXColor color{};
                 DecodeColorBytes(colorBytes, fmt.type, fmt.cnt, color);
 
-                if (!recordOnly) {
-                    if (fmt.cnt == GX_CLR_RGB) {
-                        GXColor3u8(color.r, color.g, color.b);
-                    } else {
-                        GXColor4u8(color.r, color.g, color.b, color.a);
-                    }
+                if (fmt.cnt == GX_CLR_RGB) {
+                    GXColor3u8(color.r, color.g, color.b);
+                } else {
+                    GXColor4u8(color.r, color.g, color.b, color.a);
                 }
                 finishVertexIfNeeded(attr);
                 continue;
@@ -618,9 +606,7 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
             g_hleGxState.currentComp++;
             const int expected = g_hleGxState.GetExpectedCompCount(attr, fmt);
             if (g_hleGxState.currentComp >= expected) {
-                if (!recordOnly) {
-                    SubmitAttribute(attr, g_hleGxState.compBuffer, fmt, g_hleGxState.rawCompBuffer);
-                }
+                SubmitAttribute(attr, g_hleGxState.compBuffer, fmt, g_hleGxState.rawCompBuffer);
                 finishVertexIfNeeded(attr);
             }
             continue;
@@ -634,12 +620,10 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
             for (uint32_t i = 0; i < indexCount; ++i) {
                 if (!consumeBytes(idxSize, raw[i])) break;
             }
-            if (!recordOnly) {
-                if (attr == GX_VA_NRM && indexCount == 3u) {
-                    SubmitIndexedNormalNBT3(raw, fmt);
-                } else {
-                    SubmitIndexedAttribute(attr, raw[0]);
-                }
+            if (attr == GX_VA_NRM && indexCount == 3u) {
+                SubmitIndexedNormalNBT3(raw, fmt);
+            } else {
+                SubmitIndexedAttribute(attr, raw[0]);
             }
             finishVertexIfNeeded(attr);
             continue;
@@ -682,7 +666,7 @@ static uint32_t ApplyFifoPacketsDirect(const uint8_t* data, uint32_t sizeBytes) 
     while (offset < sizeBytes) {
         // Re-tested per packet, not once per burst: nothing currently re-enters GX HLE mid-walk,
         // but if it ever does, breaking here just hands the remainder to the ring.
-        if (IsDisplayListActive() || g_hleGxState.inBegin || g_hleGxState.fifoByteCount != 0) {
+        if (g_hleGxState.inBegin || g_hleGxState.fifoByteCount != 0) {
             break;
         }
 
@@ -732,55 +716,9 @@ static uint32_t ApplyFifoPacketsDirect(const uint8_t* data, uint32_t sizeBytes) 
     return offset;
 }
 
-// Display-list recording just copies bytes into the guest list buffer and advances the shadow
-// cursor, so a burst is one logical append as long as it doesn't cross the list end; a burst that
-// would wrap falls back to the per-write path instead. Returns false to signal that fallback.
-static bool WriteDisplayListBurst(const uint8_t* data, uint32_t sizeBytes) {
-    GxDisplayListState& dl = g_dlRecordState;
-    if (!dl.active || dl.base == 0 || dl.size == 0 || dl.writePtr == 0) {
-        // Same guard WriteDisplayListData applies; let the per-write path
-        // reproduce its (silent) drop.
-        return false;
-    }
-
-    const uint32_t end = dl.base + dl.size;
-    if (dl.writePtr > end || (end - dl.writePtr) < sizeBytes) {
-        return false;
-    }
-
-    // Guest-visible bytes are written through the ordinary store path, so
-    // unaligned cursors, MMIO policy and executable-write guards all behave as
-    // they do for a single store. The cursor and count advance per element so a
-    // failed write in the middle leaves exactly the completed prefix recorded.
-    try {
-        uint32_t offset = 0;
-        for (; offset + 4u <= sizeBytes; offset += 4u) {
-            Memory::Write32(dl.writePtr, ReadBE32(data + offset));
-            dl.writePtr += 4u;
-            dl.count += 4u;
-        }
-        if (offset + 2u <= sizeBytes) {
-            Memory::Write16(dl.writePtr, ReadBE16(data + offset));
-            dl.writePtr += 2u;
-            dl.count += 2u;
-            offset += 2u;
-        }
-        if (offset < sizeBytes) {
-            Memory::Write8(dl.writePtr, data[offset]);
-            dl.writePtr += 1u;
-            dl.count += 1u;
-        }
-    } catch (const Memory::AccessViolation&) {
-    }
-    return true;
-}
 
 extern "C" void GX_HLE_FIFO_WriteBurst(const uint8_t* data, uint32_t sizeBytes) {
     if (data == nullptr || sizeBytes == 0) {
-        return;
-    }
-
-    if (IsDisplayListActive() && WriteDisplayListBurst(data, sizeBytes)) {
         return;
     }
 

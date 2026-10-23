@@ -134,19 +134,19 @@ ViState g_vi;
 
 
 // Guest-side state addresses used by the SDK's VI globals.
-constexpr uint32_t kViInitializedFlagAddr   = 0x805DCBD8; // Castaway IsInitialized (MKWii 0x80386b38)
-constexpr uint32_t kViTvFormatAddr          = 0x805DCC48; // Castaway CurrTvMode (MKWii 0x80386ba8)
-constexpr uint32_t kViRenderWidthAddr       = 0x805D03F4; // Castaway HorVer+0x4 (MKWii 0x80350864)
-constexpr uint32_t kViRenderHeightAddr      = 0x805D03F6; // Castaway HorVer+0x6 (MKWii 0x80350866)
-constexpr uint32_t kViXfbWidthAddr          = 0x805D0402; // Castaway HorVer+0x12 (MKWii 0x80350872)
-constexpr uint32_t kViXfbHeightAddr         = 0x805D040C; // Castaway HorVer+0x1C (MKWii 0x8035087c)
-constexpr uint32_t kViRetraceCountAddr      = 0x805DCC84; // Castaway retraceCount (MKWii 0x80386be4)
-constexpr uint32_t kViTimingGuardAddr       = 0x805DCBE4; // Castaway sbss+0x2560A0 (MKWii 0x80386b44)
-constexpr uint32_t kViPreRetraceCallback    = 0x805DCC58; // Castaway PreCB (MKWii 0x80386bb8)
-constexpr uint32_t kViPostRetraceCallback   = 0x805DCC54; // Castaway PostCB (MKWii 0x80386bb4)
-constexpr uint32_t kViNextFrameBufferAddr   = 0x805DCC40; // Castaway CurrBufAddr (MKWii 0x80386ba0)
-constexpr uint32_t kViNextFrameBufferHwAddr = 0x805D0420; // Castaway HorVer+0x30 (MKWii 0x80350890)
-constexpr uint32_t kViRetraceQueueAddr      = 0x805DCC60; // Castaway retraceQueue (MKWii 0x80386bc0)
+constexpr uint32_t kViInitializedFlagAddr   = 0x805DCBD8; // Castaway IsInitialized
+constexpr uint32_t kViTvFormatAddr          = 0x805DCC48; // Castaway CurrTvMode
+constexpr uint32_t kViRenderWidthAddr       = 0x805D03F4; // Castaway HorVer+0x4
+constexpr uint32_t kViRenderHeightAddr      = 0x805D03F6; // Castaway HorVer+0x6
+constexpr uint32_t kViXfbWidthAddr          = 0x805D0402; // Castaway HorVer+0x12
+constexpr uint32_t kViXfbHeightAddr         = 0x805D040C; // Castaway HorVer+0x1C
+constexpr uint32_t kViRetraceCountAddr      = 0x805DCC84; // Castaway retraceCount
+constexpr uint32_t kViTimingGuardAddr       = 0x805DCBE4; // Castaway sbss+0x2560A0
+constexpr uint32_t kViPreRetraceCallback    = 0x805DCC58; // Castaway PreCB
+constexpr uint32_t kViPostRetraceCallback   = 0x805DCC54; // Castaway PostCB
+constexpr uint32_t kViNextFrameBufferAddr   = 0x805DCC40; // Castaway CurrBufAddr
+constexpr uint32_t kViNextFrameBufferHwAddr = 0x805D0420; // Castaway HorVer+0x30
+constexpr uint32_t kViRetraceQueueAddr      = 0x805DCC60; // Castaway retraceQueue
 
 std::chrono::microseconds IntervalForFormat(uint32_t tvFormat) {
     // Native high frame rate: the EA engine derives its timestep from the

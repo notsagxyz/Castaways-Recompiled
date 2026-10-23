@@ -656,7 +656,7 @@ extern "C" const char* DVDResolveHostPathForTest(const char* dvdPath)
 
 static void InitDvdWaitingQueues()
 {
-    constexpr uint32_t kQueueBase = 0x80594E10;  // Castaway WaitingQueue (MKWii 0x80343230)
+    constexpr uint32_t kQueueBase = 0x80594E10;  // Castaway WaitingQueue
     for (uint32_t i = 0; i < 4; ++i) {
         const uint32_t queue = kQueueBase + (i * 8);
         Memory::Write32(queue + 0, queue);
@@ -670,13 +670,13 @@ static void CompleteDvdCancelState()
 
     // These are the SDK DVD globals used by DVDCancelAll/__DVDPrepareReset.
     // The actual drive work is HLE'd, so complete pending cancel/reset waits.
-    Memory::Write32(0x805DC730, 0); // Canceling (Castaway; MKWii 0x80386664)
-    Memory::Write32(0x805DC734, 0); // ResumeFromHere (Castaway; MKWii 0x80386668)
-    Memory::Write32(0x805DC728, 0); // PausingFlag (Castaway; MKWii 0x80386670)
+    Memory::Write32(0x805DC730, 0); // Canceling (Castaway)
+    Memory::Write32(0x805DC734, 0); // ResumeFromHere (Castaway)
+    Memory::Write32(0x805DC728, 0); // PausingFlag (Castaway)
     // Castaway's SDK has no DVDCancelAll sync wrapper (DVDCancelAllAsync is inlined), and
     // __DVDPrepareReset clears Prepared (.sbss 0x805DC764) itself and sets it to 1 via its
     // Callback when executing == NULL, so nothing else needs to be written here.
-    Memory::Write32(0x805DC7A0, 0); // executing (Castaway; MKWii 0x803866F0)
+    Memory::Write32(0x805DC7A0, 0); // executing (Castaway)
 }
 
 // 0x8036C088 -> DVDInit
@@ -693,14 +693,14 @@ extern "C" void DVDInit_8015EA1C()
 
     // 1. Initialize Global Flags (Emulate OS state)
     // These addresses are standard OS globals for DVD context
-    Memory::Write8(0x805DC7C4, 1);   // dvdContextsInited (Castaway; MKWii 0x80386724)
-    Memory::Write8(0x805DC7C5, 1);   // DVDLowInitCalled (Castaway; MKWii 0x80386725)
-    Memory::Write32(0x805DC7C0, 0);  // freeDvdContext (Castaway; MKWii 0x80386720)
-    Memory::Write32(0x805DC75C, 1);  // DVDInitialized (Castaway, u32; MKWii 0x803866a0)
+    Memory::Write8(0x805DC7C4, 1);   // dvdContextsInited (Castaway)
+    Memory::Write8(0x805DC7C5, 1);   // DVDLowInitCalled (Castaway)
+    Memory::Write32(0x805DC7C0, 0);  // freeDvdContext (Castaway)
+    Memory::Write32(0x805DC75C, 1);  // DVDInitialized (Castaway, u32)
     CompleteDvdCancelState();
 
     // 2. Initialize DVD Context structures (prevent crashes in callbacks)
-    constexpr uint32_t kContextBase = 0x80595020;  // Castaway dvdContexts (MKWii 0x803434e0)
+    constexpr uint32_t kContextBase = 0x80595020;  // Castaway dvdContexts
     constexpr uint32_t kMagicValue = 0xFEEBDAED;
     for (int i = 0; i < 4; i++) {
         uint32_t ctx = kContextBase + i * 0x20;

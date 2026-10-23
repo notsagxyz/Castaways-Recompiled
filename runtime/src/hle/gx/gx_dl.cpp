@@ -27,7 +27,7 @@ using namespace GxStream;
 using GxCpDecode::ApplyCpRegWrite;
 using GxCpDecode::SameVtxAttrFmt;
 
-// Small display lists dominate the in-race call count. Cache them as well, but
+// Small display lists dominate the per-frame call count. Cache them as well, but
 // cap both individual entries and aggregate copied command bytes so malformed
 // guest input cannot turn this optimization into unbounded host allocation.
 constexpr uint32_t kDlScanCacheMaxEntryBytes = 64u * 1024u;
@@ -1146,7 +1146,7 @@ extern "C" void GX__CallDisplayList_80172f64(uint32_t listAddr, uint32_t nbytes)
             GXMarkFrameWork();
             GXCallDisplayList(list, nbytes);
             // The republish is required even for register-only lists (verified by
-            // experiment: dropping it corrupts in-race geometry decode). It is
+            // experiment: dropping it corrupts geometry decode). It is
             // instead memoized inside SyncAppliedVtxStateFromHleReal, so a run of
             // register-only lists between draws pays for at most one mirror copy.
             SyncAppliedVtxStateFromHleReal();

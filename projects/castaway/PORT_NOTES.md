@@ -85,8 +85,8 @@ Data from older builds (`%LOCALAPPDATA%\WiiCompiled`, and saves under MKWii's ti
 
 ## 3. What was done (summary)
 
-1. **Boot and compatibility.** The runtime was hard-wired to MKWii addresses. `remap_hle.py`
-   remapped hooks by name; SDK globals were remapped by hand. A preemption point was added to
+1. **Boot and compatibility.** The runtime was hard-wired to MKWii addresses. A one-off script
+   (`remap_hle.py`, since removed) remapped hooks by name; SDK globals were remapped by hand. A preemption point was added to
    `EEngine::Idle`, and the CP breakpoint callback is delivered deferred. Skinning, the pointer and
    the black ground were fixed. 3D menus, Create a Crew and saving work.
 2. **Options.** An ImGui panel replaces "Credits" (`castaway_options.cpp`). It wraps

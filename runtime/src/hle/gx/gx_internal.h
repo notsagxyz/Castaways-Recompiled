@@ -54,13 +54,9 @@ bool is_offscreen() noexcept;
 }
 
 // --- Constants ---
-constexpr uint32_t kGXDataPtrAddr = 0x805DF470;  // Castaway __GXData (MKWii 0x803886C8)
-constexpr uint32_t kDlFifoAddr = 0x80344090;
-constexpr uint32_t kDlWritePtrAddr = 0x803440A4;
-constexpr uint32_t kDlCountAddr = 0x803440AC;
-constexpr uint32_t kDlWrapFlagOffset = 0x20;
+constexpr uint32_t kGXDataPtrAddr = 0x805DF470;  // Castaway __GXData
 constexpr uint32_t kMaxTluts = 20;
-constexpr uint32_t kGxDrawDoneFlagAddr = 0x805DC870;  // Castaway DrawDone (MKWii 0x803867d8)
+constexpr uint32_t kGxDrawDoneFlagAddr = 0x805DC870;  // Castaway DrawDone
 
 // --- External Declarations ---
 extern "C" void GXInitTexObjTlut(GXTexObj* obj, u32 tlut);
@@ -275,29 +271,7 @@ struct TexCopyState {
     uint32_t dstMipmap = 0;
 };
 
-// --- Display list recording state (audit F2) ---
-// HleFifoWrite owns a shadow cursor instead of re-reading guest memory per FIFO write (was
-// 2 reads/write, up to 9 with a list open). Safe only because nothing outside the GX HLE
-// touches the guest words it shadows (GXData+0x5F8, kDl*Addr); flushed back to guest memory
-// when the list ends so guest-visible state stays correct.
-struct GxDisplayListState {
-    uint32_t base = 0;
-    uint32_t size = 0;
-    uint32_t writePtr = 0;
-    uint32_t count = 0;
-    bool active = false;
-};
-extern GxDisplayListState g_dlRecordState;
-
-inline bool IsDisplayListActive() noexcept { return g_dlRecordState.active; }
-
-// Mirrors GX__BeginDisplayList_80172e00's guest-side initialization.
-void BeginDisplayListRecording(uint32_t listAddr, uint32_t sizeBytes);
-// Flushes the shadow cursor/count back into guest memory and stops recording.
-void EndDisplayListRecording();
-
 // --- Helper Functions ---
-void WriteDisplayListData(uint32_t val, uint32_t sizeBytes);
 void BeginNextAuroraFrameWithRetry(std::chrono::milliseconds timeout = std::chrono::milliseconds(100));
 void EnsureAuroraFrameActive();
 

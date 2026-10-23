@@ -356,7 +356,7 @@ static ClipRect calculate_resolve_snapshot_rect(const wgpu::Extent3D& targetSize
       .height = static_cast<int32_t>(targetSize.height),
   };
   // Shader-sampled and converted copies can feed effects that read outside the copy rectangle
-  // (MKW's DOF chain), so keep those full-target. Exact copies have a closed, crop-safe footprint.
+  // (post-process chains such as depth of field), so keep those full-target. Exact copies have a closed, crop-safe footprint.
   if (samplingPlan.needsConversion ||
       samplingPlan.needsShaderSampling ||
       targetSize.width == 0 || targetSize.height == 0 ||
@@ -1486,8 +1486,8 @@ bool bind_pipeline(PipelineRef ref, const wgpu::RenderPassEncoder& pass, Pipelin
   if (!skip_unready_pipelines()) {
     pipelineReady = wait_pipeline(ref, pipeline);
   } else if (requireReady) {
-    // The pass resolves into a persistent texture (a one-shot bake such as MKW's minimap), so a
-    // skipped draw would never be re-issued. These run behind loads, not mid-race.
+    // The pass resolves into a persistent texture (a one-shot render-to-texture bake), so a
+    // skipped draw would never be re-issued. These run behind loads, not during gameplay.
     pipelineReady = wait_pipeline_for_persistent_pass(ref, pipeline);
   } else {
     pipelineReady = try_pipeline(ref, pipeline);

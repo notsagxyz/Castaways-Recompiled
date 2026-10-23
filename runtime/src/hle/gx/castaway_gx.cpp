@@ -1,5 +1,5 @@
-// GX entry points Castaway calls that Mario Kart Wii never did (their MKWii
-// versions were GX_FATAL_STUBs). Addresses are Castaway's (symbols.txt).
+// GX entry points used by Castaway that have no generic HLE elsewhere.
+// Addresses are Castaway's (symbols.txt).
 #include <aurora/gfx.h>
 #include "gx_internal.h"
 #include "hle_stubs.h"

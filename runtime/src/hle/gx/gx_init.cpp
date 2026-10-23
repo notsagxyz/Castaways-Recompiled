@@ -42,8 +42,6 @@ extern "C" uint32_t GX__Init_8016b850(uint32_t fifoBase, uint32_t fifoSize)
         Memory::Write32(kGXDataAddr + 0x5e8, 0);
         Memory::Write32(kGXDataAddr + 0x5fc, 0);
         Memory::Write32(kGXDataPtrAddr, kGXDataAddr);
-        // GXData+0x5F8 was just cleared; drop any stale recording shadow with it.
-        BeginDisplayListRecording(0, 0);
     } catch (const ::Memory::AccessViolation& e) {
         RT_LOGF(RT_TAG_GX, "Memory access violation during GXData init: %s\n", e.what());
     }
@@ -160,68 +158,6 @@ extern "C" void __GX__PEInit_8016ee14()
     } catch (const ::Memory::AccessViolation&) {}
 }
 PPC_NATIVE_OVERRIDE_VOID(80379224, __GX__PEInit_8016ee14, (), ());
-
-// ============================================================================
-// Display List Recording
-// ============================================================================
-
-extern "C" void GX__BeginDisplayList_80172e00(uint32_t la, uint32_t s) {
-    try {
-        uint32_t gd = Memory::Read32(kGXDataPtrAddr);
-        if (!gd) return;
-        if (Memory::Read32(gd + 0x5FCu)) GX__SetDirtyState_8016ee78();
-        if (Memory::Read8(gd + 0x5F9u)) std::memcpy(Memory::GetPointer(0x80344110, 0x600), Memory::GetPointer(gd, 0x600), 0x600);
-        Memory::Write32(0x80344094, la + s - 4u);
-        Memory::Write32(0x803440AC, 0);
-        Memory::Write32(0x80344090, la);
-        Memory::Write32(0x80344098, s);
-        Memory::Write32(0x803440A4, la);
-        Memory::Write32(0x803440A8, la);
-        Memory::Write8(gd + 0x5F8u, 1u);
-        // Mirror the guest fifo-object fields the FIFO write path consumes so
-        // HleFifoWrite never has to read them back out of guest memory.
-        BeginDisplayListRecording(la, s);
-        GXFlush();
-        GX__GetCPUFifo_8016cf10(0x80344710);
-        GX__SetCPUFifo_8016c94c(0x80344090);
-    } catch (...) {}
-}
-
-extern "C" uint32_t GX__EndDisplayList_80172eb4() {
-    try {
-        GXFlush();
-        GX__GetCPUFifo_8016cf10(0x80344090);
-        const uint8_t wrapped = Memory::Read8(kDlFifoAddr + kDlWrapFlagOffset);
-        GX__SetCPUFifo_8016c94c(0x80344710);
-
-        const uint32_t gd = Memory::Read32(kGXDataPtrAddr);
-        if (gd) {
-            if (Memory::Read8(gd + 0x5F9u) != 0) {
-                const int32_t interruptLevel = OS__DisableInterrupts_801a65ac();
-                const uint32_t savedWord8 = Memory::Read32(gd + 0x08u);
-                std::memcpy(Memory::GetPointer(gd, 0x600),
-                            Memory::GetPointer(0x80344110, 0x600),
-                            0x600);
-                Memory::Write32(gd + 0x08u, savedWord8);
-                OS__RestoreInterrupts_801a65d4(interruptLevel);
-            }
-            Memory::Write8(gd + 0x5F8u, 0);
-        }
-
-        // Publish the cached cursor/count before the count is read back below.
-        // Done unconditionally: the original read of GXData+0x5F8 returned
-        // "inactive" whenever the GXData pointer was null, so recording must
-        // stop here even on the gd == 0 path.
-        EndDisplayListRecording();
-
-        return wrapped == 0 ? Memory::Read32(kDlCountAddr) : 0;
-    } catch (...) {
-        // Leaving the shadow active would silently swallow every subsequent
-        // FIFO write into a dead list.
-        EndDisplayListRecording();
-        return 0;
-    }
-}
 
 // ============================================================================
 // Flush

@@ -450,60 +450,6 @@ PPC_NATIVE_OVERRIDE_VOID(803E5350, OSCancelThread_HLE_801aa1d4, (CpuContext* ctx
 
 
 
-extern "C" void OSSuspendThread_HLE_801aa6a8(CpuContext* ctx)
-{
-    CpuContext* cpu = ctx ? ctx : &GetPersistentCpuContext();
-    const uint32_t threadPtr = cpu->gpr[3];
-    if (threadPtr == 0) {
-        cpu->gpr[3] = 0;
-        return;
-    }
-
-    const int32_t irqState = OS__DisableInterrupts_801a65ac();
-
-    try {
-        const int32_t suspendCount =
-            static_cast<int32_t>(::Memory::Read32(threadPtr + kThreadSuspendOffset));
-        ::Memory::Write32(threadPtr + kThreadSuspendOffset,
-                          static_cast<uint32_t>(suspendCount + 1));
-
-        if (suspendCount == 0) {
-            const uint16_t state = ::Memory::Read16(threadPtr + kThreadStateOffset);
-            if (state < 3u) {
-                if (state == kThreadStateReady) {
-                    RemoveThreadFromQueue(threadPtr);
-                } else if (state != 0u) {
-                    ::Memory::Write32(kSchedulerReschedCounterAddr, 1);
-                    ::Memory::Write16(threadPtr + kThreadStateOffset, kThreadStateReady);
-                }
-            } else if (state < 5u) {
-                const uint32_t queuePtr = ::Memory::Read32(threadPtr + kThreadQueueOffset);
-                RemoveThreadFromQueue(threadPtr);
-                ::Memory::Write32(threadPtr + kThreadPriorityOffset, kSuspendedWaitPriority);
-                if (queuePtr != 0) {
-                    InsertThreadIntoQueueByPriority(queuePtr, threadPtr, kSuspendedWaitPriority);
-                }
-                PropagateMutexOwnerPriority(::Memory::Read32(threadPtr + kThreadMutexOffset));
-            }
-
-            if (Fiber::GuestFiberManager::IsInitialized()) {
-                Fiber::GuestFiberManager::SuspendGuestThread(threadPtr);
-            }
-
-            if (::Memory::Read32(kSchedulerReschedCounterAddr) != 0) {
-                cpu->gpr[3] = 0;
-                SelectThread_801a9c08(cpu);
-            }
-        }
-
-        cpu->gpr[3] = static_cast<uint32_t>(suspendCount);
-    } catch (const ::Memory::AccessViolation& e) {
-        LogMemoryError(RT_TAG_OS, "OSSuspendThread", e);
-        cpu->gpr[3] = 0;
-    }
-
-    OS__RestoreInterrupts_801a65d4(irqState);
-}
 
 // OSResumeThread (0x803e5528)
 // Resumes a suspended thread, making it eligible for scheduling.
