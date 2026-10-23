@@ -3,11 +3,44 @@
 #include "runtime_log.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
 
 #include <SDL3/SDL_init.h>
+
+namespace {
+
+// CASTAWAY_AUDIO_LEVELS=1 logs the RMS and peak of the samples handed to SDL
+// (before master volume / mute) about every two seconds. Diagnostic only.
+void LogOutputLevels(const int16_t* samples, size_t count, uint32_t sampleRate, uint32_t channels) {
+    static const bool enabled = [] {
+        const char* value = std::getenv("CASTAWAY_AUDIO_LEVELS");
+        return value != nullptr && value[0] == '1';
+    }();
+    if (!enabled || channels == 0 || sampleRate == 0) {
+        return;
+    }
+    static double sumSquares = 0.0;
+    static uint64_t total = 0;
+    static int peak = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const int value = samples[i];
+        sumSquares += static_cast<double>(value) * value;
+        peak = std::max(peak, std::abs(value));
+    }
+    total += count;
+    if (total >= static_cast<uint64_t>(sampleRate) * channels * 2) {
+        RT_LOG(RT_TAG_AUDIO) << "level rms=" << std::lround(std::sqrt(sumSquares / static_cast<double>(total)))
+                             << " peak=" << peak << std::endl;
+        sumSquares = 0.0;
+        total = 0;
+        peak = 0;
+    }
+}
+
+} // namespace
 
 AudioBackend& AudioBackend::Instance() {
     static AudioBackend instance;
@@ -169,6 +202,7 @@ bool AudioBackend::PushWiiAiSamplesBE16(const uint8_t* data, size_t bytes) {
     }
 
     const int lenBytes = static_cast<int>(frameCount * 2 * sizeof(int16_t));
+    LogOutputLevels(m_convertBuffer.data(), frameCount * 2, m_sampleRate, m_channels);
     if (!QueueHasCapacityLocked(lenBytes)) {
         return true;
     }
@@ -191,6 +225,7 @@ bool AudioBackend::PushSamplesLE16(const int16_t* samples, size_t sampleCount) {
     }
 
     const int lenBytes = static_cast<int>(sampleCount * sizeof(int16_t));
+    LogOutputLevels(samples, sampleCount, m_sampleRate, m_channels);
     if (!QueueHasCapacityLocked(lenBytes)) {
         return true;
     }

@@ -1467,19 +1467,16 @@ void InitForAXOut(CpuContext* ctx) {
     Memory::Write32(g_axTaskPtr + 0x2cu, kAxResumeCallback);
     Memory::Write32(g_axTaskPtr + 0x30u, kAxDoneCallback);
     Memory::Write32(g_axTaskPtr + 0x34u, kAxRequestCallback);
-    if (ctx) {
-        const uint32_t r13 = ctx->gpr[13];
-        Memory::Write32(g_axTaskPtr + 0x10u, Memory::Read16(r13 - 0x73fcu));
-        Memory::Write16(g_axTaskPtr + 0x24u, Memory::Read16(r13 - 0x7400u));
-        Memory::Write16(g_axTaskPtr + 0x26u, Memory::Read16(r13 - 0x73feu));
-    }
+    (void)ctx;
+    // Castaway axDspSlaveLength / axDspInitVector / axDspResumeVector (.sdata).
+    Memory::Write32(g_axTaskPtr + 0x10u, Memory::Read16(kAxDspSlaveLengthAddr));
+    Memory::Write16(g_axTaskPtr + 0x24u, Memory::Read16(kAxDspInitVectorAddr));
+    Memory::Write16(g_axTaskPtr + 0x26u, Memory::Read16(kAxDspResumeVectorAddr));
     Instance().ConfigureFromTask(g_axTaskPtr);
     LinkSingleDspTask(g_axTaskPtr);
-    if (ctx) {
-        const uint32_t r13 = ctx->gpr[13];
-        Memory::Write32(r13 - 0x66d8u, 1);
-        Memory::Write32(r13 - 0x66dcu, 0);
-    }
+    // Castaway __AXDSPInitFlag = 1 (init callback done), __AXDSPDoneFlag = 0.
+    Memory::Write32(kAxDspInitFlagAddr, 1);
+    Memory::Write32(kAxDspDoneFlagAddr, 0);
 }
 
 void Stop() {

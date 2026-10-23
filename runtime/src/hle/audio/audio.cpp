@@ -20,10 +20,10 @@ namespace {
 constexpr uint32_t kDefaultSampleRate = 32000u;
 constexpr uint32_t kAudioChannels = 2u;
 constexpr uint32_t kBytesPerSample = 2u;
-constexpr uint32_t kAIInitializedAddr = 0x80386448u;
-constexpr uint32_t kAICallbackBusyAddr = 0x8038644Cu;
-constexpr uint32_t kAICallbackStackSwitchAddr = 0x8038647Cu;
-constexpr uint32_t kAIDmaCallbackAddr = 0x80386480u;
+constexpr uint32_t kAIInitializedAddr = 0x805DC528u;        // Castaway __AI_init_flag
+constexpr uint32_t kAICallbackBusyAddr = 0x805DC52Cu;       // Castaway __AID_Active
+constexpr uint32_t kAICallbackStackSwitchAddr = 0x805DC55Cu; // Castaway __CallbackStack
+constexpr uint32_t kAIDmaCallbackAddr = 0x805DC560u;        // Castaway __AID_Callback
 
 // Max completed 3 ms DMA blocks delivered per tick. Draining several at once catches up
 // backlog from a long frame without letting a large stall spiral into an unbounded loop.
@@ -247,7 +247,7 @@ PPC_NATIVE_OVERRIDE_VOID(80337504, AIInitDMA_80123fcc, (uint32_t start_addr, uin
 
 
 
-// AIRegisterDMACallback stores the callback in the guest global at 0x80386480.
+// AIRegisterDMACallback stores the callback in the guest global __AID_Callback (Castaway 0x805DC560).
 // Returns the old callback pointer.
 extern "C" uint32_t AIRegisterDMACallback_80123f88(uint32_t callback)
 {
