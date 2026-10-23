@@ -52,7 +52,6 @@ extern "C" void GX__SetVtxDesc_8016d3a4(uint32_t a, uint32_t t) {
         g_hleGxState.vtxDesc[GX_VA_NBT] = GX_NONE;
     }
     if (g_hleGxState.vtxDesc[attr] != oldType) g_hleGxState.InvalidateVtxLayoutHash();
-#ifdef CASTAWAY_BUILD
     // Forward matrix-index attributes too. Aurora re-emits its whole shadow VCD
     // whenever any attribute changes, so a PNMTXIDX that only the HLE knows about
     // is cleared by the next GXSetVtxDesc(POS/NRM/...), and skinned display lists
@@ -61,9 +60,6 @@ extern "C" void GX__SetVtxDesc_8016d3a4(uint32_t a, uint32_t t) {
         GXSetVtxDesc((GXAttr)a, (GXAttrType)t);
         return;
     }
-#else
-    if(IsMatrixIndexAttr((GXAttr)attr)) return;
-#endif
     GXSetVtxDesc((GXAttr)a, (t==GX_INDEX8||t==GX_INDEX16)?GX_DIRECT:(GXAttrType)t);
 }
 PPC_NATIVE_OVERRIDE_VOID(80377834, GX__SetVtxDesc_8016d3a4, (uint32_t a, uint32_t t), (a, t));

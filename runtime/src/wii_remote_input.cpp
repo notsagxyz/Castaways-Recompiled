@@ -22,10 +22,8 @@
 #include <string>
 #include <unordered_set>
 
-#ifdef CASTAWAY_BUILD
 bool CastawayOptions_IsOpen() noexcept;
 bool CastawayOptions_TakeSettleFrame() noexcept;
-#endif
 
 namespace WiiRemoteInput {
 namespace {
@@ -565,7 +563,6 @@ static bool IsKpadKind(Kind kind) {
 // Live kind of the port, or the remembered one while a swap is in flight.
 // Called from the guest thread only (PADRead, KPADRead, WPADProbe and the
 // overlay's Draw all run there), so the port memory needs no locking.
-#ifdef CASTAWAY_BUILD
 
 namespace {
 // Castaway reads only the Wii Remote (+ Nunchuk) through KPAD. Without a real
@@ -653,16 +650,13 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     sample.stick[1] = std::clamp(y, -1.0f, 1.0f);
 }
 } // namespace
-#endif
 
 Kind EffectiveKind(uint32_t chan) {
-#ifdef CASTAWAY_BUILD
     if (chan == 0) {
         SDL_Gamepad* port0 = SDL_GetGamepadFromPlayerIndex(0);
         const Kind live0 = port0 != nullptr ? KindForName(SDL_GetGamepadName(port0)) : Kind::NotWii;
         if (UsesEmulatedRemote(chan, live0)) return Kind::RemoteWithNunchuk;
     }
-#endif
     if (chan >= PAD_MAX_CONTROLLERS) return Kind::NotWii;
     PortMemory& memory = g_ports[chan];
     SDL_Gamepad* gamepad = SDL_GetGamepadFromPlayerIndex(static_cast<int>(chan));
@@ -725,12 +719,10 @@ bool ReadKpadSample(uint32_t chan, KpadSample& sample) {
     }
     SDL_Gamepad* gamepad = SDL_GetGamepadFromPlayerIndex(static_cast<int>(chan));
     const Kind kind = gamepad != nullptr ? KindForName(SDL_GetGamepadName(gamepad)) : Kind::NotWii;
-#ifdef CASTAWAY_BUILD
     if (UsesEmulatedRemote(chan, kind)) {
         FillEmulatedRemote(gamepad, sample);
         return true;
     }
-#endif
     if (!IsKpadKind(kind)) {
         const Kind remembered = EffectiveKind(chan);
         if (!IsKpadKind(remembered)) {

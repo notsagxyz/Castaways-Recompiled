@@ -170,7 +170,6 @@ static const fs::path& GetDvdRoot() {
 static std::string NormalizePath(const std::string& path);
 static fs::path ResolveDvdMappedHostPath(const std::string& dvdPath, const fs::path& fallbackHostPath);
 
-#ifdef CASTAWAY_BUILD
 struct PendingDvdCallback {
     uint32_t callback;
     int32_t result;
@@ -179,7 +178,6 @@ struct PendingDvdCallback {
 static std::mutex g_pendingDvdCallbacksMutex;
 static std::vector<PendingDvdCallback> g_pendingDvdCallbacks;
 constexpr uint32_t kCastawayStreamDvdCallback = 0x802CE774u;  // dvd_callback(long, DVDFileInfo*)
-#endif
 
 static void InvokeDvdCallback(uint32_t callbackPtr, int32_t result, uint32_t fileInfoPtr) {
     if (callbackPtr == 0) {
@@ -820,7 +818,6 @@ extern "C" int32_t DVD__ReadAsyncPrio_HLE_8015e74c(uint32_t fileInfoPtr,
 {
     const int32_t bytesRead = DVDReadPrio_8015E834(fileInfoPtr, bufferPtr, length, offset, prio);
 
-#ifdef CASTAWAY_BUILD
     // The data is read now, but the completion arrives later, like the drive
     // interrupt. EA's music streamer marks a read pending only after
     // DVDReadAsyncPrio returns; a callback run inside the call cleared that
@@ -832,13 +829,11 @@ extern "C" int32_t DVD__ReadAsyncPrio_HLE_8015e74c(uint32_t fileInfoPtr,
         g_pendingDvdCallbacks.push_back({callbackPtr, bytesRead, fileInfoPtr});
         return 1;
     }
-#endif
     InvokeDvdCallback(callbackPtr, bytesRead, fileInfoPtr);
     CompleteDvdCancelState();
     return bytesRead >= 0 ? 1 : 0;
 }
 
-#ifdef CASTAWAY_BUILD
 // Delivers the completions queued above from interrupt context (the main
 // thread's idle loop), each with its own copy of the register file.
 void Castaway_DeliverDvdCallbacks(CpuContext* ctx)
@@ -863,7 +858,6 @@ void Castaway_DeliverDvdCallbacks(CpuContext* ctx)
     }
     CompleteDvdCancelState();
 }
-#endif
 PPC_NATIVE_OVERRIDE(8036BDB8, DVD__ReadAsyncPrio_HLE_8015e74c, int32_t,
          (uint32_t f, uint32_t b, int32_t l, int32_t o, uint32_t cb, int32_t p),
          (f, b, l, o, cb, p));

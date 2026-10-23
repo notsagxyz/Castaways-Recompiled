@@ -1306,10 +1306,8 @@ static void TerminateHandler() {
 }
 
 // Runtime entry point: loads the configuration, brings up aurora and runs the game.
-#ifdef CASTAWAY_BUILD
 extern "C" void CastawayOptions_OnImGuiInit(const AuroraWindowSize* size);
 bool CastawayOptions_PerPixelLightingAtStartup() noexcept;
-#endif
 
 int RuntimeMain(int argc, char** argv) {
     // Must run before the transcript duplicates stdout/stderr: it decides what
@@ -1361,18 +1359,11 @@ int RuntimeMain(int argc, char** argv) {
         auroraConfig.userPath = auroraUserPath.c_str();
         auroraConfig.cachePath = auroraCachePath.c_str();
         auroraConfig.logCallback = &RuntimeAuroraLogCallback;
-#ifdef CASTAWAY_BUILD
         auroraConfig.imGuiInitCallback = &CastawayOptions_OnImGuiInit;
-#endif
         auroraConfig.logLevel = LOG_DEBUG;
         const bool configWidescreen = RuntimeConfigFile::WidescreenEnabled(true);
-#ifdef CASTAWAY_BUILD
         auroraConfig.windowWidth = configWidescreen ? 1920 : 1440;
         auroraConfig.windowHeight = 1080;
-#else
-        auroraConfig.windowWidth = configWidescreen ? 854 : 640;
-        auroraConfig.windowHeight = 480;
-#endif
         auroraConfig.windowWidth = RuntimeConfigFile::WindowWidth(auroraConfig.windowWidth);
         auroraConfig.windowHeight = RuntimeConfigFile::WindowHeight(auroraConfig.windowHeight);
         auroraConfig.hasWindowPosition = RuntimeConfigFile::WindowPosition(
@@ -1388,23 +1379,13 @@ int RuntimeMain(int argc, char** argv) {
                                          RuntimeConfigFile::TextureDumps(false);
         // No vsync knob: aurora always configures a non-blocking present mode.
         auroraConfig.desiredBackend = BACKEND_AUTO;
-#ifdef CASTAWAY_BUILD
         aurora_set_per_pixel_lighting(CastawayOptions_PerPixelLightingAtStartup());
-#endif
-#ifdef CASTAWAY_BUILD
         const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(4.0f);
-#else
-        const float resolutionMultiplier = RuntimeConfigFile::ResolutionMultiplier(1.0f);
-#endif
-#ifndef CASTAWAY_BUILD  // MKWii EGG::Screen addresses; would stomp Castaway memory
-        ConfigureMkwDynamicAspect(configWidescreen, auroraConfig.windowWidth, auroraConfig.windowHeight);
-#else
         // Castaway renders anamorphic 16:9 when SCGetAspectRatio reports wide
         // (EGraphics::SetWiiWideScreen), else 4:3. Fill that aspect exactly
         // rather than applying the VI active-region correction (letterboxing).
         VILockAspectRatio(configWidescreen ? 16 : 4, configWidescreen ? 9 : 3);
         VISetAspectCorrectionEnabled(false);
-#endif
         VISetFrameBufferScale(resolutionMultiplier);
         // One table for both directions. RuntimeConfigFile::IsSupportedGraphicsApi
         // whitelists exactly these config names, so an unrecognised value has
@@ -1463,17 +1444,11 @@ int RuntimeMain(int argc, char** argv) {
         }
         aurora_set_frame_worker_wait_callback(ServiceGuestTimingDuringAuroraFrameWait);
         GxGuestWrite::InstallAuroraHooks();
-#ifdef CASTAWAY_BUILD
         // Decode GX display lists on a worker thread, like the hardware command processor running
         // behind the CPU (about +20% in heavy island views). CASTAWAY_GX_WORKER=0 disables it.
         if (const char* gxWorker = std::getenv("CASTAWAY_GX_WORKER"); !gxWorker || gxWorker[0] != '0') {
             aurora_set_async_gx_decode(true);
         }
-#endif
-#ifndef CASTAWAY_BUILD
-        UpdateMkwDynamicAspectSurface(auroraInfo.windowSize.native_fb_width,
-                                      auroraInfo.windowSize.native_fb_height);
-#endif
         settings_overlay::InitializeRuntimeSettings();
         RT_LOG(RT_TAG_CONFIG) << "video.widescreen=" << (configWidescreen ? "true" : "false")
                   << " SCGetAspectRatio=" << (configWidescreen ? 1 : 0)
@@ -1481,9 +1456,6 @@ int RuntimeMain(int argc, char** argv) {
                   << " window=" << auroraInfo.windowSize.width << "x" << auroraInfo.windowSize.height
                   << " native=" << auroraInfo.windowSize.native_fb_width << "x"
                   << auroraInfo.windowSize.native_fb_height
-                  << " viewportPolicy=" << (g_dynamicAspectRatioEnabled ? "stretch" : "fit")
-                  << " presentAspect="
-                  << (g_dynamicAspectRatioEnabled ? "surface (dynamic EGG canvas)" : "4:3")
                   << std::endl;
         g_auroraInitialized.store(true, std::memory_order_release);
 
@@ -1553,4 +1525,4 @@ int RuntimeMain(int argc, char** argv) {
 int main(int argc, char** argv) {
     return RuntimeMain(argc, argv);
 }
-extern "C" bool g_dynamicAspectRatioEnabled = false;
+

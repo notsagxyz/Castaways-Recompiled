@@ -6,7 +6,6 @@
 // llvm-symbolizer (or the module's export table) can name them. Comparing windows and threads
 // shows which code got more expensive and which thread is the bottleneck. The game's host thread
 // is tagged "game".
-#ifdef CASTAWAY_BUILD
 
 #include <windows.h>
 #include <tlhelp32.h>
@@ -142,4 +141,3 @@ void Castaway_StartProfilerForCurrentThread()
     std::thread(ProfilerMain).detach();
 }
 
-#endif // CASTAWAY_BUILD

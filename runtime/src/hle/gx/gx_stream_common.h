@@ -382,7 +382,6 @@ inline void PublishAuroraVtxState(GXVtxFmt fmt, const AuroraVtxPublishOptions& o
         if (IsMatrixIndexAttr(gxAttr)) {
             continue;
         }
-#ifdef CASTAWAY_BUILD
         // Aurora maps a GX_VA_NBT format onto the NRM VAT row, so publishing it
         // when the descriptor carries a plain normal turns 3-float normals into
         // 9-float NBT and every raw-FIFO draw with normals (the EA renderer's)
@@ -390,7 +389,6 @@ inline void PublishAuroraVtxState(GXVtxFmt fmt, const AuroraVtxPublishOptions& o
         if (attr == GX_VA_NBT && g_hleGxState.vtxDesc[GX_VA_NBT] == GX_NONE) {
             continue;
         }
-#endif
         const auto& f = g_hleGxState.vtxAttrFmt[fmt][attr];
         GXSetVtxAttrFmt(fmt, gxAttr, f.cnt, f.type, f.frac);
     }

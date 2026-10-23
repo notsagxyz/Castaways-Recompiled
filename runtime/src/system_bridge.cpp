@@ -340,15 +340,10 @@ void SystemBridge::Initialize() {
     // These set up vtables and other critical infrastructure
     RT_LOG(RT_TAG_RUNTIME) << "Running static constructors for main DOL..." << std::endl;
 
-#ifdef CASTAWAY_BUILD
     // Castaway's __start runs its own .ctors (0x8041A780) through __init_cpp
     // after OSInit; running them here first would call into an uninitialised OS.
     const uint32_t dolCtorStart = 0;
     const uint32_t dolCtorEnd = 0;
-#else
-    const uint32_t dolCtorStart = 0x80244DE0;
-    const uint32_t dolCtorEnd = 0x80244EA0;
-#endif
 
     int dolCount = 0;
     for (uint32_t addr = dolCtorStart; addr < dolCtorEnd; addr += 4) {
@@ -387,13 +382,8 @@ void SystemBridge::Initialize() {
     RT_LOG(RT_TAG_RUNTIME) << "Running static constructors for StaticR.rel..." << std::endl;
 
     // Define range for StaticR.rel .ctors
-#ifdef CASTAWAY_BUILD
     const uint32_t ctorStart = 0;  // Castaway has no StaticR.rel
     const uint32_t ctorEnd = 0;
-#else
-    const uint32_t ctorStart = 0x8088f400;
-    const uint32_t ctorEnd = 0x8088f704;
-#endif
 
     int count = 0;
     for (uint32_t addr = ctorStart; addr < ctorEnd; addr += 4) {
@@ -502,12 +492,8 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     };
 
     std::vector<SeedEntry> entries;
-#ifdef CASTAWAY_BUILD
     // OSRoundUp32B(__ArenaLo); __ArenaLo = 0x805F0108 (lis/addi in Castaway OSInit).
     constexpr uint32_t kMem1ArenaLoDefault = 0x805F0120u;
-#else
-    constexpr uint32_t kMem1ArenaLoDefault = 0x80399180u;
-#endif
     uint32_t mem1ArenaHiDefault = 0x817f0520u;
     constexpr uint32_t kBusClockHz =
         static_cast<uint32_t>(TimeBaseContract::kBusClockHz);

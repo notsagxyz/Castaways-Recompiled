@@ -7,7 +7,6 @@
 // again with the menu's own mmuHide/mmuShow calls. While the panel is open, and for a
 // few frames after it closes, the emulated Wii Remote is held neutral so the
 // click that closed it does not reach the menu.
-#ifdef CASTAWAY_BUILD
 
 #include "abi_bridge.h"
 #include "memory.h"
@@ -441,4 +440,3 @@ extern "C" void MMUTarget_GetLocalizable_Castaway(CpuContext* ctx) {
 }
 REGISTER_NATIVE_FUNCTION_AS(0x801CF868, MMUTarget_GetLocalizable_Castaway, "MMUTarget_GetLocalizable_Castaway");
 
-#endif // CASTAWAY_BUILD

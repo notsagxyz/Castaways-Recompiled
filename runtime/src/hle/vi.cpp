@@ -38,9 +38,7 @@ extern "C" void OSSleepThread_HLE_801aa9b8(CpuContext* cpu);
 extern "C" int g_gxFrameCount;
 extern "C" int32_t OS__DisableInterrupts_801a65ac();
 extern "C" int32_t OS__RestoreInterrupts_801a65d4(int32_t level);
-#ifdef CASTAWAY_BUILD
 uint32_t Castaway_NativeRetraceHz();
-#endif
 
 // Aurora frame cycle tracking - needs external linkage for the GX HLE
 // (declared in gx_internal.h, consumed by gx_frame.cpp). We need to call
@@ -150,17 +148,12 @@ constexpr uint32_t kViNextFrameBufferAddr   = 0x805DCC40; // Castaway CurrBufAdd
 constexpr uint32_t kViNextFrameBufferHwAddr = 0x805D0420; // Castaway HorVer+0x30 (MKWii 0x80350890)
 constexpr uint32_t kViRetraceQueueAddr      = 0x805DCC60; // Castaway retraceQueue (MKWii 0x80386bc0)
 
-// EGG::BaseSystem::sSystem pointer - must be non-null before post-retrace callback is valid
-constexpr uint32_t kEggSSystemAddr = 0x80386F60;
-
 std::chrono::microseconds IntervalForFormat(uint32_t tvFormat) {
-#ifdef CASTAWAY_BUILD
     // Native high frame rate: the EA engine derives its timestep from the
     // retrace period (_retracetime), which castaway_engine.cpp keeps in sync.
     if (const uint32_t hz = Castaway_NativeRetraceHz()) {
         return std::chrono::microseconds(1000000u / hz);
     }
-#endif
     // NTSC-ish defaults to 60 Hz; PAL uses 50 Hz.
     return tvFormat == 1 ? 20000us : 16666us;
 }
@@ -363,16 +356,7 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
             InvokeIndirectCpu(preCb, ctx);
         }
         if (postCb) {
-            // Guard: only invoke callback if sSystem is initialized
-            // The callback dereferences sSystem which must be non-null
-#ifdef CASTAWAY_BUILD
-            const uint32_t sSystemPtr = 1;  // EGG gate is MKWii-only
-#else
-            uint32_t sSystemPtr = Memory::Read32(kEggSSystemAddr);
-#endif
-            if (sSystemPtr != 0) {
-                InvokeIndirectCpu(postCb, ctx);
-            }
+            InvokeIndirectCpu(postCb, ctx);
         }
     }
 
@@ -433,14 +417,12 @@ bool AdvanceDueRetraces(CpuContext* ctx, int maxToProcess, bool serviceAurora)
 
 } // namespace
 
-#ifdef CASTAWAY_BUILD
 // The native frame-rate option changed: retime retraces from now on.
 void VI_HLE_RefreshRetraceInterval() {
     std::lock_guard<std::mutex> lock(g_viMutex);
     g_vi.retraceInterval = IntervalForFormat(g_vi.tvFormat);
     g_vi.pendingRetraceInterval = g_vi.retraceInterval;
 }
-#endif
 
 // Force one retrace boundary to pass, whether or not its wall-clock deadline
 // has arrived, so the guest's retrace callbacks (AsyncDisplay's counters and

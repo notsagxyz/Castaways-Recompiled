@@ -54,10 +54,8 @@ namespace AxDspHle {
 void SetMixWorkerEnabled(bool enabled);
 }
 
-#ifdef CASTAWAY_BUILD
 void CastawayOptions_Draw() noexcept;
 uint32_t CastawayOptions_TargetFps() noexcept;
-#endif
 
 namespace settings_overlay {
 namespace {
@@ -1368,13 +1366,9 @@ void InitializeRuntimeSettings() noexcept {
     RuntimeGameGraphicsOptions::SetDisabledPostProcessingPaths(g_disabledPostProcessingPaths);
     const uint32_t targetFps = kFrameInterpolationTargetFps[static_cast<size_t>(g_frameInterpolationMode)];
     LimitResolutionForFrameRate();
-#ifdef CASTAWAY_BUILD
     // Castaway runs high frame rates natively (castaway_engine.cpp), never interpolated.
     (void)targetFps;
     aurora_set_frame_interpolation_fps(0);
-#else
-    aurora_set_frame_interpolation_fps(targetFps);
-#endif
     aurora_set_display_mode(static_cast<AuroraDisplayMode>(g_displayMode));
     g_displayMode = static_cast<int>(aurora_get_display_mode());
     aurora_set_disable_copy_filter(g_disableCopyFilter);
@@ -1469,16 +1463,12 @@ void Draw() noexcept {
     DrawExitPrompt();
     controller_mapping_wizard::Draw();
     ApplyInputBlockState();
-#ifdef CASTAWAY_BUILD
     CastawayOptions_Draw();
-#endif
     DrawStartupScreen();
 }
 
 bool StartupScreenVisible() noexcept {
-#ifdef CASTAWAY_BUILD
     return false;  // Castaway boots straight into its own EA logo, no runtime cover.
-#endif
     return !g_strapInputAccepted.load(std::memory_order_acquire) ||
            g_presentedFrame < g_startupDismissFrame.load(std::memory_order_relaxed);
 }

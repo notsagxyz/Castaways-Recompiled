@@ -115,9 +115,7 @@ PPC_NATIVE_OVERRIDE_VOID(8037a0bc, GX__SetDispCopyGamma_8016fc24, (uint32_t g), 
 // Copy Execution
 // ============================================================================
 
-#ifdef CASTAWAY_BUILD
 uint32_t Castaway_NativeTargetFps();
-#endif
 
 extern "C" void GX__CopyDisp_8016fc38(uint32_t da, uint32_t c) {
     EnsureAuroraFrameActive();
@@ -129,11 +127,9 @@ extern "C" void GX__CopyDisp_8016fc38(uint32_t da, uint32_t c) {
     // phase, which strictly subsumes the drain this call would perform.
     ++g_gxFrameCount;
     VI_HLE_SetXfbReady(da);
-#ifdef CASTAWAY_BUILD
     // The startup cover is dismissed by MKWii's strap-screen input hook; Castaway
     // has no strap screen, so its first displayed copy ends the cover instead.
     settings_overlay::NotifyStrapInputAccepted();
-#endif
     // Present immediately so post-copy draws don't leak into this frame. Join at the DONE phase
     // (not the cheaper SEALED phase GXDrawDone waits for) because ImGui's draw lists, owned by
     // Aurora's render worker, replay during encode; aurora_end_frame would join here anyway.
@@ -141,7 +137,6 @@ extern "C" void GX__CopyDisp_8016fc38(uint32_t da, uint32_t c) {
     settings_overlay::Draw();
     // Seal, pace to the VI retrace boundary (Aurora renders the sealed frame
     // during the wait), and pre-warm the next frame.
-#ifdef CASTAWAY_BUILD
     // With a native frame rate the game paces itself (EEngine::PreFrameUpdate's limiter), so an
     // extra sleep to the next fine retrace here only adds latency. A/B: CASTAWAY_PRESENT_PACE=1.
     static const bool kForcePace = [] {
@@ -149,9 +144,6 @@ extern "C" void GX__CopyDisp_8016fc38(uint32_t da, uint32_t c) {
         return env != nullptr && env[0] == '1';
     }();
     VI_HLE_PresentFrame(/*presentedXfb=*/true, /*paceToRetrace=*/kForcePace || Castaway_NativeTargetFps() == 0);
-#else
-    VI_HLE_PresentFrame(/*presentedXfb=*/true, /*paceToRetrace=*/true);
-#endif
 }
 
 PPC_NATIVE_OVERRIDE_VOID(8037a0d0, GX__CopyDisp_8016fc38, (uint32_t da, uint32_t c), (da, c));

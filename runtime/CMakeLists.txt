@@ -29,7 +29,7 @@ option(MKW_BUILD_PRODUCTS "Build the translated game executable" ON)
 # so every target created afterwards (mkw_runtime_common, the translated shard
 # libraries and the products in cmake/PublicProducts.cmake) inherits them while
 # aurora-main and its third-party tree stay unaffected.
-set(MKW_PROJECT_COMPILE_DEFINITIONS NOMINMAX CASTAWAY_BUILD)
+set(MKW_PROJECT_COMPILE_DEFINITIONS NOMINMAX)
 
 set(CMAKE_CXX_STANDARD 17)
 

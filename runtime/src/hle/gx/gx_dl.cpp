@@ -803,19 +803,12 @@ struct DlMayContainDrawVisitor {
     bool OnUnknownCommand(uint8_t) { return false; }
     bool OnCallDisplayList(uint32_t addr, uint32_t size, int depth) {
         if (addr == 0 || size == 0) return true;
-#ifdef CASTAWAY_BUILD
         // Even a register-only callee needs the flattening path: the fast path
         // hands the list to Aurora verbatim, and Aurora drops nested CALL_DLs,
         // losing the callee's material/TEV/texture state (EA's model lists call
         // per-material register lists).
         (void)depth;
         return false;
-#else
-        const uint8_t* nested = static_cast<const uint8_t*>(GuestToHostPtr(addr, size));
-        if (!nested) return false;
-        DlMayContainDrawVisitor child;
-        return WalkDisplayList(nested, size, child, depth + 1);
-#endif
     }
 };
 
