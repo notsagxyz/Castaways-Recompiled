@@ -15,8 +15,7 @@ internal sealed class TranslationProjectConfig
         ProjectInputs inputs,
         ProjectTranslation translation,
         ProjectRuntime runtime,
-        ProjectOutput output,
-        IReadOnlyDictionary<string, ProjectProfile> profiles)
+        ProjectOutput output)
     {
         SourcePath = sourcePath;
         WorkspaceRoot = workspaceRoot;
@@ -26,7 +25,6 @@ internal sealed class TranslationProjectConfig
         Translation = translation;
         Runtime = runtime;
         Output = output;
-        Profiles = profiles;
     }
 
     public string SourcePath { get; }
@@ -37,7 +35,6 @@ internal sealed class TranslationProjectConfig
     public ProjectTranslation Translation { get; }
     public ProjectRuntime Runtime { get; }
     public ProjectOutput Output { get; }
-    public IReadOnlyDictionary<string, ProjectProfile> Profiles { get; }
 
     public static TranslationProjectConfig Load(string path)
     {
@@ -113,28 +110,6 @@ internal sealed class TranslationProjectConfig
             ResolveOutput(outputRoot, dto.Output?.DataInitializer, "data_sections_init.cpp"),
             ResolveOutput(outputRoot, dto.Output?.BaseManifest, Path.Combine("base", "base_manifest.json")));
 
-        var profiles = new Dictionary<string, ProjectProfile>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, profileDto) in dto.Profiles ?? new Dictionary<string, ProfileDto>())
-        {
-            profiles[name] = new ProjectProfile(
-                name,
-                profileDto.Enabled ?? true,
-                ResolveOptionalPath(workspaceRoot, profileDto.CodePul),
-                ResolveOptionalPath(workspaceRoot, profileDto.ModRoot),
-                profileDto.Region,
-                ParseOptionalUInt32(profileDto.ModuleGuestBase, $"profiles.{name}.module_guest_base"),
-                ParseOptionalUInt32(profileDto.ModuleLinkBase, $"profiles.{name}.module_link_base"),
-                ResolveOptionalPath(workspaceRoot, profileDto.Output),
-                profileDto.EnableRetroWfc ?? false,
-                profileDto.RetroWfcPayload,
-                ParseOptionalUInt32(
-                    profileDto.RetroWfcLegacyBootstrapHook,
-                    $"profiles.{name}.retro_wfc_legacy_bootstrap_hook"),
-                profileDto.RequiresGameId,
-                NormalizeHash(profileDto.RequiresDolSha256),
-                ResolveRiivolution(profileDto.Riivolution, name));
-        }
-
         var config = new TranslationProjectConfig(
             sourcePath,
             workspaceRoot,
@@ -143,46 +118,12 @@ internal sealed class TranslationProjectConfig
             new ProjectInputs(dol, rel),
             translation,
             runtime,
-            output,
-            profiles);
+            output);
         config.ValidateInputs();
         return config;
     }
 
-    public ProjectProfile? GetProfile(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "base", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
 
-        return Profiles.TryGetValue(name, out var profile)
-            ? profile
-            : throw new InvalidDataException($"Project '{Identity.Id}' has no profile named '{name}'.");
-    }
-
-    public void ValidateProfile(ProjectProfile profile)
-    {
-        if (!profile.Enabled)
-        {
-            throw new InvalidDataException($"Profile '{profile.Name}' is disabled.");
-        }
-        if (!string.IsNullOrWhiteSpace(profile.RequiresGameId) &&
-            !string.Equals(profile.RequiresGameId, Identity.GameId, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException(
-                $"Profile '{profile.Name}' requires game ID {profile.RequiresGameId}, but project is {Identity.GameId ?? "unspecified"}.");
-        }
-        if (!string.IsNullOrWhiteSpace(profile.RequiresDolSha256) &&
-            !string.Equals(profile.RequiresDolSha256, FileSha256(Inputs.Dol.Path), StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException($"Profile '{profile.Name}' is not compatible with this DOL hash.");
-        }
-        if (profile.EnableRetroWfc && string.IsNullOrWhiteSpace(profile.RetroWfcPayload))
-        {
-            throw new InvalidDataException($"Profile '{profile.Name}' enables Retro WFC but has no payload.");
-        }
-    }
 
     /// <summary>The pinned Small Data Area bases (r13/r2), or a diagnostic naming which manifest keys are missing.</summary>
     public (uint Sda1Base, uint Sda2Base) RequireSdaBases()
@@ -250,8 +191,6 @@ internal sealed class TranslationProjectConfig
     private static string ResolveOutput(string outputRoot, string? value, string fallback) =>
         ResolvePath(outputRoot, string.IsNullOrWhiteSpace(value) ? fallback : value);
 
-    private static string? ResolveOptionalPath(string root, string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : ResolvePath(root, value);
 
     private static string ResolvePath(string root, string value)
     {
@@ -262,40 +201,6 @@ internal sealed class TranslationProjectConfig
     private static string Require(string? value, string field) =>
         !string.IsNullOrWhiteSpace(value) ? value : throw new InvalidDataException($"Translation project requires {field}.");
 
-    // Riivolution declarations are verbatim distribution metadata, not paths on this machine:
-    // the XML lives inside the pack the runtime mounts, so it stays a forward-slashed
-    // pack-relative string and is never resolved against the workspace root.
-    private static ProjectRiivolution? ResolveRiivolution(RiivolutionDto? dto, string profileName)
-    {
-        if (dto is null)
-        {
-            return null;
-        }
-
-        var xml = NormalizePackRelativePath(dto.Xml);
-        if (xml.Length == 0)
-        {
-            throw new InvalidDataException($"Translation project requires profiles.{profileName}.riivolution.xml.");
-        }
-
-        var entries = dto.Options ?? [];
-        var options = new List<ProjectRiivolutionOption>(entries.Count);
-        for (var index = 0; index < entries.Count; index++)
-        {
-            var field = $"profiles.{profileName}.riivolution.options[{index}]";
-            var option = entries[index].Option?.Trim() ?? string.Empty;
-            if (option.Length == 0)
-            {
-                throw new InvalidDataException($"Translation project requires {field}.option.");
-            }
-            options.Add(new ProjectRiivolutionOption(
-                entries[index].Section?.Trim() ?? string.Empty,
-                option,
-                ParseUInt32(entries[index].Choice, 0u, $"{field}.choice")));
-        }
-
-        return new ProjectRiivolution(xml, options);
-    }
 
     private static string NormalizePackRelativePath(string? value)
     {
@@ -359,7 +264,6 @@ internal sealed class TranslationProjectConfig
         public TranslationDto? Translation { get; init; }
         public RuntimeDto? Runtime { get; init; }
         public OutputDto? Output { get; init; }
-        public Dictionary<string, ProfileDto>? Profiles { get; init; }
     }
 
     private sealed class IdentityDto
@@ -427,35 +331,8 @@ internal sealed class TranslationProjectConfig
         public string? BaseManifest { get; init; }
     }
 
-    private sealed class ProfileDto
-    {
-        public bool? Enabled { get; init; }
-        public string? CodePul { get; init; }
-        public string? ModRoot { get; init; }
-        public string? Region { get; init; }
-        public string? ModuleGuestBase { get; init; }
-        public string? ModuleLinkBase { get; init; }
-        public string? Output { get; init; }
-        public bool? EnableRetroWfc { get; init; }
-        public string? RetroWfcPayload { get; init; }
-        public string? RetroWfcLegacyBootstrapHook { get; init; }
-        public string? RequiresGameId { get; init; }
-        public string? RequiresDolSha256 { get; init; }
-        public RiivolutionDto? Riivolution { get; init; }
-    }
 
-    private sealed class RiivolutionDto
-    {
-        public string? Xml { get; init; }
-        public List<RiivolutionOptionDto>? Options { get; init; }
-    }
 
-    private sealed class RiivolutionOptionDto
-    {
-        public string? Section { get; init; }
-        public string? Option { get; init; }
-        public string? Choice { get; init; }
-    }
 }
 
 internal sealed record ProjectIdentity(
@@ -482,25 +359,3 @@ internal sealed record ProjectOutput(
     string RuntimeConfig,
     string DataInitializer,
     string BaseManifest);
-internal sealed record ProjectProfile(
-    string Name,
-    bool Enabled,
-    string? CodePul,
-    string? ModRoot,
-    string? Region,
-    uint? ModuleGuestBase,
-    uint? ModuleLinkBase,
-    string? Output,
-    bool EnableRetroWfc,
-    string? RetroWfcPayload,
-    uint? RetroWfcLegacyBootstrapHook,
-    string? RequiresGameId,
-    string? RequiresDolSha256,
-    ProjectRiivolution? Riivolution);
-internal sealed record ProjectRiivolution(
-    string Xml,
-    IReadOnlyList<ProjectRiivolutionOption> Options);
-internal sealed record ProjectRiivolutionOption(
-    string Section,
-    string Option,
-    uint Choice);

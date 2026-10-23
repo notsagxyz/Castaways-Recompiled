@@ -1,6 +1,7 @@
-# Wiicompiled Static Recompiler
+# Static recompiler
 
-The translator parses GameCube/Wii DOL files, decodes PowerPC instructions, lifts them through
+This translator comes from [WiiCompiled](https://github.com/patchzyy/wiicompiled) and is
+licensed under the GPL-3.0 with the rest of the project. It parses GameCube/Wii DOL files, decodes PowerPC instructions, lifts them through
 IR/SSA and type inference, and emits C++ that is compiled into a native executable together with
 a runtime in `runtime/`. Project-specific paths and addresses are supplied through a versioned
 YAML manifest, so the translator itself contains no game-specific data.
@@ -29,7 +30,13 @@ Discovery is purely recursive from the entry point unless the manifest provides 
 `function_map` (one `hexaddr name` per line) that seeds additional function boundaries. Unsupported
 instructions fail translation by default.
 
-See `projects/examples/generic-dol.yml` for a minimal manifest driven by `RECOMP_GENERIC_DOL`.
+See `projects/examples/generic-dol.yml` for a minimal manifest driven by `RECOMP_GENERIC_DOL`,
+and `projects/castaway/manifest.yml` plus `projects/castaway/retranslate.sh` for the real project.
+
+The output is deterministic: the same DOL, manifest, function map and `runtime/src` produce
+byte-identical files. `runtime/src` is an input because the translator indexes the runtime's native
+registrations and the guest globals they read and write, and generates different code for
+translated functions that touch them.
 
 ## Prerequisites
 
@@ -64,9 +71,7 @@ Relative paths resolve from `workspace_root`, which itself resolves from the man
 -  `info [--project path]`
 -  `translate-recursive <address> --project path`
 -  `generate-data-init --project path`
--  `emit-base-manifest --project path`
 -  `emit-build-shards --project path`
--  `translate-mod --project path [--profile name] ...` - static Kamek/Pulsar module translation
 
 Any command prints its own option list with `--help`.
 
