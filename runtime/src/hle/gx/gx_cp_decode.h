@@ -27,7 +27,7 @@ inline void VcdLo(uint32_t value) {
     assign(g_hleGxState.vtxDesc[GX_VA_CLR1], AttrType2(value >> 15));
     assign(g_hleGxState.vtxDesc[GX_VA_NBT], GX_NONE);
     if (changed) {
-        g_hleGxState.InvalidateVtxLayoutHash();
+        g_hleGxState.InvalidateVtxDescHash();
     }
 }
 
@@ -40,7 +40,7 @@ inline void VcdHi(uint32_t value) {
         dst = next;
     }
     if (changed) {
-        g_hleGxState.InvalidateVtxLayoutHash();
+        g_hleGxState.InvalidateVtxDescHash();
     }
 }
 

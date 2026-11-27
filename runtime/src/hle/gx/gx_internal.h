@@ -222,9 +222,14 @@ struct HleGxState {
     VtxAttrFmt vtxAttrFmt[8][26]{};
     // Display-list scans key their decoded index bounds by the active vertex
     // layout. Most display lists reuse that layout, so recompute its content
-    // hash only after a real VCD/VAT mutation.
+    // hash only after a real VCD/VAT mutation. The VAT part (8 formats x 26
+    // attributes) is hashed separately: the game sets it once at startup, while
+    // its render-state cache rewrites the descriptors between meshes, so a
+    // descriptor change only rehashes the 26 descriptors.
     uint64_t vtxLayoutHash = 0;
     bool vtxLayoutHashDirty = true;
+    uint64_t vtxFmtHash = 0;
+    bool vtxFmtHashDirty = true;
     // Bumped on every real vtxDesc/vtxAttrFmt mutation. Consumers that mirror
     // this state (gx_dl.cpp's applied-state mirror) use it to detect that a
     // republish would be a no-op.
@@ -252,7 +257,14 @@ struct HleGxState {
     size_t fifoByteCount = 0;
 
     void ResetVertex();
+    // Any VCD/VAT change; the safe default.
     void InvalidateVtxLayoutHash() noexcept {
+        vtxLayoutHashDirty = true;
+        vtxFmtHashDirty = true;
+        ++vtxStateGeneration;
+    }
+    // A change of vtxDesc only.
+    void InvalidateVtxDescHash() noexcept {
         vtxLayoutHashDirty = true;
         ++vtxStateGeneration;
     }

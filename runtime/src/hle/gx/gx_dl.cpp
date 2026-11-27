@@ -176,6 +176,8 @@ struct HleGxVertexStateSnapshot {
     GXVtxFmt currentVtxFmt;
     uint64_t vtxLayoutHash;
     bool vtxLayoutHashDirty;
+    uint64_t vtxFmtHash;
+    bool vtxFmtHashDirty;
     // Bit per vtxAttrFmt row carried in this snapshot.
     uint32_t vtxAttrFmtRows;
     bool hasVtxDesc;
@@ -193,6 +195,8 @@ static HleGxVertexStateSnapshot CaptureGxVertexState() {
     snapshot.currentVtxFmt = g_hleGxState.currentVtxFmt;
     snapshot.vtxLayoutHash = g_hleGxState.vtxLayoutHash;
     snapshot.vtxLayoutHashDirty = g_hleGxState.vtxLayoutHashDirty;
+    snapshot.vtxFmtHash = g_hleGxState.vtxFmtHash;
+    snapshot.vtxFmtHashDirty = g_hleGxState.vtxFmtHashDirty;
     snapshot.vtxAttrFmtRows = kAllVtxAttrFmtRows;
     snapshot.hasVtxDesc = true;
     snapshot.hasVtxArray = true;
@@ -223,6 +227,8 @@ static void RestoreGxVertexState(const HleGxVertexStateSnapshot& snapshot) {
     }
     g_hleGxState.vtxLayoutHash = snapshot.vtxLayoutHash;
     g_hleGxState.vtxLayoutHashDirty = snapshot.vtxLayoutHashDirty;
+    g_hleGxState.vtxFmtHash = snapshot.vtxFmtHash;
+    g_hleGxState.vtxFmtHashDirty = snapshot.vtxFmtHashDirty;
     // The wholesale desc/attr-fmt overwrite above bypasses the per-field change
     // checks that normally bump this, so mirrors must be told to resync.
     ++g_hleGxState.vtxStateGeneration;
@@ -289,6 +295,8 @@ static HleGxVertexStateSnapshot CaptureGxVertexStateForCpWrites(const std::vecto
     }
     snapshot.vtxLayoutHash = g_hleGxState.vtxLayoutHash;
     snapshot.vtxLayoutHashDirty = g_hleGxState.vtxLayoutHashDirty;
+    snapshot.vtxFmtHash = g_hleGxState.vtxFmtHash;
+    snapshot.vtxFmtHashDirty = g_hleGxState.vtxFmtHashDirty;
     return snapshot;
 }
 
@@ -334,22 +342,30 @@ static uint64_t HashScanLayoutState() {
     if (!g_hleGxState.vtxLayoutHashDirty) {
         return g_hleGxState.vtxLayoutHash;
     }
-    uint64_t hash = 1469598103934665603ull;
-    auto mix = [&hash](uint32_t value) {
+    constexpr uint64_t kFnvOffset = 1469598103934665603ull;
+    auto mix = [](uint64_t& hash, uint32_t value) {
         hash ^= static_cast<uint64_t>(value);
         hash *= 1099511628211ull;
     };
-    for (int attr = 0; attr < 26; ++attr) {
-        mix(static_cast<uint32_t>(g_hleGxState.vtxDesc[attr]));
-    }
-    for (int fmt = 0; fmt < 8; ++fmt) {
-        for (int attr = 0; attr < 26; ++attr) {
-            const auto& f = g_hleGxState.vtxAttrFmt[fmt][attr];
-            mix(static_cast<uint32_t>(f.cnt));
-            mix(static_cast<uint32_t>(f.type));
-            mix(static_cast<uint32_t>(f.frac));
+    if (g_hleGxState.vtxFmtHashDirty) {
+        uint64_t fmtHash = kFnvOffset;
+        for (int fmt = 0; fmt < 8; ++fmt) {
+            for (int attr = 0; attr < 26; ++attr) {
+                const auto& f = g_hleGxState.vtxAttrFmt[fmt][attr];
+                mix(fmtHash, static_cast<uint32_t>(f.cnt));
+                mix(fmtHash, static_cast<uint32_t>(f.type));
+                mix(fmtHash, static_cast<uint32_t>(f.frac));
+            }
         }
+        g_hleGxState.vtxFmtHash = fmtHash;
+        g_hleGxState.vtxFmtHashDirty = false;
     }
+    uint64_t hash = kFnvOffset;
+    for (int attr = 0; attr < 26; ++attr) {
+        mix(hash, static_cast<uint32_t>(g_hleGxState.vtxDesc[attr]));
+    }
+    mix(hash, static_cast<uint32_t>(g_hleGxState.vtxFmtHash));
+    mix(hash, static_cast<uint32_t>(g_hleGxState.vtxFmtHash >> 32));
     g_hleGxState.vtxLayoutHash = hash;
     g_hleGxState.vtxLayoutHashDirty = false;
     return g_hleGxState.vtxLayoutHash;

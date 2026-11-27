@@ -37,7 +37,7 @@ extern "C" void GX__ClearVtxDesc_8016dc34() {
         changed |= g_hleGxState.vtxDesc[i] != GX_NONE;
         g_hleGxState.vtxDesc[i]=GX_NONE;
     }
-    if (changed) g_hleGxState.InvalidateVtxLayoutHash();
+    if (changed) g_hleGxState.InvalidateVtxDescHash();
     // GXClearVtxDesc resets descriptors only; array base/stride state persists.
     GXClearVtxDesc();
 }
@@ -51,7 +51,7 @@ extern "C" void GX__SetVtxDesc_8016d3a4(uint32_t a, uint32_t t) {
     if (a == GX_VA_NBT) {
         g_hleGxState.vtxDesc[GX_VA_NBT] = GX_NONE;
     }
-    if (g_hleGxState.vtxDesc[attr] != oldType) g_hleGxState.InvalidateVtxLayoutHash();
+    if (g_hleGxState.vtxDesc[attr] != oldType) g_hleGxState.InvalidateVtxDescHash();
     // Forward matrix-index attributes too. Aurora re-emits its whole shadow VCD
     // whenever any attribute changes, so a PNMTXIDX that only the HLE knows about
     // is cleared by the next GXSetVtxDesc(POS/NRM/...), and skinned display lists
