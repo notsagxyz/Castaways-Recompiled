@@ -27,9 +27,7 @@ if ($Pgo) {
     Get-Process CastawaysRecompiled -ErrorAction SilentlyContinue | Stop-Process -Force
     & cmd.exe /c "$root\configure_castaway_pgo_use.bat" *> (Join-Path $here 'pgo_use_configure.log')
     # The profile is not a build-graph input, so a new one does not rebuild anything by itself.
-    & "$root	oolchain\llvm-mingwin
-inja.exe" -C "$root
-ative-build-pgo-use" clean | Out-Null
+    & (Join-Path $root 'toolchain\llvm-mingw\bin\ninja.exe') -C (Join-Path $root 'native-build-pgo-use') clean | Out-Null
     & cmd.exe /c "$root\build_castaway_pgo_use.bat" *> (Join-Path $here 'pgo_use_build.log')
     Note ("PGO: build " + ((Get-Content (Join-Path $here 'pgo_use_build.log') -Tail 1) -join ' '))
     $Configs += 'pgo=native-build-pgo-use'
