@@ -2,6 +2,8 @@
 #include "isa/big_endian.h"
 #include "gx_internal.h"
 
+#include <aurora/gfx.h>
+
 namespace {
     static inline void SwapBeF32ArrayToHost(const uint32_t* srcBe, float* dst, size_t count) {
         const auto* bytes = reinterpret_cast<const uint8_t*>(srcBe);
@@ -126,17 +128,15 @@ PPC_NATIVE_OVERRIDE_VOID(8037ca00, GX__GetProjectionv_801730cc, (uint32_t pa), (
 // Matrix Loading
 // ============================================================================
 
+// The guest's big-endian matrix bytes go into the FIFO unchanged (see AuroraLoadPosMtxImmBE).
 extern "C" void GX__LoadPosMtxImm_8017310c(uint32_t ma, uint32_t id) {
-    const uint32_t* raw=(const uint32_t*)GuestToHostPtr(ma); float m[12];
-    SwapBeF32ArrayToHost(raw, m, 12);
-    GXLoadPosMtxImm((float(*)[4])m, id);
+    AuroraLoadPosMtxImmBE(GuestToHostPtr(ma, 48), id);
 }
 PPC_NATIVE_OVERRIDE_VOID(8037ca40, GX__LoadPosMtxImm_8017310c, (uint32_t ma, uint32_t id), (ma, id));
 
 
 extern "C" void GX__LoadNrmMtxImm_80173188(uint32_t ma, uint32_t id) {
-    const uint32_t* raw=(const uint32_t*)GuestToHostPtr(ma, 48); float m[12];
-    SwapBeF32ArrayToHost(raw, m, 12); GXLoadNrmMtxImm((float(*)[4])m, id);
+    AuroraLoadNrmMtxImmBE(GuestToHostPtr(ma, 48), id);
 }
 PPC_NATIVE_OVERRIDE_VOID(8037CA90, GX__LoadNrmMtxImm_80173188, (uint32_t ma, uint32_t id), (ma, id));
 

@@ -83,6 +83,60 @@ void GXLoadNrmMtxImm(const void* mtx_, u32 id) {
   GX_WRITE_F32(mtx[10]);
 }
 
+namespace {
+// Big-endian guest words to host floats, for the display-list recording fallback below.
+void SwapBeWordsToFloats(const u8* src, f32* dst, int count) {
+  for (int i = 0; i < count; ++i) {
+    u32 word;
+    std::memcpy(&word, src + i * 4, 4);
+    word = __builtin_bswap32(word);
+    std::memcpy(&dst[i], &word, 4);
+  }
+}
+} // namespace
+
+// Matrix loads straight from big-endian guest memory. The FIFO carries the matrix as big-endian
+// words, which is how the guest stores it, so the bytes are copied unchanged in one write instead
+// of being swapped to host floats and back one field at a time (GXLoadPosMtxImm and
+// GXLoadNrmMtxImm were 3.5% of the game thread). While a display list is being recorded the
+// per-field path is kept, so a nearly full recording buffer truncates exactly as before.
+extern "C" void AuroraLoadPosMtxImmBE(const void* beMtx, u32 id) {
+  CHECK(id >= GX_PNMTX0 && id <= GX_PNMTX9, "invalid pn mtx {}", static_cast<int>(id));
+  const auto* src = static_cast<const u8*>(beMtx);
+  if (aurora::gx::fifo::in_display_list()) {
+    f32 mtx[12];
+    SwapBeWordsToFloats(src, mtx, 12);
+    GXLoadPosMtxImm(mtx, id);
+    return;
+  }
+  u8 packet[1 + 4 + 48];
+  packet[0] = 0x10;
+  const u32 reg = __builtin_bswap32((id * 4) | 0xB0000);
+  std::memcpy(packet + 1, &reg, 4);
+  std::memcpy(packet + 5, src, 48);
+  aurora::gx::fifo::write_data(packet, sizeof(packet));
+}
+
+extern "C" void AuroraLoadNrmMtxImmBE(const void* beMtx, u32 id) {
+  CHECK(id >= GX_PNMTX0 && id <= GX_PNMTX9, "invalid pn mtx {}", static_cast<int>(id));
+  const auto* src = static_cast<const u8*>(beMtx);
+  if (aurora::gx::fifo::in_display_list()) {
+    f32 mtx[12];
+    SwapBeWordsToFloats(src, mtx, 12);
+    GXLoadNrmMtxImm(mtx, id);
+    return;
+  }
+  // 3x3 from the 3x4 matrix: rows 0-2 without the translation column.
+  u8 packet[1 + 4 + 36];
+  packet[0] = 0x10;
+  const u32 reg = __builtin_bswap32((id * 3 + 0x400) | 0x80000);
+  std::memcpy(packet + 1, &reg, 4);
+  std::memcpy(packet + 5, src, 12);
+  std::memcpy(packet + 17, src + 16, 12);
+  std::memcpy(packet + 29, src + 32, 12);
+  aurora::gx::fifo::write_data(packet, sizeof(packet));
+}
+
 void GXSetCurrentMtx(u32 id) {
   CHECK(id >= GX_PNMTX0 && id <= GX_PNMTX9, "invalid pn mtx {}", id);
   SET_REG_FIELD(0, __gx->matIdxA, 6, 0, id);

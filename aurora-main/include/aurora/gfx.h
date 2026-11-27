@@ -90,6 +90,9 @@ void aurora_set_per_pixel_lighting(bool enabled);
 void AuroraClearEfb(uint8_t r, uint8_t g, uint8_t b, uint8_t a, uint32_t depth24);
 // GXCallDisplayList for a host buffer the caller may overwrite immediately after the call.
 void AuroraCallDisplayListTransient(const void* data, uint32_t nbytes);
+// GXLoadPosMtxImm / GXLoadNrmMtxImm for a 3x4 matrix stored big-endian (guest memory).
+void AuroraLoadPosMtxImmBE(const void* beMtx, uint32_t id);
+void AuroraLoadNrmMtxImmBE(const void* beMtx, uint32_t id);
 
 // Controls whether display copies bypass the Wii's vertical copy filter.
 void aurora_set_disable_copy_filter(bool disabled);
