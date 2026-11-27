@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")/../.."
 ROOT=$(pwd)
 build() {
-    powershell.exe -NoProfile -Command "Get-Process CastawaysRecompiled -ErrorAction SilentlyContinue | Stop-Process -Force"
+    powershell.exe -NoProfile -Command "Get-Process CastawaysRecompiled -ErrorAction SilentlyContinue | Stop-Process -Force" || true
     cmd.exe //c "$(cygpath -w "$ROOT/build_castaway.bat")" > projects/castaway/variant_build.log 2>&1
     tail -1 projects/castaway/variant_build.log
     grep -q "Build exit code: 0" projects/castaway/variant_build.log
