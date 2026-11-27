@@ -114,6 +114,16 @@ set(MKW_AURORA_DIR "${CMAKE_CURRENT_LIST_DIR}/../aurora-main")
 # Fast-math may erase them and change guest-visible integer conversions.
 set(MKW_TRANSLATED_PPC_FP_OPTIONS -fno-fast-math -ffp-contract=off)
 
+# Reproducible output: the same sources, toolchain and flags must give the same executable bytes
+# (the launcher verifies hashes). No link timestamp in the PE header, and source/build paths are
+# written relative (.) instead of as absolute paths, for this directory and everything added below
+# it, including Aurora and its third-party tree.
+if(MINGW)
+    add_link_options(-Wl,--no-insert-timestamp)
+endif()
+get_filename_component(MKW_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+add_compile_options("-ffile-prefix-map=${CMAKE_BINARY_DIR}=build" "-ffile-prefix-map=${MKW_REPO_ROOT}=.")
+
 # ----------------------------------------------------------------------
 # Third-party: aurora-main (provides SDL3 + GPU backends)
 # ----------------------------------------------------------------------

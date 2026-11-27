@@ -159,7 +159,7 @@ void CARDInit(const char* game, const char* maker) {
     return;
   }
   Initialized = true;
-  Log.info("CARD API Initialized BUILT <{} {}>", __DATE__, __TIME__);
+  Log.info("CARD API Initialized");
 
   for (int i = 0; i < CardChannels.size(); ++i) {
     switch (SelectedFileType) {
