@@ -1,4 +1,5 @@
 ﻿#include "hle_stubs.h"
+#include "fiber_manager.h"
 #include "isa/big_endian.h"
 #include "hle/dvd_contract.h"
 #include "hle/runtime_parse_helpers.h"
@@ -13,12 +14,18 @@ extern "C" void GxNotifyGuestRamDmaWrite(uint32_t addr, uint32_t size);
 #include "runtime_config.h"
 #include "runtime_log.h"
 #include "runtime_product.h"
+#include "../os/os_internal.h"
 
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <memory>
+#include <thread>
 #include <vector>
 #include <string>
 #include <map>
@@ -741,11 +748,21 @@ PPC_NATIVE_OVERRIDE_VOID(8036C088, DVDInit_8015EA1C, (), ());
 
 // FST-only DVD functions run translated so mods can override them safely.
 
-// 0x8036BEA0 -> DVDReadPrio
-extern "C" int32_t DVDReadPrio_8015E834(uint32_t fileInfoPtr, uint32_t bufferPtr, int32_t length, int32_t offset, int32_t prio)
-{
-    (void)prio;
+void OS_HLE_WakeupThreadNoReschedule(CpuContext* ctx, uint32_t waitQueue);  // os_scheduler.cpp
 
+namespace {
+// One validated DVDReadPrio request: which indexed file, and the clamped range to read.
+struct ResolvedDvdRead {
+    const DVDFileEntry* entry = nullptr;
+    uint32_t offset = 0;
+    uint32_t length = 0;
+};
+
+// Validates a DVDReadPrio request. Returns 0 with `read` filled in, or the negative result of
+// DvdReadFatal (which already marked the file info) when the request cannot be served.
+int32_t ResolveDvdRead(uint32_t fileInfoPtr, uint32_t bufferPtr, int32_t length, int32_t offset,
+                       ResolvedDvdRead& read)
+{
     uint32_t startWords = 0;
     try {
         startWords = Memory::Read32(fileInfoPtr + DVD_FILEINFO_OFFSET_ADDR);
@@ -791,22 +808,176 @@ extern "C" int32_t DVDReadPrio_8015E834(uint32_t fileInfoPtr, uint32_t bufferPtr
                             "DVD read destination is outside guest memory");
     }
 
-    std::vector<uint8_t> tempBuf;
-    DvdReadContract::HostReadFailure failure;
-    if (!DvdReadContract::ReadExact(entry.hostPath, uOffset, uLength, tempBuf, failure)) {
-        return DvdReadFatal(fileInfoPtr, HostPathText(entry.hostPath), offset, uLength,
+    read.entry = &entry;
+    read.offset = uOffset;
+    read.length = uLength;
+    return 0;
+}
+
+// Publishes a completed host read like the drive's DMA and marks the file info done.
+int32_t FinishDvdRead(uint32_t fileInfoPtr, uint32_t bufferPtr, int32_t offset, const ResolvedDvdRead& read,
+                      bool ok, DvdReadContract::HostReadFailure failure, const std::vector<uint8_t>& data)
+{
+    if (!ok) {
+        return DvdReadFatal(fileInfoPtr, HostPathText(read.entry->hostPath), offset, read.length,
                             DvdReadContract::Describe(failure));
     }
 
-    CopyToGuestAsDma(bufferPtr, tempBuf.data(), uLength);
+    CopyToGuestAsDma(bufferPtr, data.data(), read.length);
 
-    Memory::Write32(fileInfoPtr + DVD_CB_OFFSET_TRANSFERRED, uLength);
+    Memory::Write32(fileInfoPtr + DVD_CB_OFFSET_TRANSFERRED, read.length);
     Memory::Write32(fileInfoPtr + DVD_CB_OFFSET_STATE, DVD_STATE_END);
     CompleteDvdCancelState();
 
-    return static_cast<int32_t>(uLength);
+    return static_cast<int32_t>(read.length);
 }
-PPC_NATIVE_OVERRIDE(8036BEA0, DVDReadPrio_8015E834, int32_t, (uint32_t f, uint32_t b, int32_t l, int32_t o, int32_t p), (f, b, l, o, p));
+
+// Host side of the asynchronous DVDReadPrio: one I/O thread serves the requests in order, like the
+// drive. It only fills host buffers; guest memory is written by the reading guest thread itself
+// once it runs again.
+struct HostDvdRead {
+    fs::path path;
+    uint64_t offset = 0;
+    uint32_t length = 0;
+    std::vector<uint8_t> data;
+    DvdReadContract::HostReadFailure failure = DvdReadContract::HostReadFailure::None;
+    bool ok = false;
+    std::atomic<bool> done{false};
+};
+
+std::mutex g_hostReadMutex;
+std::condition_variable g_hostReadReady;
+// Signalled (with g_hostReadMutex) when a read finishes, for readers inside their grace period.
+std::condition_variable g_hostReadDone;
+// How long a reader waits on the host before parking. Reads served from the OS file cache finish
+// well within it, so loading screens keep their speed (parking costs up to one idle-loop pass per
+// read, which tripled the save load time); only reads that really wait for the disk park.
+constexpr auto kHostReadGrace = std::chrono::milliseconds(1);
+std::deque<std::shared_ptr<HostDvdRead>> g_hostReadQueue;
+// Completions not yet announced to the guest; the main thread's idle loop wakes the readers.
+std::atomic<uint32_t> g_hostReadsCompleted{0};
+// The guest thread that runs EEngine::Idle and delivers the completions; it must never park on a
+// DVD read itself. Zero until the idle loop first runs, which keeps boot-time reads synchronous.
+std::atomic<uint32_t> g_dvdIdleThread{0};
+
+// SDK __DVDThreadQueue (.sbss): DVDReadPrio's own wait queue. It is otherwise unused because the
+// SDK's synchronous read wrapper is replaced; zero is an empty OSThreadQueue.
+constexpr uint32_t kDvdThreadQueueAddr = 0x805DC708u;
+
+void HostReadWorkerMain()
+{
+    for (;;) {
+        std::shared_ptr<HostDvdRead> read;
+        {
+            std::unique_lock lock(g_hostReadMutex);
+            g_hostReadReady.wait(lock, [] { return !g_hostReadQueue.empty(); });
+            read = std::move(g_hostReadQueue.front());
+            g_hostReadQueue.pop_front();
+        }
+        read->ok = DvdReadContract::ReadExact(read->path, read->offset, read->length, read->data, read->failure);
+        {
+            std::lock_guard lock(g_hostReadMutex);
+            read->done.store(true, std::memory_order_release);
+        }
+        g_hostReadDone.notify_all();
+        g_hostReadsCompleted.fetch_add(1, std::memory_order_release);
+    }
+}
+
+void SubmitHostRead(std::shared_ptr<HostDvdRead> read)
+{
+    static std::once_flag started;
+    std::call_once(started, [] { std::thread(HostReadWorkerMain).detach(); });
+    {
+        std::lock_guard lock(g_hostReadMutex);
+        g_hostReadQueue.push_back(std::move(read));
+    }
+    g_hostReadReady.notify_one();
+}
+
+// Parking is only safe on a real guest thread that SelectThread may switch away from, and never on
+// the idle thread that delivers the wakeups. CASTAWAY_SYNC_DVD=1 keeps every read synchronous, for
+// troubleshooting and A/B measurements.
+bool CanParkForDvdRead()
+{
+    static const bool kSyncOnly = [] {
+        const char* env = std::getenv("CASTAWAY_SYNC_DVD");
+        return env != nullptr && env[0] == '1';
+    }();
+    if (kSyncOnly || !Fiber::GuestFiberManager::IsInitialized() || Memory::Read32(kSchedulerIdleFlagAddr) != 0) {
+        return false;
+    }
+    const uint32_t idleThread = g_dvdIdleThread.load(std::memory_order_relaxed);
+    const uint32_t current = Memory::Read32(kOSRunningContextAddr);
+    return idleThread != 0 && current != 0 && current != idleThread;
+}
+} // namespace
+
+// Synchronous DVDReadPrio body, also used by the async HLE entry points below.
+extern "C" int32_t DVDReadPrio_8015E834(uint32_t fileInfoPtr, uint32_t bufferPtr, int32_t length, int32_t offset, int32_t prio)
+{
+    (void)prio;
+    ResolvedDvdRead read;
+    if (const int32_t error = ResolveDvdRead(fileInfoPtr, bufferPtr, length, offset, read); error < 0) {
+        return error;
+    }
+    std::vector<uint8_t> data;
+    DvdReadContract::HostReadFailure failure;
+    const bool ok = DvdReadContract::ReadExact(read.entry->hostPath, read.offset, read.length, data, failure);
+    return FinishDvdRead(fileInfoPtr, bufferPtr, offset, read, ok, failure, data);
+}
+
+// 0x8036BEA0 -> DVDReadPrio
+// All guest threads share one host thread, so a host read inside DVDReadPrio stalled the whole game
+// (the resource loader thread's reads showed up as 100-500 ms hitches on an HDD). Like the SDK's
+// own DVDReadPrio, the calling thread now sleeps on __DVDThreadQueue until its read is done while
+// the other guest threads keep running; the read itself happens on the host I/O thread.
+extern "C" void DVDReadPrio_Castaway(CpuContext* ctx)
+{
+    const uint32_t fileInfoPtr = ctx->gpr[3];
+    const uint32_t bufferPtr = ctx->gpr[4];
+    const auto length = static_cast<int32_t>(ctx->gpr[5]);
+    const auto offset = static_cast<int32_t>(ctx->gpr[6]);
+    const auto prio = static_cast<int32_t>(ctx->gpr[7]);
+    if (!CanParkForDvdRead()) {
+        ctx->gpr[3] = static_cast<uint32_t>(DVDReadPrio_8015E834(fileInfoPtr, bufferPtr, length, offset, prio));
+        return;
+    }
+
+    ResolvedDvdRead resolved;
+    if (const int32_t error = ResolveDvdRead(fileInfoPtr, bufferPtr, length, offset, resolved); error < 0) {
+        ctx->gpr[3] = static_cast<uint32_t>(error);
+        return;
+    }
+    auto read = std::make_shared<HostDvdRead>();
+    read->path = resolved.entry->hostPath;
+    read->offset = resolved.offset;
+    read->length = resolved.length;
+    Memory::Write32(fileInfoPtr + DVD_CB_OFFSET_STATE, DVD_STATE_BUSY);
+    SubmitHostRead(read);
+
+    const auto isDone = [&read] { return read->done.load(std::memory_order_acquire); };
+    {
+        std::unique_lock lock(g_hostReadMutex);
+        g_hostReadDone.wait_for(lock, kHostReadGrace, isDone);
+    }
+    const int32_t irqState = OS__DisableInterrupts_801a65ac();
+    while (!isDone()) {
+        if (!CanParkForDvdRead()) {
+            // Only reachable if the scheduler became unswitchable mid-wait: block like before.
+            std::unique_lock lock(g_hostReadMutex);
+            g_hostReadDone.wait(lock, isDone);
+            break;
+        }
+        ctx->gpr[3] = kDvdThreadQueueAddr;
+        OSSleepThread_HLE_801aa9b8(ctx);
+    }
+    OS__RestoreInterrupts_801a65d4(irqState);
+
+    ctx->gpr[3] = static_cast<uint32_t>(
+        FinishDvdRead(fileInfoPtr, bufferPtr, offset, resolved, read->ok, read->failure, read->data));
+}
+PPC_NATIVE_OVERRIDE_VOID(8036BEA0, DVDReadPrio_Castaway, (CpuContext* ctx), (ctx));
 
 // 0x8036BDB8 -> DVDReadAsyncPrio (internal)
 // HLE: perform synchronous read and invoke callback immediately.
@@ -839,6 +1010,13 @@ extern "C" int32_t DVD__ReadAsyncPrio_HLE_8015e74c(uint32_t fileInfoPtr,
 // thread's idle loop), each with its own copy of the register file.
 void Castaway_DeliverDvdCallbacks(CpuContext* ctx)
 {
+    if (g_dvdIdleThread.load(std::memory_order_relaxed) == 0) {
+        g_dvdIdleThread.store(Memory::Read32(kOSRunningContextAddr), std::memory_order_relaxed);
+    }
+    if (g_hostReadsCompleted.exchange(0, std::memory_order_acquire) != 0) {
+        OS_HLE_WakeupThreadNoReschedule(ctx, kDvdThreadQueueAddr);
+    }
+
     std::vector<PendingDvdCallback> due;
     {
         std::lock_guard<std::mutex> lock(g_pendingDvdCallbacksMutex);
