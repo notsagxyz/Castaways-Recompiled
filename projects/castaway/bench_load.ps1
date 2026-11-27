@@ -1,4 +1,5 @@
-# Reproducible in-game benchmark: boots, loads the saved game ("Continue Game" -> "Yes"),
+# Reproducible in-game benchmark: boots, loads the saved game ("Yes" to "Load saved game data?",
+# then "Continue Game"),
 # waits for the island (optionally turning the camera once to the left with -TurnLeft), then
 # reports FPS and the per-frame stats from the last samples.
 # Usage: powershell -File bench_load.ps1 [-Worker 0|1] [-Hz 240] [-BuildDir native-build]
@@ -6,18 +7,20 @@ param([string]$Worker = '0', [int]$Hz = 240, [string]$BuildDir = 'native-build',
 $env:CASTAWAY_GX_WORKER = $Worker
 $env:CASTAWAY_NATIVE_HZ = "$Hz"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$steps = @("wait:10", "key:enter", "wait:10", "key:enter", "wait:6", "key:enter", "wait:5", "key:enter",
-           "wait:12", "move:0.59:0.63", "wait:1", "click", "wait:4", "move:0.497:0.503", "wait:1", "click",
-           "wait:$Settle")
+# enter-game watches the screen and clicks what is actually there (the old fixed-time clicks missed
+# "Continue Game" whenever a screen came up a little late); it needs the frame time log.
+$env:CASTAWAY_FRAMETIME_LOG = '1'
+$steps = @("enter-game:180", "wait:$Settle")
 if ($TurnLeft) { $steps += @("key:left") }
 $steps += @("wait:25", "shot:bench")
 $job = Start-Job -ScriptBlock {
     param($root, $steps, $worker, $hz, $buildDir)
-    $env:CASTAWAY_GX_WORKER = $worker; $env:CASTAWAY_NATIVE_HZ = "$hz"
+    $env:CASTAWAY_GX_WORKER = $worker; $env:CASTAWAY_NATIVE_HZ = "$hz"; $env:CASTAWAY_FRAMETIME_LOG = '1'
     Set-Location $root
     & "$root\projects\castaway\run_script.ps1" -Steps $steps -BuildDir $buildDir
 } -ArgumentList $root, $steps, $Worker, $Hz, $BuildDir
-if (-not (Wait-Job $job -Timeout ($Settle + 150))) { Write-Output "TIMEOUT" }
+if (-not (Wait-Job $job -Timeout ($Settle + 240))) { Write-Output "TIMEOUT" }
+Receive-Job $job | Where-Object { $_ -match '^(enter-game|dialog|menu|exited)' }
 Get-Process CastawaysRecompiled -ErrorAction SilentlyContinue | Stop-Process -Force
 $log = "$root\$BuildDir\run.err"
 $fps = Select-String $log -Pattern "frames/2s=(\d+)" | ForEach-Object { [int]$_.Matches[0].Groups[1].Value / 2 } | Select-Object -Last 10
