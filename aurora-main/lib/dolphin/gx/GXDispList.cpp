@@ -97,6 +97,24 @@ void AuroraCallDisplayListTransient(const void* data, u32 nbytes) {
   aurora::gx::fifo::process(static_cast<const u8*>(data), nbytes, true);
 }
 
+// FIFO command packets (XF register loads) from a buffer the caller reuses right away. With async
+// decode, GXCallDisplayList would queue them as a list borrowing that buffer until the worker gets
+// to it; they are appended to the pending FIFO stream instead, which is decoded in the same order,
+// before the next list. Synchronous decode and display-list recording keep GXCallDisplayList.
+void AuroraWriteFifoPackets(const void* data, u32 nbytes) {
+  if (!aurora::gx::fifo::async_decode_enabled() || aurora::gx::fifo::in_display_list()) {
+    GXCallDisplayList(data, nbytes);
+    return;
+  }
+  if (__gx->dirtyState != 0) {
+    __GXSetDirtyState();
+  }
+  if (*reinterpret_cast<u32*>(&__gx->vNum) != 0) {
+    __GXSendFlushPrim();
+  }
+  aurora::gx::fifo::write_data(data, nbytes);
+}
+
 void GXCallDisplayListLE(const void* data, u32 nbytes) {
   // Flush any pending dirty state before calling
   if (__gx->dirtyState != 0) {

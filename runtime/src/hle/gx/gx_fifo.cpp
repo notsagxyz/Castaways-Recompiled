@@ -1,4 +1,5 @@
 #include "gx_internal.h"
+#include <aurora/gfx.h>
 #include "gx_stream_common.h"
 #include "gx_cp_decode.h"
 #include "isa/big_endian.h"
@@ -452,7 +453,7 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
             const uint16_t countWords = ReadBE16(data + 1);
             const uint32_t packetBytes = 1u + 4u + (static_cast<uint32_t>(countWords) + 1u) * 4u;
             if (g_hleGxState.fifoByteCount < packetBytes) break;
-            GXCallDisplayList(data, packetBytes);
+            AuroraWriteFifoPackets(data, packetBytes);
             GXMarkFrameWork();
             if (!consumeBytes(packetBytes, sink)) break;
             continue;
@@ -462,7 +463,7 @@ void HleFifoWrite(u32 val, uint32_t sizeBytes) {
             if (g_hleGxState.fifoByteCount < 5) break;
             const uint32_t xfValue = ReadBE32(data + 1);
             ApplyIndexedXfArrayForPacket(cmd, xfValue);
-            GXCallDisplayList(data, 5);
+            AuroraWriteFifoPackets(data, 5);
             GXMarkFrameWork();
             if (!consumeBytes(5, sink)) break;
             continue;
@@ -704,7 +705,7 @@ static uint32_t ApplyFifoPacketsDirect(const uint8_t* data, uint32_t sizeBytes) 
             const uint16_t countWords = ReadBE16(packet + 1);
             const uint32_t packetBytes = 1u + 4u + (static_cast<uint32_t>(countWords) + 1u) * 4u;
             if (avail < packetBytes) break;
-            GXCallDisplayList(packet, packetBytes);
+            AuroraWriteFifoPackets(packet, packetBytes);
             GXMarkFrameWork();
             offset += packetBytes;
             continue;
