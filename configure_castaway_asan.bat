@@ -13,7 +13,7 @@ set "CMAKE=E:\Programas\CMake\bin\cmake.exe"
   "-DCMAKE_C_COMPILER=E:/SimsPort/wiicompiled/toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe" ^
   "-DCMAKE_CXX_COMPILER=E:/SimsPort/wiicompiled/toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang++.exe" ^
   "-DCMAKE_RC_COMPILER=E:/SimsPort/wiicompiled/toolchain/llvm-mingw/bin/x86_64-w64-mingw32-windres.exe" ^
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMKW_ASAN=ON ^
+  -DCMAKE_BUILD_TYPE=Release -DMKW_ASAN=ON "-DCMAKE_C_FLAGS=-g" "-DCMAKE_CXX_FLAGS=-g" ^
   -DCMAKE_SYSTEM_PROCESSOR=x86_64 ^
   -DAURORA_DAWN_PROVIDER=package ^
   -DAURORA_SDL3_PROVIDER=vendor ^
