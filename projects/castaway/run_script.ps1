@@ -1,8 +1,9 @@
 # Launch CastawaysRecompiled.exe and run a timed script of key presses and window captures.
 # Steps: "wait:<s>", "key:<name>", "hold:<name>:<ms>", "shot:<name>",
 #        "move:<fx>:<fy>" (cursor to a fraction of the client area), "click" (left button),
-#        "enter-game:<timeout s>" (drive the boot screens until the saved game is loaded; stops the
-#        script if that fails).
+#        "enter-game:<timeout s>" (drive the boot screens with the mouse until the saved game is
+#        loaded; stops the script if that fails), "wait-island:<timeout s>" (wait for the island
+#        without any input, for runs with CASTAWAY_BENCH_AUTOLOAD=1).
 param([string[]]$Steps, [string]$BuildDir = "native-build")
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
@@ -67,7 +68,9 @@ function Classify($bmp) {
 # Draw count of the last logged frame, or -1 before the log has rows.
 function LastDraws() {
   if (-not (Test-Path frametimes.csv)) { return -1 }
-  $fields = (Get-Content frametimes.csv -Tail 1).Split(',')
+  $last = Get-Content frametimes.csv -Tail 1
+  if (-not $last) { return -1 }
+  $fields = $last.Split(',')
   if ($fields.Count -ge 3 -and $fields[2] -match '^\d+$') { return [int]$fields[2] }
   return -1
 }
@@ -112,6 +115,15 @@ foreach ($step in $Steps) {
       $pt = New-Object RunW+POINT; $pt.X = [int]($c.R * [double]$parts[1]); $pt.Y = [int]($c.B * [double]$parts[2])
       [RunW]::ClientToScreen($h, [ref]$pt) | Out-Null; [RunW]::SetCursorPos($pt.X, $pt.Y) | Out-Null
       Write-Output "move $($parts[1]),$($parts[2])" }
+    'wait-island' {
+      # With CASTAWAY_BENCH_AUTOLOAD=1 the runtime presses A by itself; this only waits.
+      $deadline = (Get-Date).AddSeconds([double]$parts[1]); $result = 'timeout'
+      while ((Get-Date) -lt $deadline) {
+        $p.Refresh(); if ($p.HasExited) { $result = 'exited'; break }
+        if (IslandReached) { $result = 'island'; break }
+        Start-Sleep -Milliseconds 500
+      }
+      Write-Output "wait-island: $result"; $abort = $result -ne 'island' }
     'enter-game' { $script:enterLog = @(); $result = EnterGame ([double]$parts[1])
                    $script:enterLog | ForEach-Object { Write-Output $_ }; Write-Output "enter-game: $result"
                    $abort = $result -ne 'island' }

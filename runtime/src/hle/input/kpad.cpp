@@ -2,10 +2,14 @@
 #include "memory.h"
 #include "wii_remote_input.h"
 
+#include <aurora/gfx.h>
+
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 
 // KPAD HLE fed by a real Bluetooth Wii Remote. The game calls KPADRead once per
 // frame with room for 16 KPADStatus entries and only looks at entry 0; with a
@@ -48,6 +52,43 @@ constexpr int8_t kWpadErrNoController = -1;
 constexpr float kRawAccZero = 512.0f;
 constexpr float kRawAccPerG = 100.0f;
 
+// Benchmark boot driver (CASTAWAY_BENCH_AUTOLOAD=1): while the GX scene is menu-sized (fewer than
+// 900 draws: language, logos, "Press the A Button", "Load saved game data?") it points at the middle
+// of the screen, where the dialog's "Yes" is, and presses A for 100 ms every 1.5 s; it stops for good
+// once the island is drawn (1500+ draws). Scripted benchmarks then need neither the mouse, the
+// keyboard nor window focus.
+constexpr uint32_t kWpadButtonA = 0x0800;
+// KPAD pointer position of the "Yes" button (screen 0.497, 0.503 through the mouse mapping in
+// wii_remote_input.cpp).
+constexpr float kYesPointer[2] = {0.03f, 0.09f};
+
+// Returns whether the driver is active; `buttons` gets the bits to add this frame.
+bool BenchmarkAutoload(uint32_t& buttons)
+{
+    static const bool enabled = [] {
+        const char* env = std::getenv("CASTAWAY_BENCH_AUTOLOAD");
+        return env != nullptr && env[0] == '1';
+    }();
+    static bool done = false;
+    buttons = 0;
+    if (!enabled || done) {
+        return false;
+    }
+    const uint32_t draws = aurora_get_stats()->drawCallCount;
+    if (draws >= 1500) {
+        done = true;
+        return false;
+    }
+    if (draws >= 900) {
+        return false;
+    }
+    using Clock = std::chrono::steady_clock;
+    static const Clock::time_point start = Clock::now();
+    const auto phase = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count() % 1500;
+    buttons = phase < 100 ? kWpadButtonA : 0;
+    return true;
+}
+
 struct ChannelState {
     uint32_t prevHold = 0;
     uint32_t prevClHold = 0;
@@ -87,6 +128,15 @@ void WriteZeroFloats(uint32_t addr, uint32_t count) {
 // or writes an "unplugged" status and returns 0.
 int32_t WriteStatus(uint32_t chan, uint32_t addr, const WiiRemoteInput::KpadSample* sample) {
     ChannelState& state = g_channels[chan];
+    WiiRemoteInput::KpadSample driven;
+    if (uint32_t buttons = 0; sample != nullptr && BenchmarkAutoload(buttons)) {
+        driven = *sample;
+        driven.hold |= buttons;
+        driven.hasPointer = true;
+        driven.pointer[0] = kYesPointer[0];
+        driven.pointer[1] = kYesPointer[1];
+        sample = &driven;
+    }
     if (sample == nullptr) {
         state = {};
         Memory::Write32(addr + kHold, 0);
