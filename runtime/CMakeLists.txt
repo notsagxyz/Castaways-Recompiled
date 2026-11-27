@@ -124,6 +124,15 @@ endif()
 get_filename_component(MKW_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 add_compile_options("-ffile-prefix-map=${CMAKE_BINARY_DIR}=build" "-ffile-prefix-map=${MKW_REPO_ROOT}=.")
 
+# Diagnostic builds only: AddressSanitizer for the runtime, Aurora and their third-party code.
+# Translated shards opt out (see mkw_apply_translated_compile_options): they reach guest memory
+# through one large mapping that ASan cannot police, and instrumenting them only slows the game.
+option(MKW_ASAN "Build with AddressSanitizer (diagnostics, not for release)" OFF)
+if(MKW_ASAN)
+    add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address)
+endif()
+
 # ----------------------------------------------------------------------
 # Third-party: aurora-main (provides SDL3 + GPU backends)
 # ----------------------------------------------------------------------
