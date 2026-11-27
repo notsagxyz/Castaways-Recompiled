@@ -21,7 +21,8 @@ New-Item -ItemType Directory -Force $out | Out-Null
 Set-Location "$root\$BuildDir"
 if ($BuildDir -ne "native-build") {
     New-Item -ItemType Directory -Force "$root\pgo" | Out-Null
-    $env:LLVM_PROFILE_FILE = "$root\pgo\castaway-%p-%m.profraw"
+    # No %m: the game's periodic dumps are cumulative, so merging each one again inflated counts.
+    $env:LLVM_PROFILE_FILE = "$root\pgo\castaway-%p.profraw"
 }
 $p = Start-Process -FilePath .\CastawaysRecompiled.exe -RedirectStandardOutput "$out\run.log" -RedirectStandardError "$out\run.err" -PassThru
 function Capture($h, $path) {
