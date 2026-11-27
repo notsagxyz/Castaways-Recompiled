@@ -6,11 +6,13 @@
 #  3. -SoakMinutes N: one long run of the first config for the memory-growth check.
 # Results land in perf_runs/<Batch>-<config>-<round>; perf_compare.py <Batch> prints the table.
 # Usage: powershell -File perf_batch.ps1 -Batch b1 -Configs base=native-build-base,sqrt=native-build-v-sqrt
-#        [-Rounds 3] [-Pgo] [-SoakMinutes 30] [-Display 1]
+#        [-Rounds 3] [-Pgo] [-SoakMinutes 30] [-Display 1] [-Settle 70]
 # -Display n opens the game on monitor n (0 = primary) for every run (CASTAWAY_WINDOW_DISPLAY). Keep
 # it the same for runs that are compared: another monitor size changes the GPU load.
+# -Settle is the island time before the last 25 s of each run; perf_compare.py needs at least 60 s
+# of island in total, so 40 is the shortest useful value.
 param([string]$Batch = 'batch', [string[]]$Configs = @('base=native-build-base'), [int]$Rounds = 3,
-      [switch]$Pgo, [int]$SoakMinutes = 0, [int]$Display = -1)
+      [switch]$Pgo, [int]$SoakMinutes = 0, [int]$Display = -1, [int]$Settle = 70)
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $here = $PSScriptRoot
 $log = Join-Path $here "perf_runs\$Batch.log"
@@ -38,7 +40,7 @@ for ($round = 1; $round -le $Rounds; $round++) {
         $name, $dir = $config.Split('=')
         $tag = "$Batch-$name-$round"
         Note "run $tag ($dir)"
-        & powershell -ExecutionPolicy Bypass -File (Join-Path $here 'perf_run.ps1') -Tag $tag -BuildDir $dir |
+        & powershell -ExecutionPolicy Bypass -File (Join-Path $here 'perf_run.ps1') -Tag $tag -BuildDir $dir -Settle $Settle |
             Select-Object -Last 1 | ForEach-Object { Note "  $_" }
     }
 }
