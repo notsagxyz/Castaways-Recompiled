@@ -106,6 +106,24 @@ DecodeWorker sWorker;
 thread_local bool tIsDecodeWorker = false;
 // Producer back-pressure: the worker may trail by this many batches before enqueue waits.
 constexpr size_t kMaxQueuedBatches = 8192;
+// Decoded batches hand their byte buffers back for reuse, so steady state allocates nothing.
+constexpr size_t kMaxSpareBuffers = 256;
+// The producer's own stock of spare buffers, refilled from the worker's pool in one lock when it
+// runs out, so the copies in enqueue_display_list happen outside the lock.
+thread_local std::vector<std::vector<uint8_t>> tProducerSpares;
+
+std::vector<uint8_t> take_spare_buffer() {
+  if (tProducerSpares.empty()) {
+    std::lock_guard lock(sWorker.mutex);
+    tProducerSpares.swap(sWorker.spareBuffers);
+  }
+  if (tProducerSpares.empty()) {
+    return {};
+  }
+  std::vector<uint8_t> buffer = std::move(tProducerSpares.back());
+  tProducerSpares.pop_back();
+  return buffer;
+}
 
 void decode_worker_main() {
   tIsDecodeWorker = true;
@@ -131,9 +149,11 @@ void decode_worker_main() {
     }
     {
       std::lock_guard lock(sWorker.mutex);
-      batch.pending.clear();
-      if (sWorker.spareBuffers.size() < 64) {
-        sWorker.spareBuffers.push_back(std::move(batch.pending));
+      for (std::vector<uint8_t>* buffer : {&batch.pending, &batch.ownedList}) {
+        if (buffer->capacity() != 0 && sWorker.spareBuffers.size() < kMaxSpareBuffers) {
+          buffer->clear();
+          sWorker.spareBuffers.push_back(std::move(*buffer));
+        }
       }
       sWorker.busy = false;
       if (sWorker.queue.empty()) {
@@ -179,21 +199,19 @@ void enqueue_display_list(const uint8_t* data, uint32_t size, bool bigEndian, bo
   }
   DecodeBatch batch;
   if (copy) {
+    batch.ownedList = take_spare_buffer();
     batch.ownedList.assign(data, data + size);
     data = batch.ownedList.data();
   }
   batch.list = data;
   batch.listSize = size;
   batch.bigEndian = bigEndian;
-  std::unique_lock lock(sWorker.mutex);
   if (detail::sBufferSize != 0) {
-    if (!sWorker.spareBuffers.empty()) {
-      batch.pending = std::move(sWorker.spareBuffers.back());
-      sWorker.spareBuffers.pop_back();
-    }
+    batch.pending = take_spare_buffer();
     batch.pending.assign(detail::sBufferData, detail::sBufferData + detail::sBufferSize);
     detail::sBufferSize = 0;
   }
+  std::unique_lock lock(sWorker.mutex);
   if (sWorker.queue.size() >= kMaxQueuedBatches) {
     sWorker.idle.wait(lock, [] { return sWorker.queue.empty() && !sWorker.busy; });
   }
