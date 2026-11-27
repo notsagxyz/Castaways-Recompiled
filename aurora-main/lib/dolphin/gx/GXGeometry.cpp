@@ -295,6 +295,27 @@ void GXSetArray(GXAttr attr, const void* data, u32 size, u8 stride, bool le) {
 
   assert((cpIdx & ~0xF) == 0);
 
+  // Outside display-list recording, build both packets on the stack and append them in one write
+  // (this runs for most draws; seven separate FIFO writes cost ~2% of the game thread). Recording
+  // keeps the per-field writes so a nearly full recording buffer truncates exactly as before.
+  if (!aurora::gx::fifo::in_display_list()) {
+    u8 packet[1 + 2 + 8 + 4 + 1 + 1 + 1 + 4];
+    const u16 cmd = __builtin_bswap16(static_cast<u16>(GX_LOAD_AURORA_ARRAYBASE | cpIdx));
+    const u64 base = __builtin_bswap64(reinterpret_cast<u64>(data));
+    const u32 bytes = __builtin_bswap32(size);
+    const u32 strideValue = __builtin_bswap32(stride);
+    packet[0] = GX_LOAD_AURORA;
+    std::memcpy(packet + 1, &cmd, 2);
+    std::memcpy(packet + 3, &base, 8);
+    std::memcpy(packet + 11, &bytes, 4);
+    packet[15] = le ? 1 : 0;
+    packet[16] = GX_LOAD_CP_REG;
+    packet[17] = static_cast<u8>(CP_REG_ARRAYSTRIDE_ID | cpIdx);
+    std::memcpy(packet + 18, &strideValue, 4);
+    aurora::gx::fifo::write_data(packet, sizeof(packet));
+    return;
+  }
+
   // Write array base
   GX_WRITE_AURORA(GX_LOAD_AURORA_ARRAYBASE | cpIdx);
   GX_WRITE_U64(reinterpret_cast<u64>(data));
