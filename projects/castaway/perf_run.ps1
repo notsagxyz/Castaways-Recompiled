@@ -56,4 +56,6 @@ $samples | Set-Content "$dest\resources.csv" -Encoding ascii
 foreach ($f in $outputs) {
     if (Test-Path "$build\$f") { Copy-Item "$build\$f" "$dest\$f" -Force }
 }
+# The bench's final screenshot shows whether the run ended in the expected view.
+Copy-Item (Join-Path $PSScriptRoot 'shot_bench.png') "$dest\shot.png" -Force -ErrorAction SilentlyContinue
 Get-Content "$dest\bench.txt"

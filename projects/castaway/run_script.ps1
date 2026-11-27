@@ -64,12 +64,14 @@ function Classify($bmp) {
   if ($grey.Count -ge 10) { return 'menu' }
   return 'other'
 }
-function IslandReached() {
-  if (-not (Test-Path frametimes.csv)) { return $false }
-  $last = Get-Content frametimes.csv -Tail 1
-  $fields = $last.Split(',')
-  return ($fields.Count -ge 3 -and $fields[2] -match '^\d+$' -and [int]$fields[2] -ge 1500)
+# Draw count of the last logged frame, or -1 before the log has rows.
+function LastDraws() {
+  if (-not (Test-Path frametimes.csv)) { return -1 }
+  $fields = (Get-Content frametimes.csv -Tail 1).Split(',')
+  if ($fields.Count -ge 3 -and $fields[2] -match '^\d+$') { return [int]$fields[2] }
+  return -1
 }
+function IslandReached() { return (LastDraws) -ge 1500 }
 # Drives the boot screens until the saved game's island is on screen: Enter through the language,
 # logo and "Press the A Button" screens, "Yes" on "Load saved game data?", "Continue Game" in the
 # main menu once its signs have stopped moving (two matching captures in a row). Needs
@@ -81,9 +83,13 @@ function EnterGame($timeout) {
     if (IslandReached) { return 'island' }
     if ($p.MainWindowHandle -eq [IntPtr]::Zero) { Start-Sleep -Seconds 1; continue }
     $bmp = Capture; $state = Classify $bmp; $bmp.Dispose()
+    # Click only while the frame log shows a menu-sized scene: the island streaming in (draws
+    # climbing past ~900) can look like the menu's grey signs, and a click there sends the sim
+    # walking and changes the benchmark view.
+    $menuScene = (LastDraws) -lt 900
     switch ($state) {
-      'dialog' { MoveClick 0.497 0.503; $seenDialog = $true; $script:enterLog += 'dialog: Yes' }
-      'menu' { if ($lastState -eq 'menu') { MoveClick 0.59 0.63; $script:enterLog += 'menu: Continue Game' } }
+      'dialog' { if ($menuScene) { MoveClick 0.497 0.503; $seenDialog = $true; $script:enterLog += 'dialog: Yes' } }
+      'menu' { if ($menuScene -and $lastState -eq 'menu') { MoveClick 0.59 0.63; $script:enterLog += 'menu: Continue Game' } }
       'other' { if (-not $seenDialog) { Press $vk['enter'] 150 } }
     }
     $lastState = $state
