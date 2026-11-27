@@ -114,8 +114,10 @@ inline T unaligned_load(const T* ptr) {
   return *static_cast<const __unaligned T*>(ptr);
 }
 #else
+// Takes the byte pointer itself: converting an unaligned FIFO address to a T* is already undefined
+// behavior (UBSan's alignment check traps on it), even when the read goes through memcpy.
 template<typename T>
-inline T unaligned_load(const T* ptr) {
+inline T unaligned_load(const void* ptr) {
   T copy;
   memcpy(&copy, ptr, sizeof(T));
   return copy;
@@ -123,7 +125,11 @@ inline T unaligned_load(const T* ptr) {
 #endif
 
 static inline u16 read_u16(const u8* ptr, bool bigEndian) {
+#if _MSC_VER
   const u16 val = unaligned_load(reinterpret_cast<const u16*>(ptr));
+#else
+  const u16 val = unaligned_load<u16>(ptr);
+#endif
   if (bigEndian) {
     return bswap(val);
   }
@@ -131,7 +137,11 @@ static inline u16 read_u16(const u8* ptr, bool bigEndian) {
 }
 
 static inline u32 read_u32(const u8* ptr, bool bigEndian) {
+#if _MSC_VER
   const u32 val = unaligned_load(reinterpret_cast<const u32*>(ptr));
+#else
+  const u32 val = unaligned_load<u32>(ptr);
+#endif
   if (bigEndian) {
     return bswap(val);
   }

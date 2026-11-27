@@ -32,14 +32,14 @@ endif()
 
 function(mkw_apply_common_compile_options target)
     target_compile_options(${target} PRIVATE -O3 -ffast-math -w -pipe)
+    if(MKW_UBSAN)
+        target_compile_options(${target} PRIVATE ${MKW_UBSAN_OPTIONS})
+    endif()
 endfunction()
 
 function(mkw_apply_translated_compile_options target)
     target_compile_options(${target} PRIVATE
         -O2 ${MKW_TRANSLATED_PPC_FP_OPTIONS} -fno-slp-vectorize -w -pipe)
-    if(MKW_ASAN)
-        target_compile_options(${target} PRIVATE -fno-sanitize=address)
-    endif()
 endfunction()
 
 function(mkw_configure_object_target target)

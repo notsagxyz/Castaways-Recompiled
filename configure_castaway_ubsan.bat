@@ -1,5 +1,5 @@
 @echo off
-rem AddressSanitizer build of the runtime and Aurora in native-build-asan (diagnostics only).
+rem UndefinedBehaviorSanitizer (trap) build of the runtime and Aurora in native-build-ubsan (diagnostics only).
 setlocal
 
 set "LLVM_MINGW=E:\SimsPort\wiicompiled\toolchain\llvm-mingw"
@@ -7,13 +7,13 @@ set "PATH=%LLVM_MINGW%\bin;E:\Programas\CMake\bin;%SystemRoot%\System32;%SystemR
 set "DEPS=E:\SimsPort\wiicompiled\Dependencies"
 set "CMAKE=E:\Programas\CMake\bin\cmake.exe"
 
-"%CMAKE%" -S "E:/SimsPort/wiicompiled/runtime" -B "E:/SimsPort/wiicompiled/native-build-asan" ^
+"%CMAKE%" -S "E:/SimsPort/wiicompiled/runtime" -B "E:/SimsPort/wiicompiled/native-build-ubsan" ^
   -G Ninja ^
   "-DCMAKE_MAKE_PROGRAM=E:/SimsPort/wiicompiled/toolchain/llvm-mingw/bin/ninja.exe" ^
   "-DCMAKE_C_COMPILER=E:/SimsPort/wiicompiled/toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe" ^
   "-DCMAKE_CXX_COMPILER=E:/SimsPort/wiicompiled/toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang++.exe" ^
   "-DCMAKE_RC_COMPILER=E:/SimsPort/wiicompiled/toolchain/llvm-mingw/bin/x86_64-w64-mingw32-windres.exe" ^
-  -DCMAKE_BUILD_TYPE=Release -DMKW_ASAN=ON "-DCMAKE_C_FLAGS=-g" "-DCMAKE_CXX_FLAGS=-g" ^
+  -DCMAKE_BUILD_TYPE=Release -DMKW_UBSAN=ON "-DCMAKE_C_FLAGS=-g" "-DCMAKE_CXX_FLAGS=-g" ^
   -DCMAKE_SYSTEM_PROCESSOR=x86_64 ^
   -DAURORA_DAWN_PROVIDER=package ^
   -DAURORA_SDL3_PROVIDER=vendor ^

@@ -124,14 +124,13 @@ endif()
 get_filename_component(MKW_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 add_compile_options("-ffile-prefix-map=${CMAKE_BINARY_DIR}=build" "-ffile-prefix-map=${MKW_REPO_ROOT}=.")
 
-# Diagnostic builds only: AddressSanitizer for the runtime, Aurora and their third-party code.
-# Translated shards opt out (see mkw_apply_translated_compile_options): they reach guest memory
-# through one large mapping that ASan cannot police, and instrumenting them only slows the game.
-option(MKW_ASAN "Build with AddressSanitizer (diagnostics, not for release)" OFF)
-if(MKW_ASAN)
-    add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
-    add_link_options(-fsanitize=address)
-endif()
+# Diagnostic builds only: UndefinedBehaviorSanitizer in trap mode for the runtime and Aurora's own
+# modules (applied in mkw_apply_common_compile_options and the Aurora target loop below). Any
+# undefined behavior stops the game at the faulting instruction, with no sanitizer runtime to
+# ship. AddressSanitizer is not offered: on Windows its shadow memory collides with the runtime's
+# fixed guest-memory reservation and its access-violation handling, and it crashes at startup.
+option(MKW_UBSAN "Build the runtime with UndefinedBehaviorSanitizer traps (diagnostics, not for release)" OFF)
+set(MKW_UBSAN_OPTIONS -fsanitize=undefined -fno-sanitize=vptr,function -fsanitize-trap=undefined)
 
 # ----------------------------------------------------------------------
 # Third-party: aurora-main (provides SDL3 + GPU backends)
@@ -203,6 +202,9 @@ else()
         if(TARGET ${t})
             set_target_properties(${t} PROPERTIES UNITY_BUILD OFF)
             target_compile_options(${t} PRIVATE -O3 -ffast-math -w -pipe)
+            if(MKW_UBSAN)
+                target_compile_options(${t} PRIVATE ${MKW_UBSAN_OPTIONS})
+            endif()
             if(MKW_PLATFORM_WINDOWS)
                 target_include_directories(${t} PRIVATE ${MKW_DX_STUB_DIR})
             endif()

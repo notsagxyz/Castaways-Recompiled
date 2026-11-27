@@ -53,8 +53,22 @@ struct Scalar {
   uint32_t u = 0;
 };
 
+// Float to integer without undefined behavior, giving what x86-64 truncation gives: out-of-range
+// values and NaN become INT32_MIN, and the unsigned view wraps like the 64-bit conversion clang
+// emits for float -> uint32_t (so -1.0f gives 0xFFFFFFFF). A plain cast is UB for these inputs and
+// would differ on other CPUs.
+static int32_t trunc_to_s32(float value) {
+  return value >= -2147483648.0f && value < 2147483648.0f ? static_cast<int32_t>(value) : INT32_MIN;
+}
+
+static uint32_t trunc_to_u32(float value) {
+  return value > -9223372036854775808.0f && value < 9223372036854775808.0f
+             ? static_cast<uint32_t>(static_cast<int64_t>(value))
+             : 0u;
+}
+
 static Scalar scalar_f32(float value) {
-  return Scalar{.kind = ScalarKind::Float, .f = value, .s = static_cast<int32_t>(value), .u = static_cast<uint32_t>(value)};
+  return Scalar{.kind = ScalarKind::Float, .f = value, .s = trunc_to_s32(value), .u = trunc_to_u32(value)};
 }
 
 static Scalar scalar_u32(uint32_t value) {
