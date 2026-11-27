@@ -408,8 +408,19 @@ bool create_window(AuroraBackend backend) {
     height = 480;
   }
 
-  const Sint32 posX = g_config.hasWindowPosition ? g_config.windowPosX : SDL_WINDOWPOS_CENTERED;
-  const Sint32 posY = g_config.hasWindowPosition ? g_config.windowPosY : SDL_WINDOWPOS_CENTERED;
+  Sint32 posX = g_config.hasWindowPosition ? g_config.windowPosX : SDL_WINDOWPOS_CENTERED;
+  Sint32 posY = g_config.hasWindowPosition ? g_config.windowPosY : SDL_WINDOWPOS_CENTERED;
+  if (g_config.hasWindowDisplay) {
+    int displayCount = 0;
+    SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
+    if (displays != nullptr && g_config.windowDisplayIndex < static_cast<uint32_t>(displayCount)) {
+      posX = posY = static_cast<Sint32>(SDL_WINDOWPOS_CENTERED_DISPLAY(displays[g_config.windowDisplayIndex]));
+    } else {
+      Log.warn("Display {} not found ({} connected); using the default window position",
+               g_config.windowDisplayIndex, displayCount);
+    }
+    SDL_free(displays);
+  }
 
   const auto props = SDL_CreateProperties();
   TRY(SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, g_config.appName), "Failed to set {}: {}",

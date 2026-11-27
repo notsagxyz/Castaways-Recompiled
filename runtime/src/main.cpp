@@ -1368,6 +1368,12 @@ int RuntimeMain(int argc, char** argv) {
         auroraConfig.windowHeight = RuntimeConfigFile::WindowHeight(auroraConfig.windowHeight);
         auroraConfig.hasWindowPosition = RuntimeConfigFile::WindowPosition(
             auroraConfig.windowPosX, auroraConfig.windowPosY);
+        // CASTAWAY_WINDOW_DISPLAY=<n> opens the window on display n (0 = primary) without touching
+        // the saved position, so benchmark runs can stay off the monitor someone is using.
+        if (const char* display = std::getenv("CASTAWAY_WINDOW_DISPLAY"); display != nullptr && *display != '\0') {
+            auroraConfig.hasWindowDisplay = true;
+            auroraConfig.windowDisplayIndex = static_cast<uint32_t>(std::strtoul(display, nullptr, 10));
+        }
         auroraConfig.allowJoystickBackgroundEvents = true;
         auroraConfig.disableCopyFilter = RuntimeConfigFile::DisableCopyFilter(true);
         // Dolphin-style custom textures. Aurora indexes <userPath>/texture_replacements

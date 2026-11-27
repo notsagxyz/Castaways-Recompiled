@@ -100,6 +100,10 @@ typedef struct {
   bool hasWindowPosition;
   int32_t windowPosX;
   int32_t windowPosY;
+  // When true, the first window is centered on display number windowDisplayIndex (0 = primary, in
+  // SDL's display order) instead of using the position above; ignored if that display is missing.
+  bool hasWindowDisplay;
+  uint32_t windowDisplayIndex;
   uint32_t windowWidth;
   uint32_t windowHeight;
   void* iconRGBA8;
