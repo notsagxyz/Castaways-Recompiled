@@ -1132,7 +1132,8 @@ void DrawTopBar() {
     ImGui::End();
     if (!ImGui::BeginMainMenuBar()) return;
 
-    ImGui::TextUnformatted(RuntimeProduct::Active().displayName.data());
+    const std::string_view productName = RuntimeProduct::Active().displayName;
+    ImGui::TextUnformatted(productName.data(), productName.data() + productName.size());
     ImGui::Separator();
     const auto resolutionIt = std::find_if(kResolutions.begin(), kResolutions.end(), [](const ResolutionItem& item) {
         return std::fabs(item.scale - g_resolutionScale) < 0.001f;

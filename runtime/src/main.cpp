@@ -999,6 +999,9 @@ void ReportStructuredException(EXCEPTION_POINTERS* info) {
 
 
 LONG CALLBACK SehLogger(EXCEPTION_POINTERS* info) {
+    if (info == nullptr || info->ExceptionRecord == nullptr) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     // Guest-space faults are the flat memory interception mechanism (MMIO,
     // deferred EFB reads, the executable-write guard, unmapped pages). The
     // flat module registers its own handler first, but registration order is
