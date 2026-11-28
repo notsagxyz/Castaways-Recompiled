@@ -82,6 +82,7 @@ pub struct App {
     job: Option<Job>,
     message: Option<String>,
     show_full_log: bool,
+    shortcut_made: bool,
     sea: Option<Arc<SeaBackground>>,
 }
 
@@ -243,6 +244,14 @@ fn status_badge(ui: &mut egui::Ui, status: Status, size: f32) {
     }
 }
 
+/// A grid value that wraps inside what is left of the card instead of widening it past the window.
+fn wrapped_value(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, width: f32) {
+    ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.set_max_width(width);
+        ui.add(egui::Label::new(text).wrap());
+    });
+}
+
 /// The logo at the top of the steps column.
 fn title_sign(ui: &mut egui::Ui) {
     static TEXTURE: std::sync::OnceLock<egui::TextureHandle> = std::sync::OnceLock::new();
@@ -389,7 +398,7 @@ fn support_button(ui: &mut egui::Ui, right: f32, top: f32) {
                 painter.rect_stroke(mark, CornerRadius::same(2), s, egui::StrokeKind::Inside);
                 painter.line_segment([mark.center(), mark.right_top() + egui::vec2(2.0, -2.0)], s);
                 if response.on_hover_text(url).clicked() {
-                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                    open_link(url);
                     ui.close();
                 }
             }
@@ -464,6 +473,12 @@ fn check_name(name: &str) -> &str {
     }
 }
 
+/// Opens a web page in the default browser. eframe is built without its link support, so
+/// egui's open_url would do nothing here.
+fn open_link(url: &str) {
+    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+}
+
 fn open_folder(path: &Path) {
     let _ = std::fs::create_dir_all(path);
     let _ = std::process::Command::new("explorer").arg(path).spawn();
@@ -482,6 +497,7 @@ impl App {
             job: None,
             message: None,
             show_full_log: false,
+            shortcut_made: false,
             state,
             cfg,
             sea,
@@ -605,6 +621,23 @@ impl App {
                 self.screen = Screen::Disc;
             }
         });
+        ui.add_space(8.0);
+        self.shortcut_button(ui);
+    }
+
+    fn shortcut_button(&mut self, ui: &mut egui::Ui) {
+        if self.shortcut_made {
+            ui.label(soft(tr("A shortcut is on your desktop.", "Hay un acceso directo en tu escritorio.")));
+        } else if ui
+            .button(tr("Create a desktop shortcut", "Crear acceso directo en el escritorio"))
+            .on_hover_text(tr("Starts the game directly, without the launcher.", "Abre el juego directamente, sin el launcher."))
+            .clicked()
+        {
+            match pipeline::create_desktop_shortcut(&self.cfg.layout) {
+                Ok(()) => self.shortcut_made = true,
+                Err(e) => self.message = Some(e),
+            }
+        }
     }
 
     fn disc_screen(&mut self, ui: &mut egui::Ui) {
@@ -697,11 +730,13 @@ impl App {
         ui.add_space(12.0);
         let Some(pc) = &self.pc else { return };
         card(ui, |ui| {
+            // Badge plus the longest check name, about 190 px.
+            let value_width = (ui.available_width() - 215.0).max(160.0);
             egui::Grid::new("pc").num_columns(3).spacing([14.0, 10.0]).show(ui, |ui| {
                 for check in &pc.checks {
                     status_badge(ui, check.status, 20.0);
                     ui.label(RichText::new(check_name(check.name)).font(bold(15.5)));
-                    ui.label(&check.detail);
+                    wrapped_value(ui, check.detail.as_str(), value_width);
                     ui.end_row();
                 }
             });
@@ -791,27 +826,33 @@ impl App {
                     tr(": the compiler, CMake, Ninja and the libraries the game uses.", ": el compilador, CMake, Ninja y las bibliotecas que usa el juego.")
                 )
             };
+            // The names column is about 95 px wide in both languages.
+            let value_width = (ui.available_width() - 115.0).max(160.0);
             egui::Grid::new("notice").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
                 ui.label(RichText::new(tr("Download", "Descarga")).font(bold(15.5)));
-                ui.label(download);
+                wrapped_value(ui, download, value_width);
                 ui.end_row();
                 ui.label(RichText::new(tr("Time", "Tiempo")).font(bold(15.5)));
-                ui.label(format!(
+                wrapped_value(ui, format!(
                     "{} {minutes} {} ({jobs} {}). {}",
                     tr("Roughly", "Unos"),
                     tr("minutes on this PC", "minutos en esta PC"),
                     tr("parallel jobs", "tareas en paralelo"),
                     tr("Only the first build takes this long; updates rebuild only what changed.", "Solo la primera vez tarda tanto; las actualizaciones rehacen solo lo que cambió.")
-                ));
+                ), value_width);
                 ui.end_row();
                 ui.label(RichText::new(tr("Disk", "Disco")).font(bold(15.5)));
-                ui.label(format!("{} {} {} {}", tr("About", "Unos"), util::human_bytes(disk), tr("in", "en"), layout.home.display()));
+                wrapped_value(ui, format!("{} {} {} {}", tr("About", "Unos"), util::human_bytes(disk), tr("in", "en"), layout.home.display()), value_width);
                 ui.end_row();
                 ui.label(RichText::new(tr("Your game", "Tu juego")).font(bold(15.5)));
-                ui.label(tr(
-                    "The game data and the compiled game stay on this PC. Do not share them.",
-                    "Los datos del juego y el juego compilado quedan en esta PC. No los compartas.",
-                ));
+                wrapped_value(
+                    ui,
+                    tr(
+                        "The game data and the compiled game stay on this PC. Do not share them.",
+                        "Los datos del juego y el juego compilado quedan en esta PC. No los compartas.",
+                    ),
+                    value_width,
+                );
                 ui.end_row();
             });
         });
@@ -971,6 +1012,8 @@ impl App {
                 self.screen = Screen::Ready;
             }
         });
+        ui.add_space(8.0);
+        self.shortcut_button(ui);
     }
 }
 

@@ -578,6 +578,35 @@ fn install(layout: &Layout, build_dir: &Path, data: &Path) -> Result<()> {
 }
 
 /// Starts the installed game outside the launcher's job, so closing the launcher leaves it running.
+/// Puts "Castaways Recompiled" on the user's desktop, pointing at the installed game. The game is
+/// swapped in by rename at the same path, so the shortcut keeps working after every update.
+pub fn create_desktop_shortcut(layout: &Layout) -> Result<()> {
+    let exe = layout.game_exe();
+    if !exe.is_file() {
+        return Err("The game is not installed yet.".into());
+    }
+    // WScript.Shell writes the .lnk; the paths go in through the environment, so spaces and
+    // quotes in them need no escaping. GetFolderPath follows a Desktop moved into OneDrive.
+    const SCRIPT: &str = "$d = [Environment]::GetFolderPath('Desktop');         $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Castaways Recompiled.lnk'));         $s.TargetPath = $env:CASTAWAYS_GAME_EXE; $s.WorkingDirectory = $env:CASTAWAYS_GAME_DIR;         $s.IconLocation = $env:CASTAWAYS_GAME_EXE + ',0'; $s.Save()";
+    let mut command = Command::new("powershell");
+    command
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT])
+        .env("CASTAWAYS_GAME_EXE", &exe)
+        .env("CASTAWAYS_GAME_DIR", layout.game());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let output = command.output().map_err(|e| format!("Cannot create the shortcut: {e}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!("Cannot create the shortcut: {}", String::from_utf8_lossy(&output.stderr).trim()))
+    }
+}
+
 pub fn launch_game(layout: &Layout) -> Result<()> {
     let exe = layout.game_exe();
     if !exe.is_file() {
