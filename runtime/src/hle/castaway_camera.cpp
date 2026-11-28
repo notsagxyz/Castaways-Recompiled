@@ -9,13 +9,14 @@
 //    The game derives the tilt from the zoom on every zoom change, so the vertical drag is kept as
 //    an offset on top of that tilt, within the game's tilt range.
 //  - Mouse wheel: zoom through the game's ApplyZoom, which also keeps the zoom-derived tilt.
-//  - Q / E: rotate at the game's own camera rotation speed (90 degrees per second).
+//  - Q / E (rebindable): rotate at the game's own camera rotation speed (90 degrees per second).
 // Outside those two handlers nothing changes, so the camera stays the game's whenever the game
 // does not hand it to the player. Addresses and offsets are from the decompilation.
 
 #include "castaway_camera.h"
 
 #include "abi_bridge.h"
+#include "keyboard_bindings.h"
 #include "memory.h"
 #include "runtime_config.h"
 
@@ -110,7 +111,9 @@ float KeyRotation() {
     if (keys == nullptr) {
         return 0.0f;
     }
-    return ((keys[SDL_SCANCODE_E] ? 1.0f : 0.0f) - (keys[SDL_SCANCODE_Q] ? 1.0f : 0.0f)) *
+    using KeyboardBindings::Action;
+    return ((KeyboardBindings::Held(keys, Action::CameraRight) ? 1.0f : 0.0f) -
+            (KeyboardBindings::Held(keys, Action::CameraLeft) ? 1.0f : 0.0f)) *
            kKeyRotationDegreesPerSecond * seconds;
 }
 

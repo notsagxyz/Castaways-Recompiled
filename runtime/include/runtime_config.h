@@ -84,6 +84,8 @@ struct RuntimeUserConfig {
     std::optional<int32_t> cameraSpeed;
     std::optional<bool> cameraInvertY;
     std::map<std::string, std::string> controllerExpressions;
+    // [keyboard]: action name -> comma-separated SDL scancode names (keyboard_bindings.cpp).
+    std::map<std::string, std::string> keyboardBindings;
 };
 
 namespace RuntimeConfigFile {
@@ -421,6 +423,14 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
             }
         }
     }
+    if (const auto* section = document.contains("keyboard") ? &document.at("keyboard") : nullptr;
+        section != nullptr && section->is_table()) {
+        for (const auto& [key, value] : section->as_table()) {
+            if (value.is_string()) {
+                config.keyboardBindings[key] = value.as_string();
+            }
+        }
+    }
 
     config.widescreen = FindConfigValue<bool>(document, "video", "widescreen");
     config.windowPosX = FindConfigInt(document, "video", "window_x");
@@ -678,6 +688,17 @@ inline bool RumbleEnabled(bool fallback = true) {
 inline bool SetRumbleEnabled(bool value) {
     Mutable().rumbleEnabled = value;
     return WriteSetting("controller", "rumble", value ? "true" : "false");
+}
+
+// Keys bound to a keyboard action, or nullopt when the action keeps its default keys.
+inline std::optional<std::string> KeyboardBinding(const std::string& action) {
+    const auto it = Get().keyboardBindings.find(action);
+    return it == Get().keyboardBindings.end() ? std::nullopt : std::optional<std::string>(it->second);
+}
+
+inline bool SetKeyboardBinding(const std::string& action, const std::string& keys) {
+    Mutable().keyboardBindings[action] = keys;
+    return WriteSetting("keyboard", action, FormatString(keys));
 }
 
 inline bool MouseCamera(bool fallback = true) {

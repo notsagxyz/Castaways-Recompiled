@@ -1,6 +1,7 @@
 #include "wii_remote_input.h"
 
 #include "castaway_camera.h"
+#include "keyboard_bindings.h"
 
 #include "runtime_config.h"
 #include "runtime_log.h"
@@ -629,29 +630,30 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
             lastPointerValid = true;
         }
     }
-    const auto key = [&](SDL_Scancode code) { return keys != nullptr && keys[code]; };
     const auto pad = [&](SDL_GamepadButton button) {
         return gamepad != nullptr && SDL_GetGamepadButton(gamepad, button);
     };
     const auto bind = [&](bool down, uint32_t bit) { if (down) sample.hold |= bit; };
 
-    bind(key(SDL_SCANCODE_RETURN) || key(SDL_SCANCODE_SPACE) || (mouse & SDL_BUTTON_LMASK) ||
-         pad(SDL_GAMEPAD_BUTTON_SOUTH), kWpadA);
-    bind(key(SDL_SCANCODE_BACKSPACE) || (mouse & SDL_BUTTON_X1MASK) || pad(SDL_GAMEPAD_BUTTON_EAST), kWpadB);
-    bind(key(SDL_SCANCODE_UP) || pad(SDL_GAMEPAD_BUTTON_DPAD_UP), kWpadUp);
-    bind(key(SDL_SCANCODE_DOWN) || pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN), kWpadDown);
-    bind(key(SDL_SCANCODE_LEFT) || pad(SDL_GAMEPAD_BUTTON_DPAD_LEFT), kWpadLeft);
-    bind(key(SDL_SCANCODE_RIGHT) || pad(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), kWpadRight);
-    bind(key(SDL_SCANCODE_1) || pad(SDL_GAMEPAD_BUTTON_WEST), kWpadOne);
-    bind(key(SDL_SCANCODE_2) || pad(SDL_GAMEPAD_BUTTON_NORTH), kWpadTwo);
-    bind(key(SDL_SCANCODE_EQUALS) || pad(SDL_GAMEPAD_BUTTON_START), kWpadPlus);
-    bind(key(SDL_SCANCODE_MINUS) || pad(SDL_GAMEPAD_BUTTON_BACK), kWpadMinus);
-    bind(key(SDL_SCANCODE_H) || pad(SDL_GAMEPAD_BUTTON_GUIDE), kWpadHome);
-    bind(key(SDL_SCANCODE_C) || pad(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER), kWpadC);
-    bind(key(SDL_SCANCODE_Z) || pad(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER), kWpadZ);
+    // Keyboard keys come from the Options panel's Controls page (keyboard_bindings.cpp).
+    using KeyboardBindings::Action;
+    const auto held = [&](Action action) { return KeyboardBindings::Held(keys, action); };
+    bind(held(Action::A) || (mouse & SDL_BUTTON_LMASK) || pad(SDL_GAMEPAD_BUTTON_SOUTH), kWpadA);
+    bind(held(Action::B) || (mouse & SDL_BUTTON_X1MASK) || pad(SDL_GAMEPAD_BUTTON_EAST), kWpadB);
+    bind(held(Action::Up) || pad(SDL_GAMEPAD_BUTTON_DPAD_UP), kWpadUp);
+    bind(held(Action::Down) || pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN), kWpadDown);
+    bind(held(Action::Left) || pad(SDL_GAMEPAD_BUTTON_DPAD_LEFT), kWpadLeft);
+    bind(held(Action::Right) || pad(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), kWpadRight);
+    bind(held(Action::One) || pad(SDL_GAMEPAD_BUTTON_WEST), kWpadOne);
+    bind(held(Action::Two) || pad(SDL_GAMEPAD_BUTTON_NORTH), kWpadTwo);
+    bind(held(Action::Plus) || pad(SDL_GAMEPAD_BUTTON_START), kWpadPlus);
+    bind(held(Action::Minus) || pad(SDL_GAMEPAD_BUTTON_BACK), kWpadMinus);
+    bind(held(Action::Home) || pad(SDL_GAMEPAD_BUTTON_GUIDE), kWpadHome);
+    bind(held(Action::C) || pad(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER), kWpadC);
+    bind(held(Action::Z) || pad(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER), kWpadZ);
 
-    float x = (key(SDL_SCANCODE_D) ? 1.0f : 0.0f) - (key(SDL_SCANCODE_A) ? 1.0f : 0.0f);
-    float y = (key(SDL_SCANCODE_W) ? 1.0f : 0.0f) - (key(SDL_SCANCODE_S) ? 1.0f : 0.0f);
+    float x = (held(Action::StickRight) ? 1.0f : 0.0f) - (held(Action::StickLeft) ? 1.0f : 0.0f);
+    float y = (held(Action::StickUp) ? 1.0f : 0.0f) - (held(Action::StickDown) ? 1.0f : 0.0f);
     if (gamepad != nullptr) {
         const float gx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
         const float gy = -SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;

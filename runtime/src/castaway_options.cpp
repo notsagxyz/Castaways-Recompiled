@@ -10,6 +10,7 @@
 
 #include "abi_bridge.h"
 #include "castaway_camera.h"
+#include "keyboard_bindings.h"
 #include "memory.h"
 #include "runtime_config.h"
 #include "settings_overlay.h"
@@ -17,6 +18,7 @@
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
 #include <imgui.h>
+#include <SDL3/SDL_keyboard.h>
 
 #include <algorithm>
 #include <array>
@@ -104,7 +106,22 @@ uint32_t ReadConfiguredFps() {
 
 void SetTargetFps(uint32_t fps);
 
+// The panel's two pages: the settings, and the keyboard keys (Controls).
+enum class Page { Settings, Controls };
+Page g_page = Page::Settings;
+
+// A key slot waiting for a key press on the Controls page.
+struct KeyCapture {
+    bool active = false;
+    KeyboardBindings::Action action = KeyboardBindings::Action::A;
+    size_t slot = 0;
+    std::array<bool, SDL_SCANCODE_COUNT> held{};  // keys already down when the capture started
+};
+KeyCapture g_capture;
+
 void Close() {
+    g_capture.active = false;
+    g_page = Page::Settings;
     g_open.store(false, std::memory_order_release);
     g_settleFrames.store(kSettleFrames, std::memory_order_release);
 }
@@ -138,10 +155,103 @@ int ChoiceRow(const char* id, const char* label, const char* value, float scale)
     return delta;
 }
 
+// Polls the keyboard for the capture in progress: Escape cancels, Delete clears the slot, any
+// other newly pressed key (F10 stays reserved for the debug panel) is bound.
+void UpdateKeyCapture() {
+    if (!g_capture.active) {
+        return;
+    }
+    int count = 0;
+    const bool* keys = SDL_GetKeyboardState(&count);
+    if (keys == nullptr) {
+        return;
+    }
+    for (int i = 1; i < std::min(count, static_cast<int>(SDL_SCANCODE_COUNT)); ++i) {
+        const bool pressed = keys[i] && !g_capture.held[static_cast<size_t>(i)];
+        g_capture.held[static_cast<size_t>(i)] = keys[i];
+        if (!pressed || i == SDL_SCANCODE_F10) {
+            continue;
+        }
+        if (i != SDL_SCANCODE_ESCAPE) {
+            KeyboardBindings::SetKey(g_capture.action, g_capture.slot,
+                                     i == SDL_SCANCODE_DELETE ? SDL_SCANCODE_UNKNOWN : static_cast<SDL_Scancode>(i));
+        }
+        g_capture.active = false;
+        return;
+    }
+}
+
+void StartKeyCapture(KeyboardBindings::Action action, size_t slot) {
+    g_capture.active = true;
+    g_capture.action = action;
+    g_capture.slot = slot;
+    int count = 0;
+    const bool* keys = SDL_GetKeyboardState(&count);
+    for (int i = 0; i < std::min(count, static_cast<int>(SDL_SCANCODE_COUNT)); ++i) {
+        g_capture.held[static_cast<size_t>(i)] = keys != nullptr && keys[i];
+    }
+}
+
+void DrawControlsPage(float scale, const ImVec2& size) {
+    UpdateKeyCapture();
+    ImGui::TextColored(kNavy, "%s",
+                       Text("Mouse: left button = A, back button = B, right button + drag = camera, wheel = zoom.",
+                            "Mouse: botón izquierdo = A, botón atrás = B, botón derecho + arrastrar = cámara, rueda = zoom."));
+    ImGui::TextColored(kNavy, "%s",
+                       Text("Click a key to change it: Delete clears it, Escape cancels.",
+                            "Hacé clic en una tecla para cambiarla: Supr la borra, Esc cancela."));
+    ImGui::Spacing();
+    const float listHeight = size.y - ImGui::GetCursorPosY() - 150.0f * scale;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
+    if (ImGui::BeginChild("##keys", ImVec2(0.0f, listHeight), ImGuiChildFlags_None)) {
+        const bool spanish = g_spanish.load(std::memory_order_relaxed);
+        const float keyWidth = 230.0f * scale;
+        for (size_t i = 0; i < KeyboardBindings::kActionCount; ++i) {
+            const auto action = static_cast<KeyboardBindings::Action>(i);
+            ImGui::PushID(static_cast<int>(i));
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kNavy, "%s", KeyboardBindings::Label(action, spanish));
+            const auto keys = KeyboardBindings::Keys(action);
+            for (size_t slot = 0; slot < KeyboardBindings::kKeysPerAction; ++slot) {
+                ImGui::SameLine(ImGui::GetContentRegionAvail().x + ImGui::GetCursorStartPos().x -
+                                (KeyboardBindings::kKeysPerAction - slot) * (keyWidth + 8.0f * scale));
+                const bool capturing = g_capture.active && g_capture.action == action && g_capture.slot == slot;
+                const char* name = keys[slot] == SDL_SCANCODE_UNKNOWN ? "-" : SDL_GetScancodeName(keys[slot]);
+                ImGui::PushID(static_cast<int>(slot));
+                if (ImGui::Button(capturing ? Text("Press a key...", "Apretá una tecla...") : name,
+                                  ImVec2(keyWidth, 0.0f)) &&
+                    !g_capture.active) {
+                    StartKeyCapture(action, slot);
+                }
+                ImGui::PopID();
+            }
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+
+    const ImVec2 buttonSize(300.0f * scale, 64.0f * scale);
+    ImGui::SetCursorPos(ImVec2(size.x * 0.5f - buttonSize.x - 12.0f * scale, size.y - buttonSize.y - 40.0f * scale));
+    if (ImGui::Button(Text("Reset to defaults", "Valores por defecto"), buttonSize)) {
+        g_capture.active = false;
+        KeyboardBindings::ResetToDefaults();
+    }
+    ImGui::SameLine(0.0f, 24.0f * scale);
+    ImGui::PushStyleColor(ImGuiCol_Button, kDone);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kDoneHover);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kPillActive);
+    if (ImGui::Button(Text("Back", "Volver"), buttonSize)) {
+        g_capture.active = false;
+        g_page = Page::Settings;
+    }
+    ImGui::PopStyleColor(3);
+}
+
 void DrawPanel() {
     const ImGuiIO& io = ImGui::GetIO();
     const float scale = std::clamp(io.DisplaySize.y / 1080.0f, 0.5f, 3.0f);
-    const ImVec2 size(1000.0f * scale, 880.0f * scale);
+    const ImVec2 size(1000.0f * scale, 940.0f * scale);
     const ImVec2 pos((io.DisplaySize.x - size.x) * 0.5f, (io.DisplaySize.y - size.y) * 0.5f);
 
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
@@ -175,7 +285,7 @@ void DrawPanel() {
 
         if (g_titleFont) ImGui::PushFont(g_titleFont);
         ImGui::SetWindowFontScale(scale);
-        const char* title = Text("Options", "Opciones");
+        const char* title = g_page == Page::Controls ? Text("Controls", "Controles") : Text("Options", "Opciones");
         const float titleWidth = ImGui::CalcTextSize(title).x;
         const float headerWidth = titleWidth + 120.0f * scale;
         const ImVec2 headerMin(pos.x + (size.x - headerWidth) * 0.5f, pos.y + 26.0f * scale);
@@ -190,118 +300,133 @@ void DrawPanel() {
         ImGui::SetWindowFontScale(scale);
         ImGui::SetCursorPosY(headerMax.y - pos.y + 34.0f * scale);
 
-        // Display mode.
-        static constexpr std::array<const char*, 3> kModeConfig = {"windowed", "borderless", "exclusive"};
-        const std::array<const char*, 3> modeNames = {
-            Text("Window", "Ventana"),
-            Text("Borderless fullscreen", "Pantalla completa (sin bordes)"),
-            Text("Fullscreen", "Pantalla completa"),
-        };
-        int mode = std::clamp(static_cast<int>(aurora_get_display_mode()), 0, 2);
-        if (const int d = ChoiceRow("display", Text("Display", "Pantalla"), modeNames[static_cast<size_t>(mode)], scale)) {
-            const int next = (mode + d + 3) % 3;
-            aurora_set_display_mode(static_cast<AuroraDisplayMode>(next));
-            if (static_cast<int>(aurora_get_display_mode()) == next) {
-                RuntimeConfigFile::SetDisplayMode(kModeConfig[static_cast<size_t>(next)]);
+        if (g_page == Page::Controls) {
+            DrawControlsPage(scale, size);
+        } else {
+            // Display mode.
+            static constexpr std::array<const char*, 3> kModeConfig = {"windowed", "borderless", "exclusive"};
+            const std::array<const char*, 3> modeNames = {
+                Text("Window", "Ventana"),
+                Text("Borderless fullscreen", "Pantalla completa (sin bordes)"),
+                Text("Fullscreen", "Pantalla completa"),
+            };
+            int mode = std::clamp(static_cast<int>(aurora_get_display_mode()), 0, 2);
+            if (const int d = ChoiceRow("display", Text("Display", "Pantalla"), modeNames[static_cast<size_t>(mode)], scale)) {
+                const int next = (mode + d + 3) % 3;
+                aurora_set_display_mode(static_cast<AuroraDisplayMode>(next));
+                if (static_cast<int>(aurora_get_display_mode()) == next) {
+                    RuntimeConfigFile::SetDisplayMode(kModeConfig[static_cast<size_t>(next)]);
+                }
             }
-        }
 
-        // Internal resolution (EFB scale).
-        static constexpr std::array<float, 4> kScales = {1.0f, 2.0f, 3.0f, 4.0f};
-        const std::array<const char*, 4> scaleNames = {
-            Text("x1 (original Wii)", "x1 (Wii original)"), "x2 (1280x1056)", "x3 (1920x1584)", "x4 (2560x2112)",
-        };
-        const float current = settings_overlay::ResolutionScale();
-        int scaleIndex = 0;
-        for (size_t i = 0; i < kScales.size(); ++i) {
-            if (std::fabs(kScales[i] - current) < 0.01f) scaleIndex = static_cast<int>(i);
-        }
-        if (const int d = ChoiceRow("scale", Text("Resolution quality", "Calidad de resolución"),
-                                    scaleNames[static_cast<size_t>(scaleIndex)], scale)) {
-            const int next = std::clamp(scaleIndex + d, 0, static_cast<int>(kScales.size()) - 1);
-            settings_overlay::ApplyResolutionScale(kScales[static_cast<size_t>(next)]);
-        }
-
-        // Frame rate: native, the engine steps with the real frame time (castaway_engine.cpp).
-        static constexpr std::array<uint32_t, 5> kRates = {0, 60, 100, 120, 144};
-        const std::array<const char*, 5> rateNames = {
-            Text("Original (50)", "Original (50)"),
-            "60",
-            "100",
-            "120",
-            "144",
-        };
-        const uint32_t rate = CastawayOptions_TargetFps();
-        int rateIndex = 0;
-        for (size_t i = 0; i < kRates.size(); ++i) {
-            if (kRates[i] == rate) rateIndex = static_cast<int>(i);
-        }
-        if (const int d = ChoiceRow("rate", Text("Frames per second", "Fotogramas por segundo"),
-                                    rateNames[static_cast<size_t>(rateIndex)], scale)) {
-            const int next = std::clamp(rateIndex + d, 0, static_cast<int>(kRates.size()) - 1);
-            SetTargetFps(kRates[static_cast<size_t>(next)]);
-        }
-
-        // Lighting model: needs a restart, shown until then.
-        {
-            std::string label = g_pplChoice ? Text("Per pixel", "Por píxel") : Text("Original", "Original");
-            if (g_pplChoice != g_pplAtStartup) label += Text(" (restart)", " (reiniciar)");
-            if (ChoiceRow("ppl", Text("Lighting", "Iluminación"), label.c_str(), scale)) {
-                g_pplChoice = !g_pplChoice;
-                RuntimeConfigFile::WriteSetting("video", "castaway_ppl", g_pplChoice ? "1" : "0");
+            // Internal resolution (EFB scale).
+            static constexpr std::array<float, 4> kScales = {1.0f, 2.0f, 3.0f, 4.0f};
+            const std::array<const char*, 4> scaleNames = {
+                Text("x1 (original Wii)", "x1 (Wii original)"), "x2 (1280x1056)", "x3 (1920x1584)", "x4 (2560x2112)",
+            };
+            const float current = settings_overlay::ResolutionScale();
+            int scaleIndex = 0;
+            for (size_t i = 0; i < kScales.size(); ++i) {
+                if (std::fabs(kScales[i] - current) < 0.01f) scaleIndex = static_cast<int>(i);
             }
-        }
-
-        // FPS counter.
-        const bool showFps = settings_overlay::ShowFpsEnabled();
-        if (ChoiceRow("fps", Text("Show FPS", "Mostrar FPS"), showFps ? Text("On", "Sí") : Text("Off", "No"), scale)) {
-            settings_overlay::SetShowFpsEnabled(!showFps);
-        }
-
-        // Master volume in steps of 10%; 0 is silence (there is no separate mute).
-        {
-            const int volume = settings_overlay::AudioVolumePercent();
-            const std::string label = std::to_string(volume) + "%";
-            if (const int d = ChoiceRow("volume", Text("Volume", "Volumen"), label.c_str(), scale)) {
-                settings_overlay::SetAudioVolumePercent((volume / 10 + d) * 10);
+            if (const int d = ChoiceRow("scale", Text("Resolution quality", "Calidad de resolución"),
+                                        scaleNames[static_cast<size_t>(scaleIndex)], scale)) {
+                const int next = std::clamp(scaleIndex + d, 0, static_cast<int>(kScales.size()) - 1);
+                settings_overlay::ApplyResolutionScale(kScales[static_cast<size_t>(next)]);
             }
-        }
 
-        // Mouse camera (right button + drag, wheel zoom) and its speed and vertical direction.
-        const bool mouseCamera = CastawayCamera::Enabled();
-        if (ChoiceRow("mousecam", Text("Mouse camera", "Cámara con mouse"),
-                      mouseCamera ? Text("On", "Sí") : Text("Off", "No"), scale)) {
-            CastawayCamera::SetEnabled(!mouseCamera);
-        }
-        const std::string speed = std::to_string(CastawayCamera::Speed());
-        if (const int d = ChoiceRow("camspeed", Text("Camera speed", "Velocidad de cámara"), speed.c_str(), scale)) {
-            CastawayCamera::SetSpeed(CastawayCamera::Speed() + d);
-        }
-        const bool invert = CastawayCamera::InvertY();
-        if (ChoiceRow("caminvert", Text("Invert vertical", "Invertir vertical"),
-                      invert ? Text("On", "Sí") : Text("Off", "No"), scale)) {
-            CastawayCamera::SetInvertY(!invert);
-        }
+            // Frame rate: native, the engine steps with the real frame time (castaway_engine.cpp).
+            static constexpr std::array<uint32_t, 5> kRates = {0, 60, 100, 120, 144};
+            const std::array<const char*, 5> rateNames = {
+                Text("Original (50)", "Original (50)"),
+                "60",
+                "100",
+                "120",
+                "144",
+            };
+            const uint32_t rate = CastawayOptions_TargetFps();
+            int rateIndex = 0;
+            for (size_t i = 0; i < kRates.size(); ++i) {
+                if (kRates[i] == rate) rateIndex = static_cast<int>(i);
+            }
+            if (const int d = ChoiceRow("rate", Text("Frames per second", "Fotogramas por segundo"),
+                                        rateNames[static_cast<size_t>(rateIndex)], scale)) {
+                const int next = std::clamp(rateIndex + d, 0, static_cast<int>(kRates.size()) - 1);
+                SetTargetFps(kRates[static_cast<size_t>(next)]);
+            }
 
-        // Done.
-        const ImVec2 doneSize(260.0f * scale, 64.0f * scale);
-        ImGui::SetCursorPos(ImVec2((size.x - doneSize.x) * 0.5f, size.y - doneSize.y - 40.0f * scale));
-        ImGui::PushStyleColor(ImGuiCol_Button, kDone);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kDoneHover);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, kPillActive);
-        if (ImGui::Button(Text("Done", "Listo"), doneSize)) {
-            Close();
+            // Lighting model: needs a restart, shown until then.
+            {
+                std::string label = g_pplChoice ? Text("Per pixel", "Por píxel") : Text("Original", "Original");
+                if (g_pplChoice != g_pplAtStartup) label += Text(" (restart)", " (reiniciar)");
+                if (ChoiceRow("ppl", Text("Lighting", "Iluminación"), label.c_str(), scale)) {
+                    g_pplChoice = !g_pplChoice;
+                    RuntimeConfigFile::WriteSetting("video", "castaway_ppl", g_pplChoice ? "1" : "0");
+                }
+            }
+
+            // FPS counter.
+            const bool showFps = settings_overlay::ShowFpsEnabled();
+            if (ChoiceRow("fps", Text("Show FPS", "Mostrar FPS"), showFps ? Text("On", "Sí") : Text("Off", "No"), scale)) {
+                settings_overlay::SetShowFpsEnabled(!showFps);
+            }
+
+            // Master volume in steps of 10%; 0 is silence (there is no separate mute).
+            {
+                const int volume = settings_overlay::AudioVolumePercent();
+                const std::string label = std::to_string(volume) + "%";
+                if (const int d = ChoiceRow("volume", Text("Volume", "Volumen"), label.c_str(), scale)) {
+                    settings_overlay::SetAudioVolumePercent((volume / 10 + d) * 10);
+                }
+            }
+
+            // Mouse camera (right button + drag, wheel zoom) and its speed and vertical direction.
+            const bool mouseCamera = CastawayCamera::Enabled();
+            if (ChoiceRow("mousecam", Text("Mouse camera", "Cámara con mouse"),
+                          mouseCamera ? Text("On", "Sí") : Text("Off", "No"), scale)) {
+                CastawayCamera::SetEnabled(!mouseCamera);
+            }
+            const std::string speed = std::to_string(CastawayCamera::Speed());
+            if (const int d = ChoiceRow("camspeed", Text("Camera speed", "Velocidad de cámara"), speed.c_str(), scale)) {
+                CastawayCamera::SetSpeed(CastawayCamera::Speed() + d);
+            }
+            const bool invert = CastawayCamera::InvertY();
+            if (ChoiceRow("caminvert", Text("Invert vertical", "Invertir vertical"),
+                          invert ? Text("On", "Sí") : Text("Off", "No"), scale)) {
+                CastawayCamera::SetInvertY(!invert);
+            }
+
+            // Keyboard keys.
+            if (ChoiceRow("controls", Text("Keyboard", "Teclado"), Text("Change keys >", "Cambiar teclas >"), scale)) {
+                g_page = Page::Controls;
+            }
+
+            // Done.
+            const ImVec2 doneSize(260.0f * scale, 64.0f * scale);
+            ImGui::SetCursorPos(ImVec2((size.x - doneSize.x) * 0.5f, size.y - doneSize.y - 40.0f * scale));
+            ImGui::PushStyleColor(ImGuiCol_Button, kDone);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kDoneHover);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, kPillActive);
+            if (ImGui::Button(Text("Done", "Listo"), doneSize)) {
+                Close();
+            }
+            ImGui::PopStyleColor(3);
         }
-        ImGui::PopStyleColor(3);
         if (g_bodyFont) ImGui::PopFont();
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(6);
 
-    // B on the keyboard (Backspace) or the right mouse button also closes it.
-    if (ImGui::IsKeyPressed(ImGuiKey_Backspace, false) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-        Close();
+    // B on the keyboard (Backspace) or the right mouse button goes back: from the Controls page to
+    // the settings, from the settings out of the panel. Not while a key is being captured.
+    if (!g_capture.active &&
+        (ImGui::IsKeyPressed(ImGuiKey_Backspace, false) || ImGui::IsMouseClicked(ImGuiMouseButton_Right))) {
+        if (g_page == Page::Controls) {
+            g_page = Page::Settings;
+        } else {
+            Close();
+        }
     }
 }
 
