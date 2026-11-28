@@ -27,6 +27,8 @@
 
 bool CastawayOptions_IsOpen() noexcept;
 bool CastawayOptions_TakeSettleFrame() noexcept;
+bool CastawayLanguageSelect_SteerToMouse(float fx, float fy, bool mouseMoved, uint32_t upBit, uint32_t downBit,
+                                         uint32_t& hold);
 
 namespace WiiRemoteInput {
 namespace {
@@ -596,6 +598,24 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     const bool* keys = SDL_GetKeyboardState(nullptr);
     float mouseX = 0.0f, mouseY = 0.0f;
     const SDL_MouseButtonFlags mouse = SDL_GetMouseState(&mouseX, &mouseY);
+    static float lastMouseX = 0.0f, lastMouseY = 0.0f;
+    const bool mouseMoved = mouseX != lastMouseX || mouseY != lastMouseY;
+    lastMouseX = mouseX;
+    lastMouseY = mouseY;
+
+    // The click that brings the window to the front is not a game click: a left button already
+    // down when the window gains focus is ignored until it is released.
+    static bool hadFocus = false;
+    static bool ignoreLeftButton = false;
+    const bool hasFocus = SDL_GetKeyboardFocus() != nullptr;
+    if (hasFocus && !hadFocus && (mouse & SDL_BUTTON_LMASK) != 0) {
+        ignoreLeftButton = true;
+    }
+    if ((mouse & SDL_BUTTON_LMASK) == 0) {
+        ignoreLeftButton = false;
+    }
+    hadFocus = hasFocus;
+    float pictureX = -1.0f, pictureY = -1.0f;  // mouse position as a fraction of the picture
 
     // IR pointer from the mouse, relative to the picture the game is presented
     // in (16:9 or 4:3, pillarboxed in the middle of the window). While the right
@@ -622,6 +642,8 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
             constexpr float kTipY = 0.463f, kUnitY = 0.457f;
             const float fx = (mouseX - pictureLeft) / pictureWidth;
             const float fy = mouseY / height;
+            pictureX = fx;
+            pictureY = fy;
             sample.hasPointer = true;
             sample.pointer[0] = std::clamp((fx - kTipX) / kUnitX, -1.6f, 1.6f);
             sample.pointer[1] = std::clamp((fy - kTipY) / kUnitY, -1.3f, 1.3f);
@@ -638,10 +660,14 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     // Keyboard keys come from the Options panel's Controls page (keyboard_bindings.cpp).
     using KeyboardBindings::Action;
     const auto held = [&](Action action) { return KeyboardBindings::Held(keys, action); };
-    bind(held(Action::A) || (mouse & SDL_BUTTON_LMASK) || pad(SDL_GAMEPAD_BUTTON_SOUTH), kWpadA);
     bind(held(Action::B) || (mouse & SDL_BUTTON_X1MASK) || pad(SDL_GAMEPAD_BUTTON_EAST), kWpadB);
     bind(held(Action::Up) || pad(SDL_GAMEPAD_BUTTON_DPAD_UP), kWpadUp);
     bind(held(Action::Down) || pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN), kWpadDown);
+    // The language screen at boot follows the mouse (castaway_language_select.cpp).
+    const bool clickAllowed =
+        CastawayLanguageSelect_SteerToMouse(pictureX, pictureY, mouseMoved, kWpadUp, kWpadDown, sample.hold);
+    const bool leftClick = (mouse & SDL_BUTTON_LMASK) != 0 && !ignoreLeftButton && clickAllowed;
+    bind(held(Action::A) || leftClick || pad(SDL_GAMEPAD_BUTTON_SOUTH), kWpadA);
     bind(held(Action::Left) || pad(SDL_GAMEPAD_BUTTON_DPAD_LEFT), kWpadLeft);
     bind(held(Action::Right) || pad(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), kWpadRight);
     bind(held(Action::One) || pad(SDL_GAMEPAD_BUTTON_WEST), kWpadOne);
