@@ -357,8 +357,13 @@ endif()
 # this one manifest keeps configure independent of the 28k generated function
 # files.
 if(MKW_BUILD_PRODUCTS)
+    # The translator's output folder (RuntimeConfig.h, data_sections_init*, guest_symbol_table.cpp,
+    # build_shards/). The launcher builds outside the source tree and points this at its own copy;
+    # the folder must be called "generated" because sources include "generated/RuntimeConfig.h".
+    set(MKW_GENERATED_DIR "${CMAKE_CURRENT_LIST_DIR}/../generated"
+        CACHE PATH "Translator output folder (its name must be 'generated')")
     set(MKW_TRANSLATED_SHARD_MANIFEST
-        "${CMAKE_CURRENT_LIST_DIR}/../generated/build_shards/shards.cmake"
+        "${MKW_GENERATED_DIR}/build_shards/shards.cmake"
         CACHE FILEPATH "Translator-owned aggregate shard manifest")
     # The prebuilt export only needs the aurora/third-party closure configured above, so a
     # packaging machine without a translation stops here instead of failing.
