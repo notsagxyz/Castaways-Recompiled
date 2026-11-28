@@ -324,8 +324,9 @@ extern "C" void ESimsCam_SetWinPos_Castaway(CpuContext* ctx)
     // while walking sideways) are overwritten below.
     // Dragging right turns the view to the right (the orbit goes the other way round).
     g_orbit.yaw = WrapDegrees(g_orbit.yaw - input.x * DegreesPerPixel() + keys);
-    // Moving the mouse down lowers the camera, up raises it; "invert" flips it.
-    const float ySign = g_invertY.load() ? 1.0f : -1.0f;
+    // Like mouse look: moving the mouse up looks up (the camera goes down), down looks down;
+    // "invert" flips it.
+    const float ySign = g_invertY.load() ? -1.0f : 1.0f;
     g_orbit.pitch += ySign * input.y * DegreesPerPixel();
     const uint32_t params = Memory::Read32(camera + kCamParams);
     const size_t set = ParamsSet(params);
