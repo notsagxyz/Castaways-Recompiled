@@ -9,10 +9,12 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod background;
 mod config_file;
 mod disc;
 mod download;
 mod gui;
+mod i18n;
 mod layout;
 mod manifest;
 mod pc;
@@ -33,7 +35,7 @@ const USAGE: &str = "\
 Castaways Recompiled launcher
 
 USAGE:
-  CastawaysLauncher [OPTIONS]                   open the launcher window
+  CastawaysLauncher [OPTIONS] [IMAGE]           open the launcher window (with IMAGE chosen)
   CastawaysLauncher [OPTIONS] check-disc IMAGE  identify a disc image and check main.dol
   CastawaysLauncher [OPTIONS] check-pc          check Windows, CPU, memory and disk space
   CastawaysLauncher [OPTIONS] fetch [NAME...]   download and unpack pinned tools (all if none named)
@@ -96,8 +98,13 @@ fn main() -> ExitCode {
     };
     let layout = Layout::new(cli.home.clone(), cli.portable);
     let workspace = layout::find_workspace(cli.workspace.clone());
-    let Some((command, rest)) = cli.command.split_first() else {
-        let config = gui::Config { layout, workspace, dev_toolchain: cli.dev_toolchain, image: None };
+    // No command, or a lone disc image path (an image dropped on the launcher's icon): the window.
+    let image = match cli.command.as_slice() {
+        [single] if std::path::Path::new(single).is_file() => Some(PathBuf::from(single)),
+        _ => None,
+    };
+    let Some((command, rest)) = cli.command.split_first().filter(|_| image.is_none()) else {
+        let config = gui::Config { layout, workspace, dev_toolchain: cli.dev_toolchain, image };
         return match gui::run(config) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {

@@ -447,7 +447,16 @@ fn translate(
     let manifest_arg = slash(&manifest_path);
     let dol = slash(&data.join("sys/main.dol"));
     let steps: [(&str, Vec<String>); 3] = [
-        ("Translating functions", vec!["translate-recursive".into(), "0x8000403C".into(), "--project".into(), manifest_arg.clone(), "--prune-stale".into()]),
+        ("Translating functions", vec![
+                "translate-recursive".into(),
+                "0x8000403C".into(),
+                "--project".into(),
+                manifest_arg.clone(),
+                // emit-build-shards reads this; without the option it is not written at all.
+                "--output-metadata".into(),
+                slash(&out.join("translation_metadata.json")),
+                "--prune-stale".into(),
+            ]),
         ("Generating data initialisers", vec!["generate-data-init".into(), "--project".into(), manifest_arg.clone()]),
         (
             "Writing the build graph",

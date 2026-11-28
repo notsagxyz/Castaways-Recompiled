@@ -30,10 +30,10 @@ impl PcReport {
 }
 
 /// Disk the first build needs besides the extracted disc: toolchain + sources (~1.0 GB measured)
-/// and the build folder. The build-folder figure is an estimate until the launcher's own first
-/// full run measures it.
+/// and the build folder plus the installed game (0.7 GB + 0.1 GB measured on the first full
+/// launcher run, 2026-11-28; rounded up for headroom).
 pub const TOOLCHAIN_BYTES: u64 = 1_100 * 1024 * 1024;
-pub const BUILD_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+pub const BUILD_BYTES: u64 = 1_200 * 1024 * 1024;
 /// Peak memory of one clang job on a translated shard (estimate; the job count adapts to it).
 const BYTES_PER_JOB: u64 = 2 * 1024 * 1024 * 1024;
 const RESERVED_RAM: u64 = 3 * 1024 * 1024 * 1024;
@@ -107,11 +107,12 @@ pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
     PcReport { checks, jobs, translated_jobs }
 }
 
-/// Rough first-build time: measured core-minutes divided by the job count (estimate until the
-/// launcher records real build times).
+/// Rough first-build time. Measured 2026-11-28: the whole install (extract, translate, configure,
+/// 889 build steps) took 7.5 min with 6 jobs, i.e. about 30 job-minutes of compiling plus ~2.5 min
+/// that does not scale with the job count.
 pub fn estimated_build_minutes(jobs: usize) -> u64 {
-    const CORE_MINUTES: u64 = 120;
-    (CORE_MINUTES / jobs.max(1) as u64).max(5) + 5
+    const JOB_MINUTES: u64 = 30;
+    JOB_MINUTES.div_ceil(jobs.max(1) as u64) + 3
 }
 
 fn cpu_has(features: &[&str]) -> bool {

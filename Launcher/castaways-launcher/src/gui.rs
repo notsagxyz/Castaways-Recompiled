@@ -1,25 +1,44 @@
 //! The launcher window: disc → PC check → first-run notice → build progress → play.
+//!
+//! Island look: the animated beach (background.rs) behind a wooden sign with a bamboo frame, the
+//! steps as wooden planks (the current one green, like the game's own menus) and a sand-coloured
+//! card for each screen. The window has no Windows frame: the strip along the top moves it and
+//! carries our own minimise and close buttons. All of it is drawn here; no game art is used.
 
+use std::cmp::Ordering as Order;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, Margin, RichText, TextStyle};
+use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Margin, RichText, Stroke, TextStyle};
 
+use crate::background::{self, SeaBackground};
 use crate::disc::{self, DiscReport};
+use crate::i18n::tr;
 use crate::layout::Layout;
 use crate::pc::{self, PcReport, Status};
 use crate::pipeline::{self, Outcome, Progress, Shared, Stage};
 use crate::state::State;
 use crate::{download, manifest, util};
 
-const ACCENT: Color32 = Color32::from_rgb(47, 183, 166);
-const SAND: Color32 = Color32::from_rgb(232, 201, 138);
-const OK: Color32 = Color32::from_rgb(110, 200, 120);
-const WARN: Color32 = Color32::from_rgb(235, 180, 70);
-const FAIL: Color32 = Color32::from_rgb(235, 95, 85);
-const CARD: Color32 = Color32::from_rgb(28, 38, 44);
+// Palette: driftwood, bamboo, sand and palm green.
+const WOOD_DARK: Color32 = Color32::from_rgb(96, 48, 20);
+const WOOD: Color32 = Color32::from_rgb(132, 72, 34);
+const WOOD_LIGHT: Color32 = Color32::from_rgb(170, 112, 60);
+const BAMBOO: Color32 = Color32::from_rgb(222, 190, 112);
+const BAMBOO_DARK: Color32 = Color32::from_rgb(150, 112, 44);
+const CREAM: Color32 = Color32::from_rgb(250, 228, 170);
+const SAND_CARD: Color32 = Color32::from_rgb(250, 240, 212);
+const INK: Color32 = Color32::from_rgb(88, 50, 22);
+const INK_SOFT: Color32 = Color32::from_rgb(128, 92, 56);
+const LEAF: Color32 = Color32::from_rgb(76, 166, 62);
+const LEAF_LIGHT: Color32 = Color32::from_rgb(122, 206, 98);
+const LEAF_DARK: Color32 = Color32::from_rgb(46, 110, 36);
+const OK: Color32 = Color32::from_rgb(64, 150, 52);
+const WARN: Color32 = Color32::from_rgb(214, 140, 30);
+const FAIL: Color32 = Color32::from_rgb(196, 64, 44);
+const TITLE_BAR: f32 = 40.0;
 const DISC_EXTENSIONS: [&str; 7] = ["iso", "wbfs", "rvz", "wia", "ciso", "gcz", "nfs"];
 
 pub struct Config {
@@ -55,14 +74,17 @@ pub struct App {
     job: Option<Job>,
     message: Option<String>,
     show_full_log: bool,
+    sea: Option<Arc<SeaBackground>>,
 }
 
 pub fn run(cfg: Config) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Castaways Recompiled")
-            .with_inner_size([900.0, 600.0])
-            .with_min_inner_size([760.0, 500.0]),
+            .with_inner_size([980.0, 640.0])
+            .with_decorations(false)
+            .with_resizable(false),
+        centered: true,
         ..Default::default()
     };
     eframe::run_native(
@@ -70,38 +92,98 @@ pub fn run(cfg: Config) -> eframe::Result {
         options,
         Box::new(|cc| {
             style(&cc.egui_ctx);
-            Ok(Box::new(App::new(cfg)))
+            let sea = cc.gl.as_ref().and_then(|gl| SeaBackground::new(gl)).map(Arc::new);
+            Ok(Box::new(App::new(cfg, sea)))
         }),
     )
 }
 
+/// Windows' Trebuchet and Segoe UI Black, read from the PC at run time (not shipped with the
+/// launcher); egui's own fonts stay behind them for anything they lack.
+fn fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let windows = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from).join("Fonts");
+    let mut load = |key: &str, file: &str| -> bool {
+        match std::fs::read(windows.join(file)) {
+            Ok(bytes) => {
+                fonts.font_data.insert(key.to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
+                true
+            }
+            Err(_) => false,
+        }
+    };
+    let body = load("body", "trebuc.ttf");
+    let bold = load("bold", "trebucbd.ttf");
+    let title = load("title", "seguibl.ttf");
+    let fallback = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let family = |first: Option<&str>| {
+        let mut list: Vec<String> = first.map(|f| vec![f.to_owned()]).unwrap_or_default();
+        list.extend(fallback.iter().cloned());
+        list
+    };
+    let bold_name = if bold { Some("bold") } else if body { Some("body") } else { None };
+    fonts.families.insert(FontFamily::Proportional, family(if body { Some("body") } else { None }));
+    fonts.families.insert(FontFamily::Name("bold".into()), family(bold_name));
+    fonts.families.insert(FontFamily::Name("title".into()), family(if title { Some("title") } else { bold_name }));
+    ctx.set_fonts(fonts);
+}
+
+fn bold(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("bold".into()))
+}
+
 fn style(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = Color32::from_rgb(18, 24, 28);
-    visuals.window_fill = visuals.panel_fill;
-    visuals.selection.bg_fill = ACCENT.linear_multiply(0.6);
-    visuals.hyperlink_color = ACCENT;
-    visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(40, 62, 66);
-    visuals.widgets.active.weak_bg_fill = ACCENT.linear_multiply(0.5);
-    // The palette is designed for dark mode only.
-    ctx.set_theme(egui::Theme::Dark);
+    fonts(ctx);
+    let mut visuals = egui::Visuals::light();
+    visuals.panel_fill = Color32::TRANSPARENT;
+    visuals.window_fill = SAND_CARD;
+    visuals.selection.bg_fill = LEAF_LIGHT;
+    visuals.hyperlink_color = LEAF_DARK;
+    visuals.extreme_bg_color = Color32::from_rgb(236, 222, 186);
+    let base = visuals.widgets.inactive;
+    let wood = |fill: Color32| {
+        let mut w = base;
+        w.bg_fill = fill;
+        w.weak_bg_fill = fill;
+        w.bg_stroke = Stroke::new(2.0, BAMBOO);
+        w.fg_stroke = Stroke::new(1.5, CREAM);
+        w.corner_radius = CornerRadius::same(8);
+        w
+    };
+    visuals.widgets.inactive = wood(WOOD);
+    visuals.widgets.hovered = wood(WOOD_LIGHT);
+    visuals.widgets.active = wood(WOOD_DARK);
+    visuals.widgets.open = wood(WOOD_DARK);
+    // Text on the sand is dark brown; on the wooden buttons it is cream (their fg_stroke above).
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, INK);
+    ctx.set_theme(egui::Theme::Light);
     ctx.set_visuals(visuals);
     ctx.all_styles_mut(|style| {
-        style.text_styles.insert(TextStyle::Heading, FontId::proportional(26.0));
-        style.text_styles.insert(TextStyle::Body, FontId::proportional(15.0));
-        style.text_styles.insert(TextStyle::Button, FontId::proportional(15.0));
+        style.text_styles.insert(TextStyle::Heading, bold(28.0));
+        style.text_styles.insert(TextStyle::Body, FontId::proportional(15.5));
+        style.text_styles.insert(TextStyle::Button, bold(15.5));
         style.text_styles.insert(TextStyle::Small, FontId::proportional(12.5));
         style.text_styles.insert(TextStyle::Monospace, FontId::monospace(12.5));
-        style.spacing.button_padding = egui::vec2(14.0, 7.0);
+        style.spacing.button_padding = egui::vec2(16.0, 8.0);
         style.spacing.item_spacing = egui::vec2(10.0, 8.0);
     });
 }
 
+fn heading(ui: &mut egui::Ui, text: &str) {
+    ui.label(RichText::new(text).font(bold(28.0)).color(WOOD_DARK));
+}
+
+fn soft(text: impl Into<String>) -> RichText {
+    RichText::new(text.into()).color(INK_SOFT)
+}
+
+/// A paler box inside the sand card, for one group of things.
 fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::new()
-        .fill(CARD)
+        .fill(Color32::from_rgb(255, 249, 232))
+        .stroke(Stroke::new(1.5, Color32::from_rgb(226, 196, 136)))
         .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::same(16))
+        .inner_margin(Margin::same(14))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)
@@ -109,16 +191,156 @@ fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .inner
 }
 
+/// The green, rounded main button (like the game's own confirm buttons).
 fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> bool {
-    let button = egui::Button::new(RichText::new(text).strong().color(Color32::BLACK)).fill(ACCENT).min_size(egui::vec2(150.0, 36.0));
-    ui.add_enabled(enabled, button).clicked()
+    let button = egui::Button::new(RichText::new(text).font(bold(18.0)).color(Color32::WHITE))
+        .fill(if enabled { LEAF } else { Color32::from_rgb(160, 186, 150) })
+        .stroke(Stroke::new(3.0, CREAM))
+        .corner_radius(CornerRadius::same(22))
+        .min_size(egui::vec2(170.0, 44.0));
+    let response = ui.add_enabled(enabled, button);
+    if enabled && response.hovered() {
+        ui.painter().rect_stroke(response.rect.expand(2.0), CornerRadius::same(24), Stroke::new(2.0, LEAF_LIGHT), egui::StrokeKind::Outside);
+    }
+    response.clicked()
 }
 
-fn status_icon(status: Status) -> RichText {
+/// A round badge: a tick, a cross or an exclamation mark, drawn rather than taken from a font.
+fn status_badge(ui: &mut egui::Ui, status: Status, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+    let painter = ui.painter();
+    let c = rect.center();
+    let r = size * 0.5;
+    let color = match status {
+        Status::Ok => OK,
+        Status::Warn => WARN,
+        Status::Fail => FAIL,
+    };
+    painter.circle_filled(c, r, color);
+    let s = Stroke::new(size * 0.13, Color32::WHITE);
     match status {
-        Status::Ok => RichText::new("✔").color(OK),
-        Status::Warn => RichText::new("⚠").color(WARN),
-        Status::Fail => RichText::new("✖").color(FAIL),
+        Status::Ok => {
+            painter.line_segment([c + egui::vec2(-r * 0.45, 0.0), c + egui::vec2(-r * 0.1, r * 0.38)], s);
+            painter.line_segment([c + egui::vec2(-r * 0.1, r * 0.38), c + egui::vec2(r * 0.48, -r * 0.35)], s);
+        }
+        Status::Fail => {
+            painter.line_segment([c + egui::vec2(-r * 0.38, -r * 0.38), c + egui::vec2(r * 0.38, r * 0.38)], s);
+            painter.line_segment([c + egui::vec2(-r * 0.38, r * 0.38), c + egui::vec2(r * 0.38, -r * 0.38)], s);
+        }
+        Status::Warn => {
+            painter.line_segment([c + egui::vec2(0.0, -r * 0.5), c + egui::vec2(0.0, r * 0.12)], s);
+            painter.circle_filled(c + egui::vec2(0.0, r * 0.45), size * 0.08, Color32::WHITE);
+        }
+    }
+}
+
+/// The wooden sign with a bamboo frame.
+fn title_sign(ui: &mut egui::Ui) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 96.0), egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect.translate(egui::vec2(0.0, 5.0)), CornerRadius::same(10), Color32::from_black_alpha(70));
+    painter.rect_filled(rect, CornerRadius::same(10), BAMBOO);
+    let inner = rect.shrink(6.0);
+    painter.rect_filled(inner, CornerRadius::same(6), WOOD);
+    // Planks: a few darker grain lines.
+    for i in 1..4 {
+        let y = inner.top() + inner.height() * i as f32 / 4.0;
+        painter.line_segment([egui::pos2(inner.left() + 4.0, y), egui::pos2(inner.right() - 4.0, y)], Stroke::new(1.0, WOOD_DARK));
+    }
+    // Bamboo joints on the frame.
+    for x in [rect.left() + 18.0, rect.center().x, rect.right() - 18.0] {
+        for y in [rect.top() + 3.0, rect.bottom() - 3.0] {
+            painter.line_segment([egui::pos2(x, y - 3.0), egui::pos2(x, y + 3.0)], Stroke::new(2.0, BAMBOO_DARK));
+        }
+    }
+    let title_font = FontId::new(25.0, FontFamily::Name("title".into()));
+    let shadow = Color32::from_rgb(52, 24, 6);
+    for (text, y, font, color) in [
+        ("CASTAWAYS", inner.top() + 30.0, title_font, CREAM),
+        ("RECOMPILED", inner.top() + 62.0, bold(14.0), Color32::from_rgb(255, 236, 190)),
+    ] {
+        painter.text(egui::pos2(inner.center().x + 1.5, y + 2.0), egui::Align2::CENTER_CENTER, text, font.clone(), shadow);
+        painter.text(egui::pos2(inner.center().x, y), egui::Align2::CENTER_CENTER, text, font, color);
+    }
+}
+
+/// One step as a wooden plank with a numbered peg; the current one is green.
+fn step_plank(ui: &mut egui::Ui, number: usize, label: &str, state: Order) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 38.0), egui::Sense::hover());
+    let painter = ui.painter();
+    let (top, bottom, text) = match state {
+        Order::Equal => (LEAF_LIGHT, LEAF, Color32::WHITE),
+        Order::Less => (Color32::from_rgb(190, 140, 86), Color32::from_rgb(160, 112, 64), CREAM),
+        Order::Greater => (Color32::from_rgb(176, 128, 78), Color32::from_rgb(146, 98, 54), Color32::from_rgb(240, 222, 190)),
+    };
+    painter.rect_filled(rect.translate(egui::vec2(0.0, 3.0)), CornerRadius::same(7), Color32::from_black_alpha(60));
+    painter.rect_filled(rect, CornerRadius::same(7), bottom);
+    painter.rect_filled(
+        egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.center().y)),
+        CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 },
+        top,
+    );
+    let peg = egui::pos2(rect.left() + 20.0, rect.center().y);
+    if state == Order::Less {
+        painter.circle_filled(peg, 11.0, CREAM);
+        let s = Stroke::new(2.6, OK);
+        painter.line_segment([peg + egui::vec2(-5.0, 0.0), peg + egui::vec2(-1.5, 4.0)], s);
+        painter.line_segment([peg + egui::vec2(-1.5, 4.0), peg + egui::vec2(5.5, -4.0)], s);
+    } else {
+        let current = state == Order::Equal;
+        painter.circle_filled(peg, 11.0, if current { Color32::WHITE } else { CREAM });
+        painter.text(peg, egui::Align2::CENTER_CENTER, number.to_string(), bold(13.0), if current { LEAF_DARK } else { WOOD });
+    }
+    painter.text(egui::pos2(rect.left() + 40.0, rect.center().y), egui::Align2::LEFT_CENTER, label, bold(15.0), text);
+}
+
+/// The strip along the top that replaces the Windows title bar: dragging it moves the window,
+/// and it holds the minimise and close buttons (small wooden tags).
+fn title_bar(ui: &mut egui::Ui, window: egui::Rect) {
+    let bar = egui::Rect::from_min_size(window.min, egui::vec2(window.width(), TITLE_BAR));
+    let drag = ui.interact(bar, egui::Id::unique("title_bar"), egui::Sense::click_and_drag());
+    if drag.drag_started_by(egui::PointerButton::Primary) {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+    let size = egui::vec2(34.0, 26.0);
+    let close = egui::Rect::from_min_size(egui::pos2(bar.right() - size.x - 10.0, bar.top() + 7.0), size);
+    let minimise = close.translate(egui::vec2(-size.x - 8.0, 0.0));
+    for (rect, id, is_close) in [(minimise, "minimise", false), (close, "close", true)] {
+        let response = ui.interact(rect, egui::Id::unique(id), egui::Sense::click());
+        let fill = match (is_close, response.hovered()) {
+            (true, true) => FAIL,
+            (_, true) => WOOD_LIGHT,
+            _ => WOOD,
+        };
+        let painter = ui.painter();
+        painter.rect_filled(rect.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(6), Color32::from_black_alpha(70));
+        painter.rect_filled(rect, CornerRadius::same(6), fill);
+        painter.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.5, BAMBOO), egui::StrokeKind::Inside);
+        let c = rect.center();
+        let s = Stroke::new(2.0, CREAM);
+        if is_close {
+            painter.line_segment([c + egui::vec2(-5.0, -5.0), c + egui::vec2(5.0, 5.0)], s);
+            painter.line_segment([c + egui::vec2(-5.0, 5.0), c + egui::vec2(5.0, -5.0)], s);
+        } else {
+            painter.line_segment([c + egui::vec2(-6.0, 4.0), c + egui::vec2(6.0, 4.0)], s);
+        }
+        let response = response.on_hover_text(if is_close { tr("Close", "Cerrar") } else { tr("Minimise", "Minimizar") });
+        if response.clicked() {
+            ui.ctx().send_viewport_cmd(if is_close { egui::ViewportCommand::Close } else { egui::ViewportCommand::Minimized(true) });
+        }
+    }
+}
+
+/// The names of the PC checks (pc.rs keeps them in English as keys).
+fn check_name(name: &str) -> &str {
+    match name {
+        "Windows" => "Windows",
+        "Processor" => tr("Processor", "Procesador"),
+        "Memory" => tr("Memory", "Memoria"),
+        "Disk space" => tr("Disk space", "Espacio en disco"),
+        other => other,
     }
 }
 
@@ -128,7 +350,7 @@ fn open_folder(path: &Path) {
 }
 
 impl App {
-    fn new(cfg: Config) -> App {
+    fn new(cfg: Config, sea: Option<Arc<SeaBackground>>) -> App {
         let state = State::load(&cfg.layout);
         let installed = cfg.layout.game_exe().is_file();
         let mut app = App {
@@ -142,6 +364,7 @@ impl App {
             show_full_log: false,
             state,
             cfg,
+            sea,
         };
         if let Some(image) = app.cfg.image.clone().or_else(|| app.state.image.clone().filter(|p| p.is_file())) {
             app.choose_image(image);
@@ -160,13 +383,20 @@ impl App {
         self.inspecting = Some(receiver);
     }
 
+    fn disc_report(&self) -> Option<&DiscReport> {
+        self.report.as_ref().and_then(|r| r.as_ref().ok())
+    }
+
     fn start_install(&mut self, ctx: &egui::Context) {
         let Some(workspace) = self.cfg.workspace.clone() else {
-            self.message = Some("The game's source package was not found next to the launcher.".into());
+            self.message = Some(
+                tr("The game's source package was not found next to the launcher.", "No se encontró el paquete del código del juego junto al launcher.").into(),
+            );
             return;
         };
         let Some(image) = self.image.clone() else { return };
-        let pc = self.pc.get_or_insert_with(|| pc::probe(&self.cfg.layout.home, 0));
+        let bytes = self.disc_report().map_or(0, |r| r.data_bytes);
+        let pc = self.pc.get_or_insert_with(|| pc::probe(&self.cfg.layout.home, bytes));
         let options = pipeline::Options {
             layout: self.cfg.layout.clone(),
             workspace,
@@ -187,108 +417,108 @@ impl App {
         self.screen = Screen::Working;
     }
 
+    fn play(&mut self) {
+        if let Err(e) = pipeline::launch_game(&self.cfg.layout) {
+            self.message = Some(e);
+        }
+    }
+
     fn steps_panel(&self, ui: &mut egui::Ui) {
-        ui.add_space(18.0);
-        ui.label(RichText::new("Castaways").size(24.0).strong().color(SAND));
-        ui.label(RichText::new("Recompiled").size(24.0).strong().color(ACCENT));
-        ui.add_space(24.0);
+        ui.add_space(4.0);
+        title_sign(ui);
+        ui.add_space(22.0);
         let current = match self.screen {
             Screen::Disc => 0,
             Screen::Pc => 1,
             Screen::Notice | Screen::Working => 2,
             Screen::Done | Screen::Ready => 3,
         };
-        for (index, label) in ["Your disc", "PC check", "Build", "Play"].iter().enumerate() {
-            let (marker, color) = if index < current {
-                ("✔", OK)
-            } else if index == current {
-                ("▶", ACCENT)
-            } else {
-                ("○", Color32::GRAY)
-            };
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(marker).color(color));
-                let text = RichText::new(*label);
-                ui.label(if index == current { text.strong().color(Color32::WHITE) } else { text.color(Color32::GRAY) });
-            });
+        let labels = [tr("Your disc", "Tu disco"), tr("Your PC", "Tu PC"), tr("Build", "Construir"), tr("Play!", "¡A jugar!")];
+        for (index, label) in labels.iter().enumerate() {
+            step_plank(ui, index + 1, label, index.cmp(&current));
+            ui.add_space(4.0);
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            ui.add_space(12.0);
-            ui.label(RichText::new(format!("Launcher {}", env!("CARGO_PKG_VERSION"))).small().color(Color32::GRAY));
+            ui.add_space(14.0);
+            ui.label(RichText::new(format!("Launcher {}", env!("CARGO_PKG_VERSION"))).small().color(INK));
             if self.cfg.dev_toolchain {
-                ui.label(RichText::new("development toolchain").small().color(WARN));
+                ui.label(RichText::new(tr("development toolchain", "herramientas de desarrollo")).small().color(WARN));
             }
-            if ui.small_button("Open data folder").clicked() {
+            if ui.small_button(tr("Open data folder", "Abrir carpeta de datos")).clicked() {
                 open_folder(&self.cfg.layout.home);
             }
         });
     }
 
     fn ready_screen(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Ready to play");
-        ui.label("The game is installed on this PC.");
+        heading(ui, tr("Ready to play", "Listo para jugar"));
+        ui.label(tr("The game is installed on this PC.", "El juego está instalado en esta PC."));
         ui.add_space(12.0);
         card(ui, |ui| {
             if let Some(image) = &self.state.image {
-                ui.label(format!("Built from: {}", image.display()));
+                ui.label(format!("{} {}", tr("Built from:", "Armado a partir de:"), image.display()));
             }
             if let Some(when) = self.state.installed_at {
                 let days = util::now_secs().saturating_sub(when) / 86_400;
-                ui.label(match days {
-                    0 => "Built today.".to_string(),
-                    1 => "Built yesterday.".to_string(),
-                    n => format!("Built {n} days ago."),
-                });
+                ui.label(soft(match days {
+                    0 => tr("Built today.", "Armado hoy.").to_string(),
+                    1 => tr("Built yesterday.", "Armado ayer.").to_string(),
+                    n => format!("{} {n} {}", tr("Built", "Armado hace"), tr("days ago.", "días.")),
+                }));
             }
         });
-        ui.add_space(16.0);
+        ui.add_space(18.0);
         ui.horizontal(|ui| {
-            if primary(ui, true, "▶  Play") {
-                if let Err(e) = pipeline::launch_game(&self.cfg.layout) {
-                    self.message = Some(e);
-                }
+            if primary(ui, true, tr("Play", "Jugar")) {
+                self.play();
             }
-            if ui.button("Update / rebuild").on_hover_text("Re-run every stage; unchanged stages are skipped.").clicked() {
-                if self.report.as_ref().is_some_and(|r| r.as_ref().is_ok_and(DiscReport::is_supported)) {
-                    self.screen = Screen::Notice;
-                } else {
-                    self.screen = Screen::Disc;
-                }
+            ui.add_space(6.0);
+            if ui
+                .button(tr("Update / rebuild", "Actualizar / reconstruir"))
+                .on_hover_text(tr("Re-run every stage; unchanged stages are skipped.", "Vuelve a correr cada paso; los que no cambiaron se saltean."))
+                .clicked()
+            {
+                self.screen = if self.disc_report().is_some_and(DiscReport::is_supported) { Screen::Notice } else { Screen::Disc };
             }
-            if ui.button("Use another disc image").clicked() {
+            if ui.button(tr("Use another disc image", "Usar otra imagen del disco")).clicked() {
                 self.screen = Screen::Disc;
             }
         });
     }
 
     fn disc_screen(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Your disc");
-        ui.label("Castaways Recompiled builds the game on this PC from a dump of your own disc. Nothing from the game is downloaded or shared.");
+        heading(ui, tr("Your disc", "Tu disco"));
+        ui.label(tr(
+            "Castaways Recompiled builds the game on this PC from a dump of your own disc. Nothing from the game is downloaded or shared.",
+            "Castaways Recompiled arma el juego en esta PC a partir de la copia de tu propio disco. No se descarga ni se comparte nada del juego.",
+        ));
         ui.add_space(12.0);
         card(ui, |ui| {
-            ui.horizontal(|ui| {
-                if ui.button("Choose disc image…").clicked()
+            ui.vertical_centered(|ui| {
+                ui.add_space(4.0);
+                let choose = egui::Button::new(RichText::new(tr("Choose disc image…", "Elegir imagen del disco…")).font(bold(17.0)).color(CREAM))
+                    .min_size(egui::vec2(260.0, 42.0));
+                if ui.add(choose).clicked()
                     && let Some(path) = rfd::FileDialog::new()
-                        .set_title("Choose your The Sims 2: Castaway disc image")
-                        .add_filter("Wii disc image", &DISC_EXTENSIONS)
-                        .add_filter("All files", &["*"])
+                        .set_title(tr("Choose your The Sims 2: Castaway disc image", "Elegí la imagen de tu disco de Los Sims 2: Náufragos"))
+                        .add_filter(tr("Wii disc image", "Imagen de disco de Wii"), &DISC_EXTENSIONS)
+                        .add_filter(tr("All files", "Todos los archivos"), &["*"])
                         .pick_file()
                 {
                     self.choose_image(path);
                 }
-                ui.label(RichText::new("or drop it on this window").color(Color32::GRAY));
+                ui.label(soft(tr("or drop it on this window · ISO, WBFS, RVZ, WIA, CISO or GCZ", "o arrastrala a esta ventana · ISO, WBFS, RVZ, WIA, CISO o GCZ")).small());
+                if let Some(image) = &self.image {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(image.display().to_string()).monospace().color(INK_SOFT));
+                }
             });
-            ui.label(RichText::new("ISO, WBFS, RVZ, WIA, CISO or GCZ").small().color(Color32::GRAY));
-            if let Some(image) = &self.image {
-                ui.add_space(6.0);
-                ui.label(RichText::new(image.display().to_string()).monospace());
-            }
         });
         ui.add_space(10.0);
         if self.inspecting.is_some() {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Reading the disc…");
+                ui.label(tr("Reading the disc…", "Leyendo el disco…"));
             });
         }
         let mut supported = false;
@@ -297,23 +527,26 @@ impl App {
                 supported = report.is_supported();
                 card(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(if supported { status_icon(Status::Ok) } else { status_icon(Status::Fail) }.size(20.0));
-                        ui.label(RichText::new(format!("{}  ·  {}", report.title, report.game_id)).strong());
+                        status_badge(ui, if supported { Status::Ok } else { Status::Fail }, 24.0);
+                        ui.label(RichText::new(format!("{}  ·  {}", report.title, report.game_id)).font(bold(16.0)));
                     });
                     ui.label(report.explanation());
                     egui::Grid::new("disc").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
                         let mut row = |k: &str, v: String| {
-                            ui.label(RichText::new(k).color(Color32::GRAY));
+                            ui.label(soft(k));
                             ui.label(v);
                             ui.end_row();
                         };
-                        row("Format", report.format.clone());
-                        row("Disc revision", report.disc_version.to_string());
+                        row(tr("Format", "Formato"), report.format.clone());
+                        row(tr("Disc revision", "Revisión del disco"), report.disc_version.to_string());
                         if !report.dol_sha256.is_empty() {
                             row("main.dol SHA-256", format!("{}…", &report.dol_sha256[..16]));
                         }
                         if report.file_count > 0 {
-                            row("Game data", format!("{} files, {}", report.file_count, util::human_bytes(report.data_bytes)));
+                            row(
+                                tr("Game data", "Datos del juego"),
+                                format!("{} {}, {}", report.file_count, tr("files", "archivos"), util::human_bytes(report.data_bytes)),
+                            );
                         }
                     });
                 });
@@ -321,8 +554,8 @@ impl App {
             Some(Err(error)) => {
                 card(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(status_icon(Status::Fail).size(20.0));
-                        ui.label(RichText::new("This file could not be read as a disc image").strong());
+                        status_badge(ui, Status::Fail, 24.0);
+                        ui.label(RichText::new(tr("This file could not be read as a disc image", "Este archivo no se pudo leer como imagen de disco")).font(bold(16.0)));
                     });
                     ui.label(error);
                 });
@@ -330,45 +563,54 @@ impl App {
             None => {}
         }
         ui.add_space(16.0);
-        if primary(ui, supported, "Continue") {
-            let bytes = self.report.as_ref().and_then(|r| r.as_ref().ok()).map_or(0, |r| r.data_bytes);
+        if primary(ui, supported, tr("Continue", "Continuar")) {
+            let bytes = self.disc_report().map_or(0, |r| r.data_bytes);
             self.pc = Some(pc::probe(&self.cfg.layout.home, bytes));
             self.screen = Screen::Pc;
         }
     }
 
     fn pc_screen(&mut self, ui: &mut egui::Ui) {
-        ui.heading("PC check");
-        ui.label("The game is compiled on this PC, once. This is what it needs:");
+        heading(ui, tr("Your PC", "Tu PC"));
+        ui.label(tr("The game is compiled on this PC, once. This is what it needs:", "El juego se compila en esta PC una sola vez. Esto es lo que necesita:"));
         ui.add_space(12.0);
         let Some(pc) = &self.pc else { return };
         card(ui, |ui| {
             egui::Grid::new("pc").num_columns(3).spacing([14.0, 10.0]).show(ui, |ui| {
                 for check in &pc.checks {
-                    ui.label(status_icon(check.status).size(18.0));
-                    ui.label(RichText::new(check.name).strong());
+                    status_badge(ui, check.status, 20.0);
+                    ui.label(RichText::new(check_name(check.name)).font(bold(15.5)));
                     ui.label(&check.detail);
                     ui.end_row();
                 }
             });
         });
         ui.add_space(8.0);
-        ui.label(RichText::new(format!("The build will run {} jobs in parallel on this PC.", pc.jobs)).color(Color32::GRAY));
+        ui.label(soft(format!(
+            "{} {} {}",
+            tr("The build will run", "La compilación va a usar"),
+            pc.jobs,
+            tr("jobs in parallel on this PC.", "tareas en paralelo en esta PC.")
+        )));
         ui.add_space(8.0);
         let disk_short = pc.checks.iter().any(|c| c.name == "Disk space" && c.status == Status::Fail);
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Data folder").strong());
-                ui.label(RichText::new(self.cfg.layout.home.display().to_string()).monospace());
+                ui.label(RichText::new(tr("Data folder", "Carpeta de datos")).font(bold(15.5)));
+                ui.label(RichText::new(self.cfg.layout.home.display().to_string()).monospace().color(INK_SOFT));
             });
             ui.label(
-                RichText::new("The tools, the game data and the build go here. Your settings and saves stay in your user profile.")
-                    .small()
-                    .color(Color32::GRAY),
+                soft(tr(
+                    "The tools, the game data and the build go here. Your settings and saves stay in your user profile.",
+                    "Acá van las herramientas, los datos del juego y la compilación. Tus ajustes y partidas guardadas quedan en tu perfil de usuario.",
+                ))
+                .small(),
             );
-            let label = if disk_short { "Use a folder on another drive…" } else { "Change…" };
+            let label = if disk_short { tr("Use a folder on another drive…", "Usar una carpeta en otra unidad…") } else { tr("Change…", "Cambiar…") };
             if ui.button(label).clicked()
-                && let Some(folder) = rfd::FileDialog::new().set_title("Where should Castaways Recompiled keep its files?").pick_folder()
+                && let Some(folder) = rfd::FileDialog::new()
+                    .set_title(tr("Where should Castaways Recompiled keep its files?", "¿Dónde guarda Castaways Recompiled sus archivos?"))
+                    .pick_folder()
             {
                 // A drive root or an empty folder gets its own subfolder, so nothing else is mixed in.
                 let home = if folder.ends_with(crate::layout::APP_DIR) { folder } else { folder.join(crate::layout::APP_DIR) };
@@ -377,24 +619,25 @@ impl App {
                     self.message = Some(e);
                 }
                 self.state = State::load(&self.cfg.layout);
-                let bytes = self.report.as_ref().and_then(|r| r.as_ref().ok()).map_or(0, |r| r.data_bytes);
+                let bytes = self.disc_report().map_or(0, |r| r.data_bytes);
                 self.pc = Some(pc::probe(&self.cfg.layout.home, bytes));
             }
         });
         ui.add_space(16.0);
         let can_build = self.pc.as_ref().is_some_and(PcReport::can_build);
         ui.horizontal(|ui| {
-            if ui.button("Back").clicked() {
+            if ui.button(tr("Back", "Volver")).clicked() {
                 self.screen = Screen::Disc;
             }
-            if primary(ui, can_build, "Continue") {
+            ui.add_space(6.0);
+            if primary(ui, can_build, tr("Continue", "Continuar")) {
                 self.screen = Screen::Notice;
             }
         });
     }
 
     fn notice_screen(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Before the first build");
+        heading(ui, tr("Before the first build", "Antes de la primera compilación"));
         ui.add_space(8.0);
         let entries = manifest::entries();
         let layout = &self.cfg.layout;
@@ -412,46 +655,60 @@ impl App {
         let (bytes, unknown) = manifest::download_size(&missing);
         let jobs = self.pc.as_ref().map_or(4, |p| p.jobs);
         let minutes = pc::estimated_build_minutes(jobs);
+        let disk = pc::TOOLCHAIN_BYTES + pc::BUILD_BYTES + self.disc_report().map_or(0, |r| r.data_bytes);
         card(ui, |ui| {
             let download = if self.cfg.dev_toolchain {
-                "Nothing (development toolchain from the source checkout).".to_string()
+                tr("Nothing (development toolchain from the source checkout).", "Nada (herramientas de desarrollo del código fuente).").to_string()
             } else if missing.is_empty() {
-                "Nothing: the build tools are already on this PC.".to_string()
+                tr("Nothing: the build tools are already on this PC.", "Nada: las herramientas ya están en esta PC.").to_string()
             } else {
-                let more = if unknown > 0 { " (plus a little more)" } else { "" };
-                format!("About {}{more}: the compiler, CMake, Ninja and the libraries the game uses.", util::human_bytes(bytes))
+                let more = if unknown > 0 { tr(" (plus a little more)", " (y un poco más)") } else { "" };
+                format!(
+                    "{} {}{more}{}",
+                    tr("About", "Unos"),
+                    util::human_bytes(bytes),
+                    tr(": the compiler, CMake, Ninja and the libraries the game uses.", ": el compilador, CMake, Ninja y las bibliotecas que usa el juego.")
+                )
             };
             egui::Grid::new("notice").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
-                ui.label(RichText::new("Download").strong());
+                ui.label(RichText::new(tr("Download", "Descarga")).font(bold(15.5)));
                 ui.label(download);
                 ui.end_row();
-                ui.label(RichText::new("Time").strong());
-                ui.label(format!("Roughly {minutes} minutes on this PC ({jobs} parallel jobs). Only the first build takes this long; updates rebuild only what changed."));
-                ui.end_row();
-                ui.label(RichText::new("Disk").strong());
+                ui.label(RichText::new(tr("Time", "Tiempo")).font(bold(15.5)));
                 ui.label(format!(
-                    "About {} in {}",
-                    util::human_bytes(pc::TOOLCHAIN_BYTES + pc::BUILD_BYTES + self.report.as_ref().and_then(|r| r.as_ref().ok()).map_or(0, |r| r.data_bytes)),
-                    layout.home.display()
+                    "{} {minutes} {} ({jobs} {}). {}",
+                    tr("Roughly", "Unos"),
+                    tr("minutes on this PC", "minutos en esta PC"),
+                    tr("parallel jobs", "tareas en paralelo"),
+                    tr("Only the first build takes this long; updates rebuild only what changed.", "Solo la primera vez tarda tanto; las actualizaciones rehacen solo lo que cambió.")
                 ));
                 ui.end_row();
-                ui.label(RichText::new("Your game").strong());
-                ui.label("The game data and the compiled game stay on this PC. Do not share them.");
+                ui.label(RichText::new(tr("Disk", "Disco")).font(bold(15.5)));
+                ui.label(format!("{} {} {} {}", tr("About", "Unos"), util::human_bytes(disk), tr("in", "en"), layout.home.display()));
+                ui.end_row();
+                ui.label(RichText::new(tr("Your game", "Tu juego")).font(bold(15.5)));
+                ui.label(tr(
+                    "The game data and the compiled game stay on this PC. Do not share them.",
+                    "Los datos del juego y el juego compilado quedan en esta PC. No los compartas.",
+                ));
                 ui.end_row();
             });
         });
         ui.add_space(8.0);
         ui.label(
-            RichText::new("Tip: real-time antivirus scanning slows the build down a lot. You can add the data folder above to your antivirus exclusions; the launcher does not change any security setting.")
-                .small()
-                .color(Color32::GRAY),
+            soft(tr(
+                "Tip: real-time antivirus scanning slows the build down a lot. You can add the data folder above to your antivirus exclusions; the launcher does not change any security setting.",
+                "Consejo: el análisis en tiempo real del antivirus hace la compilación mucho más lenta. Podés agregar la carpeta de datos a las exclusiones del antivirus; el launcher no cambia ningún ajuste de seguridad.",
+            ))
+            .small(),
         );
         ui.add_space(16.0);
         ui.horizontal(|ui| {
-            if ui.button("Back").clicked() {
+            if ui.button(tr("Back", "Volver")).clicked() {
                 self.screen = if self.pc.is_some() { Screen::Pc } else { Screen::Disc };
             }
-            if primary(ui, true, "Start") {
+            ui.add_space(6.0);
+            if primary(ui, true, tr("Start", "Empezar")) {
                 let ctx = ui.ctx().clone();
                 self.start_install(&ctx);
             }
@@ -463,30 +720,36 @@ impl App {
         let progress = job.progress.lock().map(|p| p.clone()).unwrap_or_default();
         let failed = matches!(progress.outcome, Some(Outcome::Failed { .. }));
         let cancelled = matches!(progress.outcome, Some(Outcome::Cancelled));
-        ui.heading(match &progress.outcome {
-            None => "Building the game",
-            Some(Outcome::Success) => "Done",
-            Some(Outcome::Cancelled) => "Stopped",
-            Some(Outcome::Failed { .. }) => "The build stopped",
-        });
+        heading(
+            ui,
+            match &progress.outcome {
+                None => tr("Building the game", "Construyendo el juego"),
+                Some(Outcome::Success) => tr("Done", "Listo"),
+                Some(Outcome::Cancelled) => tr("Stopped", "Detenido"),
+                Some(Outcome::Failed { .. }) => tr("The build stopped", "La compilación se detuvo"),
+            },
+        );
         ui.add_space(8.0);
         card(ui, |ui| {
             for stage in Stage::ALL {
                 let done = progress.completed.contains(&stage);
                 let current = progress.stage == Some(stage) && !done;
                 ui.horizontal(|ui| {
-                    let icon = if done {
-                        RichText::new("✔").color(OK)
+                    if done {
+                        status_badge(ui, Status::Ok, 18.0);
                     } else if current && failed {
-                        RichText::new("✖").color(FAIL)
-                    } else if current {
-                        RichText::new("▶").color(ACCENT)
+                        status_badge(ui, Status::Fail, 18.0);
                     } else {
-                        RichText::new("○").color(Color32::GRAY)
-                    };
-                    ui.label(icon);
+                        let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+                        if current {
+                            ui.painter().circle_filled(rect.center(), 9.0, LEAF);
+                            ui.painter().circle_filled(rect.center(), 4.0, Color32::WHITE);
+                        } else {
+                            ui.painter().circle_stroke(rect.center(), 8.0, Stroke::new(2.0, Color32::from_rgb(214, 190, 150)));
+                        }
+                    }
                     let text = RichText::new(stage.title());
-                    ui.label(if current { text.strong() } else if done { text } else { text.color(Color32::GRAY) });
+                    ui.label(if current { text.font(bold(15.5)) } else if done { text } else { text.color(INK_SOFT) });
                 });
             }
             if progress.outcome.is_none() {
@@ -495,12 +758,12 @@ impl App {
                     Some(f) => egui::ProgressBar::new(f).show_percentage(),
                     None => egui::ProgressBar::new(0.0).animate(true),
                 };
-                ui.add(bar.fill(ACCENT.linear_multiply(0.8)));
+                ui.add(bar.fill(LEAF).corner_radius(CornerRadius::same(8)));
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&progress.detail).color(Color32::GRAY));
+                    ui.label(soft(progress.detail.clone()));
                     if let Some(eta) = progress.eta_secs {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(RichText::new(format!("about {} left", util::human_duration(eta))).color(Color32::GRAY));
+                            ui.label(soft(format!("{} {}", tr("about", "faltan unos"), util::human_duration(eta))));
                         });
                     }
                 });
@@ -510,24 +773,25 @@ impl App {
         if let Some(Outcome::Failed { stage, message, hint }) = &progress.outcome {
             ui.add_space(8.0);
             egui::Frame::new()
-                .fill(Color32::from_rgb(60, 28, 28))
+                .fill(Color32::from_rgb(252, 226, 214))
+                .stroke(Stroke::new(1.5, FAIL))
                 .corner_radius(CornerRadius::same(10))
                 .inner_margin(Margin::same(14))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(RichText::new(format!("{} failed", stage.title())).strong().color(FAIL));
+                    ui.label(RichText::new(format!("{}: {}", tr("Failed", "Falló"), stage.title())).font(bold(15.5)).color(FAIL));
                     ui.label(message);
-                    ui.label(RichText::new(hint).color(Color32::LIGHT_GRAY));
+                    ui.label(soft(hint.clone()));
                 });
         }
 
         ui.add_space(8.0);
         let lines = if self.show_full_log || failed { 18 } else { 6 };
-        egui::Frame::new().fill(Color32::from_rgb(10, 14, 16)).corner_radius(CornerRadius::same(8)).inner_margin(Margin::same(10)).show(ui, |ui| {
+        egui::Frame::new().fill(Color32::from_rgb(58, 36, 20)).corner_radius(CornerRadius::same(8)).inner_margin(Margin::same(10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::ScrollArea::vertical().stick_to_bottom(true).max_height(lines as f32 * 16.0).auto_shrink([false, true]).show(ui, |ui| {
                 for line in &progress.tail {
-                    ui.label(RichText::new(line).monospace().color(Color32::from_rgb(170, 185, 190)));
+                    ui.label(RichText::new(line).monospace().color(Color32::from_rgb(240, 224, 190)));
                 }
             });
         });
@@ -536,28 +800,28 @@ impl App {
         let mut retry = false;
         ui.horizontal(|ui| match &progress.outcome {
             None => {
-                if ui.button("Cancel").clicked() {
+                if ui.button(tr("Cancel", "Cancelar")).clicked() {
                     job.cancel.store(true, Ordering::Relaxed);
                 }
-                ui.checkbox(&mut self.show_full_log, "More log lines");
+                ui.checkbox(&mut self.show_full_log, tr("More log lines", "Más líneas del registro"));
             }
             Some(Outcome::Success) => {}
             Some(_) => {
-                if primary(ui, true, "Retry") {
+                if primary(ui, true, tr("Retry", "Reintentar")) {
                     retry = true;
                 }
                 if let Some(log) = &progress.log_path {
-                    if ui.button("Copy log").clicked() {
+                    if ui.button(tr("Copy log", "Copiar registro")).clicked() {
                         let text = std::fs::read_to_string(log).unwrap_or_default();
                         let tail: Vec<&str> = text.lines().rev().take(300).collect();
                         ui.ctx().copy_text(tail.into_iter().rev().collect::<Vec<_>>().join("\n"));
                     }
-                    if ui.button("Open log folder").clicked() {
+                    if ui.button(tr("Open log folder", "Abrir carpeta del registro")).clicked() {
                         open_folder(log.parent().unwrap_or(log));
                     }
                 }
                 if cancelled {
-                    ui.label(RichText::new("The next run continues from the stage that was stopped.").color(Color32::GRAY));
+                    ui.label(soft(tr("The next run continues from the stage that was stopped.", "La próxima vez sigue desde el paso que se detuvo.")));
                 }
             }
         });
@@ -573,17 +837,16 @@ impl App {
     }
 
     fn done_screen(&mut self, ui: &mut egui::Ui) {
-        ui.heading("The game is ready");
-        ui.label("It was built on this PC and installed in:");
-        ui.label(RichText::new(self.cfg.layout.game().display().to_string()).monospace());
-        ui.add_space(16.0);
+        heading(ui, tr("The game is ready", "¡El juego está listo!"));
+        ui.label(tr("It was built on this PC and installed in:", "Se armó en esta PC y quedó instalado en:"));
+        ui.label(RichText::new(self.cfg.layout.game().display().to_string()).monospace().color(INK_SOFT));
+        ui.add_space(18.0);
         ui.horizontal(|ui| {
-            if primary(ui, true, "▶  Play") {
-                if let Err(e) = pipeline::launch_game(&self.cfg.layout) {
-                    self.message = Some(e);
-                }
+            if primary(ui, true, tr("Play", "Jugar")) {
+                self.play();
             }
-            if ui.button("Back to start").clicked() {
+            ui.add_space(6.0);
+            if ui.button(tr("Back to start", "Volver al inicio")).clicked() {
                 self.screen = Screen::Ready;
             }
         });
@@ -604,37 +867,75 @@ impl eframe::App for App {
         }
         let dropped: Vec<PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
         if let Some(path) = dropped.into_iter().next()
-            && matches!(self.screen, Screen::Disc | Screen::Ready)
+            && matches!(self.screen, Screen::Disc | Screen::Ready | Screen::Done)
         {
             self.screen = Screen::Disc;
             self.choose_image(path);
         }
 
-        egui::Panel::left("steps").exact_size(190.0).resizable(false).show(ui, |ui| self.steps_panel(ui));
+        // The beach behind everything. It moves only while the window has focus (about 30 fps),
+        // so the launcher costs nothing in the background.
+        let window = ui.ctx().content_rect();
+        let (time, focused) = ui.ctx().input(|i| (i.time as f32, i.focused));
+        match &self.sea {
+            Some(sea) => background::paint(ui.painter(), window, sea, time),
+            None => {
+                ui.painter().rect_filled(window, CornerRadius::ZERO, Color32::from_rgb(18, 110, 160));
+            }
+        }
+        if focused && self.sea.is_some() {
+            ui.ctx().request_repaint_after(Duration::from_millis(33));
+        }
+        // A thin bamboo edge, since the window has no Windows frame.
+        ui.painter().rect_stroke(window, CornerRadius::ZERO, Stroke::new(3.0, BAMBOO_DARK), egui::StrokeKind::Inside);
+
+        egui::Panel::left("steps")
+            .exact_size(236.0)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(egui::Frame::new().inner_margin(Margin { left: 22, right: 8, top: TITLE_BAR as i8, bottom: 0 }))
+            .show(ui, |ui| self.steps_panel(ui));
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 24, bottom: 16 }).fill(ui.visuals().panel_fill))
+            .frame(egui::Frame::new().inner_margin(Margin { left: 18, right: 26, top: TITLE_BAR as i8 + 4, bottom: 74 }))
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    if let Some(message) = self.message.clone() {
-                        egui::Frame::new().fill(Color32::from_rgb(60, 28, 28)).corner_radius(CornerRadius::same(8)).inner_margin(Margin::same(10)).show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(message).color(Color32::WHITE));
-                                if ui.small_button("✖").clicked() {
-                                    self.message = None;
-                                }
-                            });
+                egui::Frame::new()
+                    .fill(SAND_CARD)
+                    .stroke(Stroke::new(4.0, BAMBOO))
+                    .corner_radius(CornerRadius::same(16))
+                    .inner_margin(Margin { left: 24, right: 24, top: 18, bottom: 18 })
+                    .shadow(egui::Shadow { offset: [0, 8], blur: 0, spread: 0, color: Color32::from_black_alpha(60) })
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        // The card is as tall as its content, so the beach shows below it.
+                        egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
+                            if let Some(message) = self.message.clone() {
+                                egui::Frame::new()
+                                    .fill(Color32::from_rgb(252, 226, 214))
+                                    .stroke(Stroke::new(1.5, FAIL))
+                                    .corner_radius(CornerRadius::same(8))
+                                    .inner_margin(Margin::same(10))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(RichText::new(message).color(FAIL));
+                                            if ui.small_button("X").clicked() {
+                                                self.message = None;
+                                            }
+                                        });
+                                    });
+                                ui.add_space(8.0);
+                            }
+                            match self.screen {
+                                Screen::Ready => self.ready_screen(ui),
+                                Screen::Disc => self.disc_screen(ui),
+                                Screen::Pc => self.pc_screen(ui),
+                                Screen::Notice => self.notice_screen(ui),
+                                Screen::Working => self.working_screen(ui),
+                                Screen::Done => self.done_screen(ui),
+                            }
                         });
-                        ui.add_space(8.0);
-                    }
-                    match self.screen {
-                        Screen::Ready => self.ready_screen(ui),
-                        Screen::Disc => self.disc_screen(ui),
-                        Screen::Pc => self.pc_screen(ui),
-                        Screen::Notice => self.notice_screen(ui),
-                        Screen::Working => self.working_screen(ui),
-                        Screen::Done => self.done_screen(ui),
-                    }
-                });
+                    });
             });
+        // Last, so the buttons sit above the panels.
+        title_bar(ui, window);
     }
 }
