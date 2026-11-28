@@ -27,6 +27,7 @@
 
 bool CastawayOptions_IsOpen() noexcept;
 bool CastawayOptions_TakeSettleFrame() noexcept;
+bool CastawayStartScreen_IsActive() noexcept;
 bool CastawayLanguageSelect_SteerToMouse(float fx, float fy, bool mouseMoved, uint32_t upBit, uint32_t downBit,
                                          uint32_t& hold);
 
@@ -668,6 +669,22 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
         CastawayLanguageSelect_SteerToMouse(pictureX, pictureY, mouseMoved, kWpadUp, kWpadDown, sample.hold);
     const bool leftClick = (mouse & SDL_BUTTON_LMASK) != 0 && !ignoreLeftButton && clickAllowed;
     bind(held(Action::A) || leftClick || pad(SDL_GAMEPAD_BUTTON_SOUTH), kWpadA);
+    // The start screen says "Press any key or click" (castaway_start_screen.cpp): there any key
+    // or mouse button is A, except the keys the window and our panels use.
+    if (CastawayStartScreen_IsActive()) {
+        bool anyKey = false;
+        int keyCount = 0;
+        const bool* allKeys = SDL_GetKeyboardState(&keyCount);
+        for (int i = SDL_SCANCODE_A; allKeys != nullptr && i < keyCount && !anyKey; ++i) {
+            const bool reserved = i == SDL_SCANCODE_ESCAPE || i == SDL_SCANCODE_TAB ||
+                                  (i >= SDL_SCANCODE_F1 && i <= SDL_SCANCODE_F12) ||
+                                  i == SDL_SCANCODE_PRINTSCREEN || (i >= SDL_SCANCODE_LCTRL && i <= SDL_SCANCODE_RGUI);
+            anyKey = allKeys[i] && !reserved;
+        }
+        const SDL_MouseButtonFlags buttons =
+            mouse & (SDL_BUTTON_RMASK | SDL_BUTTON_MMASK | SDL_BUTTON_X1MASK | SDL_BUTTON_X2MASK);
+        bind(anyKey || buttons != 0, kWpadA);
+    }
     bind(held(Action::Left) || pad(SDL_GAMEPAD_BUTTON_DPAD_LEFT), kWpadLeft);
     bind(held(Action::Right) || pad(SDL_GAMEPAD_BUTTON_DPAD_RIGHT), kWpadRight);
     bind(held(Action::One) || pad(SDL_GAMEPAD_BUTTON_WEST), kWpadOne);
