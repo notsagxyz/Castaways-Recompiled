@@ -322,7 +322,8 @@ extern "C" void ESimsCam_SetWinPos_Castaway(CpuContext* ctx)
 
     // Only the player turns the orbit: the game's own turns (it swings the camera behind the sim
     // while walking sideways) are overwritten below.
-    g_orbit.yaw = WrapDegrees(g_orbit.yaw + input.x * DegreesPerPixel() + keys);
+    // Dragging right turns the view to the right (the orbit goes the other way round).
+    g_orbit.yaw = WrapDegrees(g_orbit.yaw - input.x * DegreesPerPixel() + keys);
     // Moving the mouse down lowers the camera, up raises it; "invert" flips it.
     const float ySign = g_invertY.load() ? 1.0f : -1.0f;
     g_orbit.pitch += ySign * input.y * DegreesPerPixel();

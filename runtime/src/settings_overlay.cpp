@@ -1288,12 +1288,12 @@ void HandleEvents(const AuroraEvent* events) noexcept {
             ApplyInputBlockState();
         }
         if (!g_rebind.active && IsToggleKey(ev->sdl, SDL_SCANCODE_ESCAPE)) {
+            // Escape closes our panels; otherwise it belongs to the game, where it is B (back).
+            // Quitting goes through the window's close button or the F10 panel's X.
             if (g_exitPromptOpen) {
                 g_exitPromptOpen = false;
             } else if (g_topBarVisible) {
                 SetTopBarVisible(false);
-            } else {
-                g_exitPromptOpen = true;
             }
             ApplyInputBlockState();
         }

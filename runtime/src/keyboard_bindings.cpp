@@ -24,7 +24,7 @@ struct ActionInfo {
 
 constexpr std::array<ActionInfo, kActionCount> kActions = {{
     {"a", "A (select)", "A (seleccionar)", {SDL_SCANCODE_RETURN, SDL_SCANCODE_SPACE}},
-    {"b", "B (back)", "B (volver)", {SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_UNKNOWN}},
+    {"b", "B (back)", "B (volver)", {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_BACKSPACE}},
     {"one", "1", "1", {SDL_SCANCODE_1, SDL_SCANCODE_UNKNOWN}},
     {"two", "2", "2", {SDL_SCANCODE_2, SDL_SCANCODE_UNKNOWN}},
     {"plus", "+", "+", {SDL_SCANCODE_EQUALS, SDL_SCANCODE_UNKNOWN}},

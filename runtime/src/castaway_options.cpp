@@ -18,6 +18,7 @@
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
 #include <imgui.h>
+#include <utility>
 #include <SDL3/SDL_keyboard.h>
 
 #include <algorithm>
@@ -118,6 +119,7 @@ struct KeyCapture {
     std::array<bool, SDL_SCANCODE_COUNT> held{};  // keys already down when the capture started
 };
 KeyCapture g_capture;
+bool g_captureEndedThisFrame = false;  // its Escape/Backspace must not also go back a page
 
 void Close() {
     g_capture.active = false;
@@ -177,6 +179,7 @@ void UpdateKeyCapture() {
                                      i == SDL_SCANCODE_DELETE ? SDL_SCANCODE_UNKNOWN : static_cast<SDL_Scancode>(i));
         }
         g_capture.active = false;
+        g_captureEndedThisFrame = true;
         return;
     }
 }
@@ -418,10 +421,13 @@ void DrawPanel() {
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(6);
 
-    // B on the keyboard (Backspace) or the right mouse button goes back: from the Controls page to
-    // the settings, from the settings out of the panel. Not while a key is being captured.
-    if (!g_capture.active &&
-        (ImGui::IsKeyPressed(ImGuiKey_Backspace, false) || ImGui::IsMouseClicked(ImGuiMouseButton_Right))) {
+    // B on the keyboard (Backspace or Escape) or the right mouse button goes back: from the
+    // Controls page to the settings, from the settings out of the panel. Not while a key is being
+    // captured.
+    const bool captureEnded = std::exchange(g_captureEndedThisFrame, false);
+    if (!g_capture.active && !captureEnded &&
+        (ImGui::IsKeyPressed(ImGuiKey_Backspace, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+         ImGui::IsMouseClicked(ImGuiMouseButton_Right))) {
         if (g_page == Page::Controls) {
             g_page = Page::Settings;
         } else {
