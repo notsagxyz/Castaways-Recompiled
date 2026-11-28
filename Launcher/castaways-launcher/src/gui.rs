@@ -39,6 +39,9 @@ const OK: Color32 = Color32::from_rgb(64, 150, 52);
 const WARN: Color32 = Color32::from_rgb(214, 140, 30);
 const FAIL: Color32 = Color32::from_rgb(196, 64, 44);
 const TITLE_BAR: f32 = 40.0;
+const HEART: Color32 = Color32::from_rgb(236, 72, 153);
+const CAFECITO_URL: &str = "https://cafecito.app/notsagxyz";
+const KOFI_URL: &str = "https://ko-fi.com/notsag#checkoutModal";
 const DISC_EXTENSIONS: [&str; 7] = ["iso", "wbfs", "rvz", "wia", "ciso", "gcz", "nfs"];
 
 pub struct Config {
@@ -349,6 +352,62 @@ fn language_switch(ui: &mut egui::Ui, right: f32, top: f32) {
     }
 }
 
+/// A heart: two circles and a point, drawn rather than taken from a font.
+fn paint_heart(painter: &egui::Painter, center: egui::Pos2, size: f32, color: Color32) {
+    let r = size * 0.27;
+    painter.circle_filled(center + egui::vec2(-r * 0.92, -size * 0.12), r, color);
+    painter.circle_filled(center + egui::vec2(r * 0.92, -size * 0.12), r, color);
+    painter.add(egui::Shape::convex_polygon(
+        vec![center + egui::vec2(-size * 0.49, -size * 0.04), center + egui::vec2(size * 0.49, -size * 0.04), center + egui::vec2(0.0, size * 0.46)],
+        color,
+        Stroke::NONE,
+    ));
+}
+
+/// "Support" in the top bar: a menu with the creator's Cafecito and Ko-fi pages.
+fn support_button(ui: &mut egui::Ui, right: f32, top: f32) {
+    let label = tr("Support", "Apoyar");
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), bold(14.0), CREAM);
+    let tag = egui::Rect::from_min_size(egui::pos2(right - (galley.size().x + 44.0), top), egui::vec2(galley.size().x + 44.0, 26.0));
+    let response = ui.interact(tag, egui::Id::unique("support"), egui::Sense::click());
+    let painter = ui.painter();
+    painter.rect_filled(tag.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(13), Color32::from_black_alpha(70));
+    painter.rect_filled(tag, CornerRadius::same(13), if response.hovered() { WOOD_LIGHT } else { WOOD });
+    painter.rect_stroke(tag, CornerRadius::same(13), Stroke::new(1.5, HEART), egui::StrokeKind::Inside);
+    paint_heart(painter, egui::pos2(tag.left() + 18.0, tag.center().y + 1.0), 15.0, HEART);
+    painter.galley(egui::pos2(tag.left() + 32.0, tag.center().y - galley.size().y / 2.0), galley, CREAM);
+    egui::Popup::menu(&response)
+        .width(240.0)
+        .frame(
+            egui::Frame::new()
+                .fill(SAND_CARD)
+                .stroke(Stroke::new(2.0, BAMBOO))
+                .corner_radius(CornerRadius::same(10))
+                .inner_margin(Margin::same(6))
+                .shadow(egui::Shadow { offset: [0, 4], blur: 8, spread: 0, color: Color32::from_black_alpha(60) }),
+        )
+        .show(|ui| {
+            for (text, url) in [(tr("Buy me a Cafecito", "Invitar un Cafecito"), CAFECITO_URL), (tr("Support on Ko-fi", "Apoyar en Ko-fi"), KOFI_URL)] {
+                let (row, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
+                let painter = ui.painter();
+                if response.hovered() {
+                    painter.rect_filled(row, CornerRadius::same(7), Color32::from_rgb(242, 224, 186));
+                }
+                paint_heart(painter, egui::pos2(row.left() + 18.0, row.center().y + 1.0), 15.0, HEART);
+                painter.text(egui::pos2(row.left() + 34.0, row.center().y), egui::Align2::LEFT_CENTER, text, bold(14.5), INK);
+                // An "opens outside" mark: a small box with an arrow.
+                let mark = egui::Rect::from_center_size(egui::pos2(row.right() - 16.0, row.center().y), egui::vec2(11.0, 11.0));
+                let s = Stroke::new(1.5, INK_SOFT);
+                painter.rect_stroke(mark, CornerRadius::same(2), s, egui::StrokeKind::Inside);
+                painter.line_segment([mark.center(), mark.right_top() + egui::vec2(2.0, -2.0)], s);
+                if response.on_hover_text(url).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                    ui.close();
+                }
+            }
+        });
+}
+
 /// A wooden button with a folder drawn on it, as wide as the step planks.
 fn folder_button(ui: &mut egui::Ui, label: &str) -> bool {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
@@ -379,6 +438,7 @@ fn title_bar(ui: &mut egui::Ui, window: egui::Rect) {
     let close = egui::Rect::from_min_size(egui::pos2(bar.right() - size.x - 10.0, bar.top() + 7.0), size);
     let minimise = close.translate(egui::vec2(-size.x - 8.0, 0.0));
     language_switch(ui, minimise.left() - 12.0, minimise.top());
+    support_button(ui, minimise.left() - 12.0 - (30.0 * 2.0 + 18.0) - 12.0, minimise.top());
     for (rect, id, is_close) in [(minimise, "minimise", false), (close, "close", true)] {
         let response = ui.interact(rect, egui::Id::unique(id), egui::Sense::click());
         let fill = match (is_close, response.hovered()) {
