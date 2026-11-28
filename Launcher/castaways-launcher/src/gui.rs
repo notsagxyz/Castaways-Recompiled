@@ -15,7 +15,7 @@ use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Margin, Rich
 
 use crate::background::{self, SeaBackground};
 use crate::disc::{self, DiscReport};
-use crate::i18n::tr;
+use crate::i18n::{self, tr};
 use crate::layout::Layout;
 use crate::pc::{self, PcReport, Status};
 use crate::pipeline::{self, Outcome, Progress, Shared, Stage};
@@ -296,6 +296,77 @@ fn step_plank(ui: &mut egui::Ui, number: usize, label: &str, state: Order) {
     painter.text(egui::pos2(rect.left() + 40.0, rect.center().y), egui::Align2::LEFT_CENTER, label, bold(15.0), text);
 }
 
+/// A small flag: Spain's (red, yellow, red) or the United Kingdom's, drawn with shapes.
+fn paint_flag(painter: &egui::Painter, rect: egui::Rect, spanish: bool) {
+    let painter = painter.with_clip_rect(rect);
+    if spanish {
+        let band = rect.height() / 4.0;
+        painter.rect_filled(rect, CornerRadius::ZERO, Color32::from_rgb(198, 11, 30));
+        painter.rect_filled(
+            egui::Rect::from_min_max(egui::pos2(rect.left(), rect.top() + band), egui::pos2(rect.right(), rect.bottom() - band)),
+            CornerRadius::ZERO,
+            Color32::from_rgb(255, 196, 0),
+        );
+    } else {
+        let h = rect.height();
+        let (white, red) = (Color32::WHITE, Color32::from_rgb(200, 16, 46));
+        painter.rect_filled(rect, CornerRadius::ZERO, Color32::from_rgb(1, 33, 105));
+        for (a, b) in [(rect.left_top(), rect.right_bottom()), (rect.left_bottom(), rect.right_top())] {
+            painter.line_segment([a, b], Stroke::new(h * 0.2, white));
+            painter.line_segment([a, b], Stroke::new(h * 0.08, red));
+        }
+        let c = rect.center();
+        painter.line_segment([egui::pos2(rect.left(), c.y), egui::pos2(rect.right(), c.y)], Stroke::new(h * 0.34, white));
+        painter.line_segment([egui::pos2(c.x, rect.top()), egui::pos2(c.x, rect.bottom())], Stroke::new(h * 0.34, white));
+        painter.line_segment([egui::pos2(rect.left(), c.y), egui::pos2(rect.right(), c.y)], Stroke::new(h * 0.2, red));
+        painter.line_segment([egui::pos2(c.x, rect.top()), egui::pos2(c.x, rect.bottom())], Stroke::new(h * 0.2, red));
+    }
+}
+
+/// The two flags in the top bar; the language in use is bright, the other dimmed until hovered.
+fn language_switch(ui: &mut egui::Ui, right: f32, top: f32) {
+    let flag = egui::vec2(30.0, 20.0);
+    let tag = egui::Rect::from_min_size(egui::pos2(right - (flag.x * 2.0 + 18.0), top), egui::vec2(flag.x * 2.0 + 18.0, 26.0));
+    let painter = ui.painter();
+    painter.rect_filled(tag.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(6), Color32::from_black_alpha(70));
+    painter.rect_filled(tag, CornerRadius::same(6), WOOD);
+    painter.rect_stroke(tag, CornerRadius::same(6), Stroke::new(1.5, BAMBOO), egui::StrokeKind::Inside);
+    let current = i18n::spanish();
+    for (index, spanish) in [(0, true), (1, false)] {
+        let rect = egui::Rect::from_min_size(egui::pos2(tag.left() + 6.0 + index as f32 * (flag.x + 6.0), tag.center().y - flag.y / 2.0), flag);
+        let response = ui
+            .interact(rect.expand(2.0), egui::Id::unique(if spanish { "lang_es" } else { "lang_en" }), egui::Sense::click())
+            .on_hover_text(if spanish { "Español" } else { "English" });
+        let active = spanish == current;
+        paint_flag(ui.painter(), rect, spanish);
+        if !active && !response.hovered() {
+            ui.painter().rect_filled(rect, CornerRadius::ZERO, Color32::from_black_alpha(120));
+        }
+        ui.painter().rect_stroke(rect, CornerRadius::same(2), Stroke::new(if active { 2.0 } else { 1.0 }, if active { CREAM } else { BAMBOO_DARK }), egui::StrokeKind::Outside);
+        if response.clicked() && !active {
+            i18n::set_spanish(spanish);
+        }
+    }
+}
+
+/// A wooden button with a folder drawn on it, as wide as the step planks.
+fn folder_button(ui: &mut egui::Ui, label: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
+    let painter = ui.painter();
+    let fill = if response.is_pointer_button_down_on() { WOOD_DARK } else if response.hovered() { WOOD_LIGHT } else { WOOD };
+    painter.rect_filled(rect.translate(egui::vec2(0.0, 3.0)), CornerRadius::same(7), Color32::from_black_alpha(60));
+    painter.rect_filled(rect, CornerRadius::same(7), fill);
+    painter.rect_stroke(rect, CornerRadius::same(7), Stroke::new(1.5, BAMBOO), egui::StrokeKind::Inside);
+    // The folder: a tab and a body.
+    let icon = egui::Rect::from_center_size(egui::pos2(rect.left() + 22.0, rect.center().y + 1.0), egui::vec2(20.0, 14.0));
+    let folder = Color32::from_rgb(255, 214, 120);
+    painter.rect_filled(egui::Rect::from_min_size(icon.min - egui::vec2(0.0, 3.0), egui::vec2(9.0, 5.0)), CornerRadius::same(2), folder);
+    painter.rect_filled(icon, CornerRadius::same(2), folder);
+    painter.line_segment([egui::pos2(icon.left(), icon.top() + 4.0), egui::pos2(icon.right(), icon.top() + 4.0)], Stroke::new(1.0, Color32::from_rgb(214, 160, 60)));
+    painter.text(egui::pos2(rect.left() + 42.0, rect.center().y), egui::Align2::LEFT_CENTER, label, bold(14.0), CREAM);
+    response.on_hover_text(tr("Where the tools, the game data and the build are kept.", "Donde se guardan las herramientas, los datos del juego y la compilación.")).clicked()
+}
+
 /// The strip along the top that replaces the Windows title bar: dragging it moves the window,
 /// and it holds the minimise and close buttons (small wooden tags).
 fn title_bar(ui: &mut egui::Ui, window: egui::Rect) {
@@ -307,6 +378,7 @@ fn title_bar(ui: &mut egui::Ui, window: egui::Rect) {
     let size = egui::vec2(34.0, 26.0);
     let close = egui::Rect::from_min_size(egui::pos2(bar.right() - size.x - 10.0, bar.top() + 7.0), size);
     let minimise = close.translate(egui::vec2(-size.x - 8.0, 0.0));
+    language_switch(ui, minimise.left() - 12.0, minimise.top());
     for (rect, id, is_close) in [(minimise, "minimise", false), (close, "close", true)] {
         let response = ui.interact(rect, egui::Id::unique(id), egui::Sense::click());
         let fill = match (is_close, response.hovered()) {
@@ -444,7 +516,8 @@ impl App {
             if self.cfg.dev_toolchain {
                 ui.label(RichText::new(tr("development toolchain", "herramientas de desarrollo")).small().color(WARN));
             }
-            if ui.small_button(tr("Open data folder", "Abrir carpeta de datos")).clicked() {
+            ui.add_space(2.0);
+            if folder_button(ui, tr("Open data folder", "Abrir carpeta de datos")) {
                 open_folder(&self.cfg.layout.home);
             }
         });
