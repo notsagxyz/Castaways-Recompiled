@@ -95,6 +95,7 @@ pub struct App {
     message: Option<String>,
     show_full_log: bool,
     shortcut_made: bool,
+    log_copied: bool,
     /// A newer release, once the background check has found one.
     update: Option<Release>,
     update_check: Option<mpsc::Receiver<Option<Release>>>,
@@ -491,6 +492,46 @@ fn check_name(name: &str) -> &str {
     }
 }
 
+/// Puts text on the Windows clipboard. eframe is built without its clipboard support, so egui's
+/// copy_text would do nothing here.
+fn copy_to_clipboard(text: &str) -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+        use windows_sys::Win32::Foundation::GlobalFree;
+        use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+        const CF_UNICODETEXT: u32 = 13;
+        let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return false;
+        }
+        EmptyClipboard();
+        let memory = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2);
+        let target = if memory.is_null() { std::ptr::null_mut() } else { GlobalLock(memory) as *mut u16 };
+        if target.is_null() {
+            if !memory.is_null() {
+                GlobalFree(memory);
+            }
+            CloseClipboard();
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(wide.as_ptr(), target, wide.len());
+        GlobalUnlock(memory);
+        // On success the clipboard owns the memory.
+        let stored = !SetClipboardData(CF_UNICODETEXT, memory).is_null();
+        if !stored {
+            GlobalFree(memory);
+        }
+        CloseClipboard();
+        stored
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = text;
+        false
+    }
+}
+
 /// Opens a web page in the default browser. eframe is built without its link support, so
 /// egui's open_url would do nothing here.
 fn open_link(url: &str) {
@@ -516,6 +557,7 @@ impl App {
             message: None,
             show_full_log: false,
             shortcut_made: false,
+            log_copied: false,
             update: None,
             update_check: None,
             self_update: None,
@@ -671,6 +713,7 @@ impl App {
         });
         self.job = Some(Job { progress, cancel });
         self.show_full_log = false;
+        self.log_copied = false;
         self.screen = Screen::Working;
     }
 
@@ -1122,10 +1165,15 @@ impl App {
                     retry = true;
                 }
                 if let Some(log) = &progress.log_path {
-                    if ui.button(tr("Copy log", "Copiar registro")).clicked() {
+                    let label = if self.log_copied { tr("Copied", "Copiado") } else { tr("Copy log", "Copiar registro") };
+                    if ui.button(label).clicked() {
                         let text = std::fs::read_to_string(log).unwrap_or_default();
                         let tail: Vec<&str> = text.lines().rev().take(300).collect();
-                        ui.ctx().copy_text(tail.into_iter().rev().collect::<Vec<_>>().join("\n"));
+                        if copy_to_clipboard(&tail.into_iter().rev().collect::<Vec<_>>().join("\r\n")) {
+                            self.log_copied = true;
+                        } else {
+                            self.message = Some(tr("The log could not be copied; open the log folder instead.", "No se pudo copiar el registro; abrí la carpeta del registro.").into());
+                        }
                     }
                     if ui.button(tr("Open log folder", "Abrir carpeta del registro")).clicked() {
                         open_folder(log.parent().unwrap_or(log));
