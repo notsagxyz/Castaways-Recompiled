@@ -1,5 +1,7 @@
 #include "wii_remote_input.h"
 
+#include "castaway_camera.h"
+
 #include "runtime_config.h"
 #include "runtime_log.h"
 
@@ -595,8 +597,15 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     const SDL_MouseButtonFlags mouse = SDL_GetMouseState(&mouseX, &mouseY);
 
     // IR pointer from the mouse, relative to the picture the game is presented
-    // in (16:9 or 4:3, pillarboxed in the middle of the window).
-    if (SDL_Window* window = SDL_GetMouseFocus()) {
+    // in (16:9 or 4:3, pillarboxed in the middle of the window). While the right
+    // button drags the camera the pointer stays where the drag started.
+    static float lastPointer[2] = {};
+    static bool lastPointerValid = false;
+    if (CastawayCamera::IsDragging()) {
+        sample.hasPointer = lastPointerValid;
+        sample.pointer[0] = lastPointer[0];
+        sample.pointer[1] = lastPointer[1];
+    } else if (SDL_Window* window = SDL_GetMouseFocus()) {
         int width = 0, height = 0;
         SDL_GetWindowSize(window, &width, &height);
         if (width > 0 && height > 0) {
@@ -615,6 +624,9 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
             sample.hasPointer = true;
             sample.pointer[0] = std::clamp((fx - kTipX) / kUnitX, -1.6f, 1.6f);
             sample.pointer[1] = std::clamp((fy - kTipY) / kUnitY, -1.3f, 1.3f);
+            lastPointer[0] = sample.pointer[0];
+            lastPointer[1] = sample.pointer[1];
+            lastPointerValid = true;
         }
     }
     const auto key = [&](SDL_Scancode code) { return keys != nullptr && keys[code]; };
@@ -625,7 +637,7 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
 
     bind(key(SDL_SCANCODE_RETURN) || key(SDL_SCANCODE_SPACE) || (mouse & SDL_BUTTON_LMASK) ||
          pad(SDL_GAMEPAD_BUTTON_SOUTH), kWpadA);
-    bind(key(SDL_SCANCODE_BACKSPACE) || (mouse & SDL_BUTTON_RMASK) || pad(SDL_GAMEPAD_BUTTON_EAST), kWpadB);
+    bind(key(SDL_SCANCODE_BACKSPACE) || (mouse & SDL_BUTTON_X1MASK) || pad(SDL_GAMEPAD_BUTTON_EAST), kWpadB);
     bind(key(SDL_SCANCODE_UP) || pad(SDL_GAMEPAD_BUTTON_DPAD_UP), kWpadUp);
     bind(key(SDL_SCANCODE_DOWN) || pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN), kWpadDown);
     bind(key(SDL_SCANCODE_LEFT) || pad(SDL_GAMEPAD_BUTTON_DPAD_LEFT), kWpadLeft);

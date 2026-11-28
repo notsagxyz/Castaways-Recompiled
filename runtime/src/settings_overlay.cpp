@@ -1,5 +1,6 @@
 #include "settings_overlay.h"
 #include "audio_backend.h"
+#include "castaway_camera.h"
 #include "aurora_events.h"
 #include "controller_button_names.h"
 #include "controller_mapping_wizard.h"
@@ -30,6 +31,8 @@
 #include <string>
 #include <string_view>
 #include <utility>
+
+bool CastawayOptions_IsOpen() noexcept;
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -1216,6 +1219,12 @@ void HandleEvents(const AuroraEvent* events) noexcept {
             continue;
         }
         controller_mapping_wizard::HandleSdlEvent(ev->sdl);
+        // The PC camera takes the mouse only while the game has the input.
+        if (!g_topBarVisible && !g_exitPromptOpen && !CastawayOptions_IsOpen()) {
+            CastawayCamera::HandleSdlEvent(ev->sdl);
+        } else {
+            CastawayCamera::StopDragging();
+        }
         if (g_rebind.active && (IsToggleKey(ev->sdl, SDL_SCANCODE_BACKSPACE) ||
                                 IsToggleKey(ev->sdl, SDL_SCANCODE_DELETE))) {
             CompleteRebind(g_rebind.kind == RebindKind::Controller ? PAD_NATIVE_BUTTON_DISABLED

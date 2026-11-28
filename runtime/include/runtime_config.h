@@ -79,6 +79,10 @@ struct RuntimeUserConfig {
     // "dpad_up,left_shoulder") as values; pressing either bound button counts.
     std::array<std::optional<std::string>, 12> controllerButtons;
     std::optional<bool> rumbleEnabled;
+    // Mouse camera: right button held = free camera, wheel = zoom (castaway_camera.cpp).
+    std::optional<bool> mouseCamera;
+    std::optional<int32_t> cameraSpeed;
+    std::optional<bool> cameraInvertY;
     std::map<std::string, std::string> controllerExpressions;
 };
 
@@ -405,6 +409,9 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     }
 
     config.rumbleEnabled = FindConfigValue<bool>(document, "controller", "rumble");
+    config.mouseCamera = FindConfigValue<bool>(document, "controller", "mouse_camera");
+    config.cameraSpeed = FindConfigInt(document, "controller", "camera_speed");
+    config.cameraInvertY = FindConfigValue<bool>(document, "controller", "camera_invert_y");
 
     if (const auto* section = document.contains("controller") ? &document.at("controller") : nullptr;
         section != nullptr && section->is_table()) {
@@ -671,6 +678,34 @@ inline bool RumbleEnabled(bool fallback = true) {
 inline bool SetRumbleEnabled(bool value) {
     Mutable().rumbleEnabled = value;
     return WriteSetting("controller", "rumble", value ? "true" : "false");
+}
+
+inline bool MouseCamera(bool fallback = true) {
+    return Get().mouseCamera.value_or(fallback);
+}
+
+inline bool SetMouseCamera(bool value) {
+    Mutable().mouseCamera = value;
+    return WriteSetting("controller", "mouse_camera", value ? "true" : "false");
+}
+
+// 1 (slowest) to 5 (fastest).
+inline int32_t CameraSpeed(int32_t fallback = 3) {
+    return std::clamp(Get().cameraSpeed.value_or(fallback), 1, 5);
+}
+
+inline bool SetCameraSpeed(int32_t value) {
+    Mutable().cameraSpeed = value;
+    return WriteSetting("controller", "camera_speed", std::to_string(value));
+}
+
+inline bool CameraInvertY(bool fallback = false) {
+    return Get().cameraInvertY.value_or(fallback);
+}
+
+inline bool SetCameraInvertY(bool value) {
+    Mutable().cameraInvertY = value;
+    return WriteSetting("controller", "camera_invert_y", value ? "true" : "false");
 }
 
 inline bool SetAudioVolume(float value) {

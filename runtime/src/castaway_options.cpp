@@ -9,6 +9,7 @@
 // click that closed it does not reach the menu.
 
 #include "abi_bridge.h"
+#include "castaway_camera.h"
 #include "memory.h"
 #include "runtime_config.h"
 #include "settings_overlay.h"
@@ -140,7 +141,7 @@ int ChoiceRow(const char* id, const char* label, const char* value, float scale)
 void DrawPanel() {
     const ImGuiIO& io = ImGui::GetIO();
     const float scale = std::clamp(io.DisplaySize.y / 1080.0f, 0.5f, 3.0f);
-    const ImVec2 size(1000.0f * scale, 680.0f * scale);
+    const ImVec2 size(1000.0f * scale, 880.0f * scale);
     const ImVec2 pos((io.DisplaySize.x - size.x) * 0.5f, (io.DisplaySize.y - size.y) * 0.5f);
 
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
@@ -264,6 +265,22 @@ void DrawPanel() {
             if (const int d = ChoiceRow("volume", Text("Volume", "Volumen"), label.c_str(), scale)) {
                 settings_overlay::SetAudioVolumePercent((volume / 10 + d) * 10);
             }
+        }
+
+        // Mouse camera (right button + drag, wheel zoom) and its speed and vertical direction.
+        const bool mouseCamera = CastawayCamera::Enabled();
+        if (ChoiceRow("mousecam", Text("Mouse camera", "Cámara con mouse"),
+                      mouseCamera ? Text("On", "Sí") : Text("Off", "No"), scale)) {
+            CastawayCamera::SetEnabled(!mouseCamera);
+        }
+        const std::string speed = std::to_string(CastawayCamera::Speed());
+        if (const int d = ChoiceRow("camspeed", Text("Camera speed", "Velocidad de cámara"), speed.c_str(), scale)) {
+            CastawayCamera::SetSpeed(CastawayCamera::Speed() + d);
+        }
+        const bool invert = CastawayCamera::InvertY();
+        if (ChoiceRow("caminvert", Text("Invert vertical", "Invertir vertical"),
+                      invert ? Text("On", "Sí") : Text("Off", "No"), scale)) {
+            CastawayCamera::SetInvertY(!invert);
         }
 
         // Done.
