@@ -8,7 +8,7 @@
 The top-level source distribution is vendored for disconnected builds. CMake
 excludes upstream test programs, assembly, and algorithm-specific SIMD units.
 
-WiiCompiled carries three small portability adaptations for its supported
+This project carries three small portability adaptations for its supported
 Clang/MSVC-ABI build:
 
 1. `config_os.h` has a project-scoped opt-in around Crypto++ 8.9.0's Clang/MSVC

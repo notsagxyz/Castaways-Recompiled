@@ -50,7 +50,7 @@ function(aurora_sdl3_apply_patches sdl_source_dir)
 ]==]
 [==[    Uint64 m_ulNextMotionPlusCheck;
     bool m_bDisconnected;
-    Uint64 m_ulNextReconnect; /* WiiCompiled: see HIDAPI_DriverWii_UpdateDevice */
+    Uint64 m_ulNextReconnect; /* Castaways Recompiled: see HIDAPI_DriverWii_UpdateDevice */
 ]==])
   _aurora_sdl3_replace("${_wii}" "Wii Remote in-place reconnect (bounded extension probe)"
 [==[static EWiiExtensionControllerType ReadExtensionControllerType(SDL_HIDAPI_Device *device)
@@ -90,7 +90,7 @@ static void UpdateDeviceIdentity(SDL_HIDAPI_Device *device)
 [==[    if (device->num_joysticks > 0) {
         joystick = SDL_GetJoystickFromID(device->joysticks[0]);
     } else {
-        /* WiiCompiled: the joystick was dropped (extension plugged or unplugged,
+        /* Castaways Recompiled: the joystick was dropped (extension plugged or unplugged,
          * or a failed read) but the HID device is still open, and the device
          * list only removes a joystick-less device once its handle is closed.
          * Rebuild the joystick in place, so an extension change behaves like it

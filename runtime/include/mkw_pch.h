@@ -1,4 +1,4 @@
-// Precompiled header for WiiCompiled
+// Precompiled header for Castaways Recompiled
 // This header is precompiled to speed up builds
 // All common headers used by generated functions should be included here
 

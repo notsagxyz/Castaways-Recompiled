@@ -1,6 +1,6 @@
 # Static recompiler
 
-This translator comes from [WiiCompiled](https://github.com/patchzyy/wiicompiled) and is
+This translator is based on [WiiCompiled](https://github.com/patchzyy/wiicompiled) and is
 licensed under the GPL-3.0 with the rest of the project. It parses GameCube/Wii DOL files, decodes PowerPC instructions, lifts them through
 IR/SSA and type inference, and emits C++ that is compiled into a native executable together with
 a runtime in `runtime/`. Project-specific paths and addresses are supplied through a versioned
