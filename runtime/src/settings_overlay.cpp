@@ -157,8 +157,10 @@ bool IsHighResolutionScale(float scale) {
     return std::fabs(scale - 6.0f) < 0.001f || std::fabs(scale - 8.0f) < 0.001f;
 }
 
+// Castaway never interpolates frames (castaway_engine.cpp runs the game at its own rate), so x6
+// and x8 are not limited by the interpolation setting.
 bool IsHighFrameRateMode() {
-    return kFrameInterpolationTargetFps[static_cast<size_t>(g_frameInterpolationMode)] > 60;
+    return false;
 }
 
 void SetResolutionScale(float scale) {

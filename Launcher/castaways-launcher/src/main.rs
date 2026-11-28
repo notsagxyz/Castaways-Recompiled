@@ -1,8 +1,8 @@
-//! Castaways Recompiled launcher (prototype, Phase 4).
+//! Castaways Recompiled launcher.
 //!
 //! Builds the game on the user's PC from the user's own disc image: checks the disc and the PC,
 //! downloads a pinned toolchain, extracts, translates and compiles locally, installs the result
-//! and starts it. See docs/launcher-design.md.
+//! and starts it.
 //!
 //! Without arguments it opens the window. Subcommands run the same code headless (for tests and
 //! scripted use): `check-disc`, `check-pc`, `fetch`, `install`, `play`.

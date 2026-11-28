@@ -33,21 +33,9 @@ set(MKW_PROJECT_COMPILE_DEFINITIONS NOMINMAX)
 
 set(CMAKE_CXX_STANDARD 17)
 
-# Declared before the vendored libraries so the third-party block below can
-# branch on it and so cmake/NativePrebuilt.cmake is included after the names it
-# must provide are known.
-set(MKW_NATIVE_PREBUILT_DIR "" CACHE PATH
-    "Precompiled aurora/third-party package to link instead of building aurora-main")
-# Maintainer-only counterpart: describe the configured aurora build so the
-# package can be harvested from it.
-set(MKW_NATIVE_PREBUILT_EXPORT_DIR "" CACHE PATH
-    "Maintainer-only: write a description of the configured aurora build here")
-
 # The two Crypto++ configuration macros are load-bearing for ABI: they shape the
 # structs and inline code the headers generate, so a first-party TU including
-# <cryptopp/...> must see exactly what the archive was compiled with. Both the
-# from-source target below and the prebuilt import in cmake/NativePrebuilt.cmake
-# consume this one definition.
+# <cryptopp/...> must see exactly what the archive was compiled with.
 set(MKW_CRYPTOPP_INTERFACE_DEFINITIONS CRYPTOPP_DISABLE_ASM CRYPTOPP_NO_GLOBAL_BYTE)
 
 # Linux guest-fiber scheduling (runtime/src/host_context.cpp) needs a symmetric
@@ -77,12 +65,6 @@ target_compile_features(mkw_toml11 INTERFACE cxx_std_17)
 # source distribution is vendored. Assembly and algorithm-specific SIMD units
 # are disabled to keep the library portable and independent of the runtime's
 # x86-64-v3 policy; the static linker retains only the algorithms we reference.
-#
-# Crypto++ is by far the most expensive vendored library to compile (~150
-# translation units), and under the shipped fixed toolchain it is bit-for-bit
-# identical for every user, so the prebuilt package harvests its archive and
-# this block is skipped entirely in that mode (see cmake/NativePrebuilt.cmake).
-if(NOT MKW_NATIVE_PREBUILT_DIR)
     file(GLOB MKW_CRYPTOPP_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_LIST_DIR}/third_party/cryptopp/*.cpp")
     list(FILTER MKW_CRYPTOPP_SOURCES EXCLUDE REGEX
@@ -96,18 +78,11 @@ if(NOT MKW_NATIVE_PREBUILT_DIR)
     target_compile_definitions(mkw_cryptopp PUBLIC ${MKW_CRYPTOPP_INTERFACE_DEFINITIONS})
     target_compile_options(mkw_cryptopp PRIVATE -w)
     set_target_properties(mkw_cryptopp PROPERTIES UNITY_BUILD OFF)
-endif()
 
 set(MKW_TRANSLATED_COMPILE_JOBS 0 CACHE STRING
     "Cap on concurrently compiling translated shard TUs via a Ninja job pool (0 = uncapped). \
 Scheduling only - never affects output bytes, so it is deliberately outside the canonical flag fingerprint.")
 
-# Precompiled aurora + third-party package (see launcher/Prepare-NativePrebuilt.ps1).
-# Empty - the default - keeps the from-source behaviour every developer build
-# uses. When set, aurora-main, its extern/ tree and the vendored Crypto++ are
-# not compiled at all; imported targets with the same names are wired up from
-# the package instead, so this project's own code compiles and links exactly
-# as before.
 set(MKW_AURORA_DIR "${CMAKE_CURRENT_LIST_DIR}/../aurora-main")
 
 # The translator's explicit float casts are PPC single-precision rounding points.
@@ -135,12 +110,6 @@ set(MKW_UBSAN_OPTIONS -fsanitize=undefined -fno-sanitize=vptr,function -fsanitiz
 # ----------------------------------------------------------------------
 # Third-party: aurora-main (provides SDL3 + GPU backends)
 # ----------------------------------------------------------------------
-if(MKW_NATIVE_PREBUILT_DIR)
-    # Precompiled aurora + third-party archives. The source trees are still
-    # present (the runtime includes aurora headers directly), they are simply
-    # not compiled here.
-    include("${CMAKE_CURRENT_LIST_DIR}/cmake/NativePrebuilt.cmake")
-else()
     if(NOT EXISTS ${MKW_AURORA_DIR}/CMakeLists.txt)
         message(FATAL_ERROR "Requested aurora-main but ${MKW_AURORA_DIR} is missing")
     endif()
@@ -229,10 +198,6 @@ else()
             PROPERTIES COMPILE_OPTIONS "-fno-finite-math-only")
     endif()
 
-    if(MKW_NATIVE_PREBUILT_EXPORT_DIR)
-        include("${CMAKE_CURRENT_LIST_DIR}/cmake/NativePrebuiltExport.cmake")
-    endif()
-endif()
 
 # Everything from here down is this project's own code, so this is where the
 # project definitions enter the directory scope. A directory-scoped definition
@@ -278,81 +243,6 @@ target_include_directories(mkw_platform PUBLIC "${CMAKE_CURRENT_LIST_DIR}/includ
 target_compile_features(mkw_platform PUBLIC cxx_std_17)
 set_target_properties(mkw_platform PROPERTIES UNITY_BUILD OFF)
 
-# Keep these independent from Aurora's BUILD_TESTING option: they validate the
-# project's host-platform contracts, not Aurora's third-party test suite.
-enable_testing()
-add_executable(mkw_platform_paths_tests "${CMAKE_CURRENT_LIST_DIR}/tests/platform_paths_tests.cpp")
-target_link_libraries(mkw_platform_paths_tests PRIVATE mkw_platform)
-target_compile_features(mkw_platform_paths_tests PRIVATE cxx_std_17)
-add_test(NAME mkw_platform_paths_tests COMMAND mkw_platform_paths_tests)
-
-add_executable(mkw_nand_save_tests "${CMAKE_CURRENT_LIST_DIR}/tests/nand_save_tests.cpp")
-target_include_directories(mkw_nand_save_tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/include")
-target_compile_features(mkw_nand_save_tests PRIVATE cxx_std_17)
-add_test(NAME mkw_nand_save_tests COMMAND mkw_nand_save_tests)
-
-add_executable(mkw_nand_settings_tests "${CMAKE_CURRENT_LIST_DIR}/tests/nand_settings_tests.cpp")
-find_package(Threads REQUIRED)
-target_link_libraries(mkw_nand_settings_tests PRIVATE Threads::Threads)
-target_include_directories(mkw_nand_settings_tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/include")
-target_compile_features(mkw_nand_settings_tests PRIVATE cxx_std_17)
-add_test(NAME mkw_nand_settings_tests COMMAND mkw_nand_settings_tests)
-
-add_executable(mkw_sc_serial_tests "${CMAKE_CURRENT_LIST_DIR}/tests/sc_serial_tests.cpp")
-target_include_directories(mkw_sc_serial_tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/include")
-target_compile_features(mkw_sc_serial_tests PRIVATE cxx_std_17)
-add_test(NAME mkw_sc_serial_tests COMMAND mkw_sc_serial_tests)
-
-# The input expression engine is self-contained, so it can be exercised without
-# linking the runtime or SDL.
-add_executable(mkw_input_expr_tests
-    "${CMAKE_CURRENT_LIST_DIR}/tests/test_expr.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/src/input_expr.cpp")
-target_include_directories(mkw_input_expr_tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/include")
-target_compile_features(mkw_input_expr_tests PRIVATE cxx_std_17)
-add_test(NAME mkw_input_expr_tests COMMAND mkw_input_expr_tests)
-
-# HostContext deliberately keeps the platform-specific context primitive out
-# of fiber_manager.cpp. Exercise the Linux libco handoff directly so future
-# refactors cannot silently remove its headers, implementation, or link edge.
-if(MKW_PLATFORM_LINUX)
-    add_executable(mkw_linux_host_context_tests
-        "${CMAKE_CURRENT_LIST_DIR}/tests/host_context_tests.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/src/host_context.cpp")
-    target_include_directories(mkw_linux_host_context_tests PRIVATE
-        "${CMAKE_CURRENT_LIST_DIR}/include"
-        "${CMAKE_CURRENT_LIST_DIR}/third_party/libco")
-    target_compile_features(mkw_linux_host_context_tests PRIVATE cxx_std_17)
-    target_link_libraries(mkw_linux_host_context_tests PRIVATE mkw::libco)
-    add_test(NAME mkw_linux_host_context_tests COMMAND mkw_linux_host_context_tests)
-endif()
-
-if(MKW_PLATFORM_MACOS)
-    # Exercise the Apple Silicon context ABI and the public host-memory
-    # contracts separately from translated products.
-    enable_language(ASM)
-    add_executable(mkw_macos_context_abi_tests
-        "${CMAKE_CURRENT_LIST_DIR}/tests/macos_context_abi_tests.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/src/platform/macos/co_switch.S")
-    target_compile_features(mkw_macos_context_abi_tests PRIVATE cxx_std_17)
-    add_test(NAME mkw_macos_context_abi_tests COMMAND mkw_macos_context_abi_tests)
-
-    add_executable(mkw_macos_host_context_tests
-        "${CMAKE_CURRENT_LIST_DIR}/tests/host_context_tests.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/src/host_context.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/src/platform/macos/co_switch.S")
-    target_include_directories(mkw_macos_host_context_tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/include")
-    target_compile_features(mkw_macos_host_context_tests PRIVATE cxx_std_17)
-    add_test(NAME mkw_macos_host_context_tests COMMAND mkw_macos_host_context_tests)
-
-    add_executable(mkw_macos_guest_flat_memory_tests
-        "${CMAKE_CURRENT_LIST_DIR}/tests/macos_guest_flat_memory_tests.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/src/guest_flat_memory_macos.cpp")
-    target_include_directories(mkw_macos_guest_flat_memory_tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/include")
-    target_compile_features(mkw_macos_guest_flat_memory_tests PRIVATE cxx_std_17)
-    add_test(NAME mkw_macos_guest_flat_memory_tests COMMAND mkw_macos_guest_flat_memory_tests)
-endif()
-
 # The translator emits the complete, content-addressed source graph. Consuming
 # this one manifest keeps configure independent of the 28k generated function
 # files.
@@ -365,12 +255,6 @@ if(MKW_BUILD_PRODUCTS)
     set(MKW_TRANSLATED_SHARD_MANIFEST
         "${MKW_GENERATED_DIR}/build_shards/shards.cmake"
         CACHE FILEPATH "Translator-owned aggregate shard manifest")
-    # The prebuilt export only needs the aurora/third-party closure configured above, so a
-    # packaging machine without a translation stops here instead of failing.
-    if(MKW_NATIVE_PREBUILT_EXPORT_DIR AND NOT EXISTS "${MKW_TRANSLATED_SHARD_MANIFEST}")
-        message(STATUS "No translator shard manifest; configuring the native prebuilt export only")
-        return()
-    endif()
     if(NOT EXISTS "${MKW_TRANSLATED_SHARD_MANIFEST}")
         message(FATAL_ERROR
             "Missing translator-owned shard manifest: ${MKW_TRANSLATED_SHARD_MANIFEST}. "

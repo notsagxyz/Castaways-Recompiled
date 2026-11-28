@@ -59,7 +59,7 @@ endfunction()
 # Translated shard TUs are the memory-hungry compiles; everything else in the build is
 # comparatively small. A dedicated Ninja job pool caps how many of them run at once so the
 # global parallelism can use every core for the cheap TUs without the memory ceiling being a
-# guess. The pool depth is per-machine (derived from installed RAM by LocalBuild.ps1) and is
+# guess. The pool depth is per-machine (the launcher derives it from installed RAM) and is
 # deliberately not part of the canonical flag set: it changes scheduling, never output bytes.
 if(MKW_TRANSLATED_COMPILE_JOBS GREATER 0)
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS "mkw_translated=${MKW_TRANSLATED_COMPILE_JOBS}")
@@ -257,6 +257,14 @@ target_precompile_headers(CastawaysRecompiled PRIVATE
     "${MKW_RUNTIME_SOURCE_DIR}/include/mkw_pch.h")
 if(TARGET mkw_base_sensitive)
     target_sources(CastawaysRecompiled PRIVATE $<TARGET_OBJECTS:mkw_base_sensitive>)
+endif()
+# The executable's icon (projects/castaway/icon). The .rc names the icon by absolute path, so it is
+# generated into the build folder.
+if(WIN32)
+    enable_language(RC)
+    set(MKW_ICON_FILE "${MKW_REPO_ROOT}/projects/castaway/icon/castaways.ico")
+    configure_file("${MKW_RUNTIME_SOURCE_DIR}/resources/castaways.rc.in" "${CMAKE_CURRENT_BINARY_DIR}/castaways.rc" @ONLY)
+    target_sources(CastawaysRecompiled PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/castaways.rc")
 endif()
 
 add_custom_target(mkw_release DEPENDS CastawaysRecompiled)

@@ -758,6 +758,11 @@ inline bool WidescreenEnabled(bool fallback = false) {
     return Get().widescreen.value_or(fallback);
 }
 
+inline bool SetWidescreen(bool value) {
+    Mutable().widescreen = value;
+    return WriteSetting("video", "widescreen", value ? "true" : "false");
+}
+
 inline bool WindowPosition(int32_t& x, int32_t& y) {
     if (!Get().windowPosX || !Get().windowPosY) {
         return false;

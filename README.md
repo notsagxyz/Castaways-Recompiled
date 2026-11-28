@@ -18,8 +18,12 @@ Playable on Windows from start to finish of what has been tested so far (charact
 first islands, saving and loading). It is still a work in progress: expect bugs, and please report
 anything that behaves differently from the original game.
 
-There is no installer yet. A launcher that checks your disc image, downloads the build tools and
-compiles the game for you is being designed; until then the game has to be built from source.
+## Getting started
+
+Run the launcher (`CastawaysLauncher.exe`, in `Launcher/castaways-launcher`) and pick your disc
+image. It checks the disc, downloads the build tools, translates and compiles the game on your PC
+(about 25 minutes the first time) and then starts it. Nothing generated from the game ever leaves
+your machine.
 
 ## Features
 
@@ -42,25 +46,12 @@ compiles the game for you is being designed; until then the game has to be built
 - A disc image of the PAL release, game ID `R42P69` (ISO, WBFS, RVZ and other common formats).
   Other regions and modified executables are not supported.
 
-## Building from source
+## Building the launcher
 
-You need the .NET 8 SDK (or newer, with roll-forward), CMake, Ninja and
-[LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw). The build scripts in the repository root
-currently expect the layout of the development machine (`toolchain/`, `Dependencies/`); see
-[`projects/castaway/PORT_NOTES.md`](projects/castaway/PORT_NOTES.md) for the full workflow.
+You need Rust (the launcher pins its toolchain in `rust-toolchain.toml`). See
+[`Launcher/castaways-launcher/README.md`](Launcher/castaways-launcher/README.md).
 
-1. Build the translator: `dotnet build translator/Translator.sln -c Release`
-2. Extract your disc image and point `RECOMP_CASTAWAY_DOL` at its `sys/main.dol`.
-3. Translate: `sh projects/castaway/retranslate.sh`
-4. Configure and build: `configure_castaway.bat`, then `build_castaway.bat`
-   (or the `*_pgo_*` scripts for a profile-guided build).
-5. Set `[paths] dvd_root` in `%LOCALAPPDATA%\CastawaysRecompiled\Config.toml` to the extracted
-   `DATA` directory and run `native-build\CastawaysRecompiled.exe`.
-
-The translator's own tests need no game data: `dotnet test translator/Translator.sln -c Release`.
-
-User data (settings, saves, logs, caches) lives in `%LOCALAPPDATA%\CastawaysRecompiled`. Older
-builds used `%LOCALAPPDATA%\WiiCompiled`; the first run copies the settings and saves from there.
+User data (settings, saves, logs, caches) lives in `%LOCALAPPDATA%\CastawaysRecompiled`.
 
 ## FAQ
 
@@ -68,8 +59,8 @@ builds used `%LOCALAPPDATA%\WiiCompiled`; the first run copies the settings and 
 No. Everything is compiled to native code before you start the game.
 
 **Can I download a ready-made build?**
-No. A build is generated from the game itself, so it cannot be distributed. The planned launcher
-will produce one on your machine from your own disc.
+No. A build is generated from the game itself, so it cannot be distributed. The launcher produces
+one on your machine from your own disc.
 
 **Will original bugs be fixed?**
 The goal is the same behaviour as the console. Port-specific problems are bugs; please report them
@@ -78,8 +69,7 @@ with the log from `%LOCALAPPDATA%\CastawaysRecompiled\Logs`.
 ## Credits
 
 - **[WiiCompiled](https://github.com/patchzyy/wiicompiled)** by patchzyy and contributors: the
-  static recompiler, runtime and tooling this project is forked from (originally a Mario Kart Wii
-  port).
+  static recompiler and runtime this project is built on.
 - **[Aurora](https://github.com/encounter/aurora)** by Luke Street: the GX-on-WebGPU layer.
 - **[Dawn](https://dawn.googlesource.com/dawn)**: the WebGPU implementation behind Aurora.
 - **[Dolphin](https://github.com/dolphin-emu/dolphin)**: the reference for Wii hardware and IOS
@@ -88,8 +78,6 @@ with the log from `%LOCALAPPDATA%\CastawaysRecompiled\Logs`.
   symbol map names the game's functions and variables.
 
 Third-party components and their licenses are listed in [`THIRD_PARTY.md`](THIRD_PARTY.md).
-
-AI coding tools were used during the development of this project.
 
 ## License
 

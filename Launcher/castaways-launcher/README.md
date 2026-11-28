@@ -1,8 +1,8 @@
-# Castaways Recompiled launcher (prototype)
+# Castaways Recompiled launcher
 
-The Phase 4 launcher from [docs/launcher-design.md](../../docs/launcher-design.md), written in
-Rust with [egui](https://github.com/emilk/egui). It turns the player's own disc image into the game
-on the player's PC: nothing generated from the game is ever downloaded or distributed.
+The launcher, written in Rust with [egui](https://github.com/emilk/egui). It turns the player's own
+disc image into the game on the player's PC: nothing generated from the game is ever downloaded or
+distributed.
 
 One self-contained `CastawaysLauncher.exe` (about 9 MB, only Windows system DLLs). The disc is read
 with the [`nod`](https://github.com/encounter/nod) library linked in, so there is no `nodtool.exe`

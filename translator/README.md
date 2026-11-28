@@ -30,8 +30,7 @@ Discovery is purely recursive from the entry point unless the manifest provides 
 `function_map` (one `hexaddr name` per line) that seeds additional function boundaries. Unsupported
 instructions fail translation by default.
 
-See `projects/examples/generic-dol.yml` for a minimal manifest driven by `RECOMP_GENERIC_DOL`,
-and `projects/castaway/manifest.yml` plus `projects/castaway/retranslate.sh` for the real project.
+See `projects/castaway/manifest.yml` for the project manifest.
 
 The output is deterministic: the same DOL, manifest, function map and `runtime/src` produce
 byte-identical files. `runtime/src` is an input because the translator indexes the runtime's native

@@ -39,6 +39,11 @@ const OK: Color32 = Color32::from_rgb(64, 150, 52);
 const WARN: Color32 = Color32::from_rgb(214, 140, 30);
 const FAIL: Color32 = Color32::from_rgb(196, 64, 44);
 const TITLE_BAR: f32 = 40.0;
+/// The taskbar and Alt+Tab icon (64x64 RGBA from projects/castaway/icon/make_icon.py).
+const WINDOW_ICON: &[u8] = include_bytes!("../../../projects/castaway/icon/castaways_64.rgba");
+/// The game's logo (the bamboo board with "Recompiled"), straight-alpha RGBA, from icon/logo.png.
+const LOGO: &[u8] = include_bytes!("../../../projects/castaway/icon/logo_428x159.rgba");
+const LOGO_SIZE: [usize; 2] = [428, 159];
 const HEART: Color32 = Color32::from_rgb(236, 72, 153);
 const CAFECITO_URL: &str = "https://cafecito.app/notsagxyz";
 const KOFI_URL: &str = "https://ko-fi.com/notsag#checkoutModal";
@@ -86,7 +91,8 @@ pub fn run(cfg: Config) -> eframe::Result {
             .with_title("Castaways Recompiled")
             .with_inner_size([980.0, 640.0])
             .with_decorations(false)
-            .with_resizable(false),
+            .with_resizable(false)
+            .with_icon(egui::IconData { rgba: WINDOW_ICON.to_vec(), width: 64, height: 64 }),
         centered: true,
         ..Default::default()
     };
@@ -237,35 +243,17 @@ fn status_badge(ui: &mut egui::Ui, status: Status, size: f32) {
     }
 }
 
-/// The wooden sign with a bamboo frame.
+/// The logo at the top of the steps column.
 fn title_sign(ui: &mut egui::Ui) {
+    static TEXTURE: std::sync::OnceLock<egui::TextureHandle> = std::sync::OnceLock::new();
+    let texture = TEXTURE.get_or_init(|| {
+        ui.ctx().load_texture("logo", egui::ColorImage::from_rgba_unmultiplied(LOGO_SIZE, LOGO), egui::TextureOptions::LINEAR)
+    });
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 96.0), egui::Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(rect.translate(egui::vec2(0.0, 5.0)), CornerRadius::same(10), Color32::from_black_alpha(70));
-    painter.rect_filled(rect, CornerRadius::same(10), BAMBOO);
-    let inner = rect.shrink(6.0);
-    painter.rect_filled(inner, CornerRadius::same(6), WOOD);
-    // Planks: a few darker grain lines.
-    for i in 1..4 {
-        let y = inner.top() + inner.height() * i as f32 / 4.0;
-        painter.line_segment([egui::pos2(inner.left() + 4.0, y), egui::pos2(inner.right() - 4.0, y)], Stroke::new(1.0, WOOD_DARK));
-    }
-    // Bamboo joints on the frame.
-    for x in [rect.left() + 18.0, rect.center().x, rect.right() - 18.0] {
-        for y in [rect.top() + 3.0, rect.bottom() - 3.0] {
-            painter.line_segment([egui::pos2(x, y - 3.0), egui::pos2(x, y + 3.0)], Stroke::new(2.0, BAMBOO_DARK));
-        }
-    }
-    let title_font = FontId::new(25.0, FontFamily::Name("title".into()));
-    let shadow = Color32::from_rgb(52, 24, 6);
-    for (text, y, font, color) in [
-        ("CASTAWAYS", inner.top() + 30.0, title_font, CREAM),
-        ("RECOMPILED", inner.top() + 62.0, bold(14.0), Color32::from_rgb(255, 236, 190)),
-    ] {
-        painter.text(egui::pos2(inner.center().x + 1.5, y + 2.0), egui::Align2::CENTER_CENTER, text, font.clone(), shadow);
-        painter.text(egui::pos2(inner.center().x, y), egui::Align2::CENTER_CENTER, text, font, color);
-    }
+    let size = egui::vec2(width, width * LOGO_SIZE[1] as f32 / LOGO_SIZE[0] as f32);
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+    ui.painter().image(texture.id(), rect, uv, Color32::WHITE);
 }
 
 /// One step as a wooden plank with a numbered peg; the current one is green.

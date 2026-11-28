@@ -482,7 +482,7 @@ fn translate(
             .arg(&dll)
             .args(args)
             .current_dir(ws)
-            // Measured slower on this game (2026-10-20); see projects/castaway/retranslate.sh.
+            // Measured slower on this game (2026-10-20).
             .env("RECOMP_ABI_NONVOLATILE_LOCALS", "0")
             .env("RECOMP_ABI_VOLATILE_LOCALS", "0")
             .env("RECOMP_CASTAWAY_DOL", &dol)

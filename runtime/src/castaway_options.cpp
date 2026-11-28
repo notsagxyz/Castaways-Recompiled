@@ -30,6 +30,7 @@
 #include <string>
 
 uint32_t CastawayOptions_TargetFps() noexcept;
+void CastawayOptions_SetPerPixelLighting(bool enabled) noexcept;
 void VI_HLE_RefreshRetraceInterval();
 
 namespace {
@@ -81,9 +82,8 @@ uint32_t ReadConfiguredUint(const char* name, uint32_t fallback) {
     return fallback;
 }
 
-// [video] castaway_ppl: 1 = per-pixel lighting. Every generated shader depends on it, so it is
-// applied when Aurora starts and a change shows "(restart)" until then.
-bool g_pplAtStartup = false;
+// [video] castaway_ppl: 1 = per-pixel lighting. Changes apply at once (the first draws of each
+// kind compile their shaders again).
 bool g_pplChoice = false;
 
 // [video] castaway_fps in Config.toml: 0 = the game's own 50 Hz; missing = kDefaultFps.
@@ -323,9 +323,10 @@ void DrawPanel() {
             }
 
             // Internal resolution (EFB scale).
-            static constexpr std::array<float, 4> kScales = {1.0f, 2.0f, 3.0f, 4.0f};
-            const std::array<const char*, 4> scaleNames = {
+            static constexpr std::array<float, 6> kScales = {1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f};
+            const std::array<const char*, 6> scaleNames = {
                 Text("x1 (original Wii)", "x1 (Wii original)"), "x2 (1280x1056)", "x3 (1920x1584)", "x4 (2560x2112)",
+                "x6 (3840x3168)", "x8 (5120x4224)",
             };
             const float current = settings_overlay::ResolutionScale();
             int scaleIndex = 0;
@@ -358,14 +359,10 @@ void DrawPanel() {
                 SetTargetFps(kRates[static_cast<size_t>(next)]);
             }
 
-            // Lighting model: needs a restart, shown until then.
-            {
-                std::string label = g_pplChoice ? Text("Per pixel", "Por píxel") : Text("Original", "Original");
-                if (g_pplChoice != g_pplAtStartup) label += Text(" (restart)", " (reiniciar)");
-                if (ChoiceRow("ppl", Text("Lighting", "Iluminación"), label.c_str(), scale)) {
-                    g_pplChoice = !g_pplChoice;
-                    RuntimeConfigFile::WriteSetting("video", "castaway_ppl", g_pplChoice ? "1" : "0");
-                }
+            // Lighting model.
+            if (ChoiceRow("ppl", Text("Lighting", "Iluminación"),
+                          g_pplChoice ? Text("Per pixel", "Por píxel") : Text("Original", "Original"), scale)) {
+                CastawayOptions_SetPerPixelLighting(!g_pplChoice);
             }
 
             // FPS counter.
@@ -519,10 +516,19 @@ void SetTargetFps(uint32_t fps) {
 } // namespace
 
 bool CastawayOptions_PerPixelLightingAtStartup() noexcept {
-    g_pplAtStartup = ReadConfiguredUint("castaway_ppl", 0) != 0;
-    g_pplChoice = g_pplAtStartup;
-    return g_pplAtStartup;
+    g_pplChoice = ReadConfiguredUint("castaway_ppl", 0) != 0;
+    return g_pplChoice;
 }
+
+bool CastawayOptions_PerPixelLighting() noexcept { return g_pplChoice; }
+
+void CastawayOptions_SetPerPixelLighting(bool enabled) noexcept {
+    g_pplChoice = enabled;
+    aurora_set_per_pixel_lighting(enabled);
+    RuntimeConfigFile::WriteSetting("video", "castaway_ppl", enabled ? "1" : "0");
+}
+
+void CastawayOptions_SetTargetFps(uint32_t fps) noexcept { SetTargetFps(fps); }
 
 bool CastawayOptions_IsOpen() noexcept { return g_open.load(std::memory_order_acquire); }
 

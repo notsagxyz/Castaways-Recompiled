@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <string_view>
 
+
 extern "C" void func_80176DF8(CpuContext* ctx);  // StartScreenStartState::Update(float)
 extern "C" void func_802DD764(CpuContext* ctx);  // ERFont::SetSize(float, float, bool)
 extern "C" void func_802E019C(CpuContext* ctx);  // ERFont::Select(ERC*)

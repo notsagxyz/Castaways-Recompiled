@@ -8,6 +8,7 @@
 
 #include <absl/container/flat_hash_map.h>
 #include <algorithm>
+#include <atomic>
 #include <type_traits>
 #include <cstring>
 #include <bitset>
@@ -47,9 +48,10 @@ constexpr float GX_LARGE_NUMBER = -1048576.0f;
 #endif
 
 namespace aurora::gx {
-// Per-pixel (fragment) lighting instead of GX's per-vertex lighting. Set before aurora_initialize
-// (aurora_set_per_pixel_lighting); every generated shader reads it, so it must not change afterwards.
-inline bool UsePerPixelLighting = false;
+// Per-pixel (fragment) lighting instead of GX's per-vertex lighting (aurora_set_per_pixel_lighting).
+// Each draw records it in ShaderConfig::perPixelLighting, so it can change at any time: draws after
+// the change use (and compile, the first time) shaders of the new kind.
+inline std::atomic<bool> UsePerPixelLighting{false};
 constexpr bool UseReversedZ = true;
 
 constexpr u32 MaxTextures = GX_MAX_TEXMAP;
@@ -559,7 +561,8 @@ struct ShaderConfig {
   u8 lineMode : 2 = 0; // 1 = GX_LINES, 2 = GX_LINESTRIP, 3 = GX_POINTS
   u8 dualTexEnabled : 1 = 0;
   u8 fogRangeAdjust : 1 = 0;
-  u8 pad1 : 4 = 0;
+  u8 perPixelLighting : 1 = 0; // UsePerPixelLighting when the draw was recorded
+  u8 pad1 : 3 = 0;
   u8 numTexGens = 0;
   u32 zTexture = 0; // bias[0:23], format[24:25], op[26:27]; 0 disables shader depth output.
   std::array<AttrConfig, MaxVtxAttr> attrs;

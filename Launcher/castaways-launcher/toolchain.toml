@@ -7,8 +7,7 @@
 # strip: unpack the single top-level folder of the archive into the target (true for every
 #        upstream source tarball; false for flat archives).
 #
-# Hashes were taken from the copies in Launcher/artifacts/downloads (llvm-mingw, CMake, Ninja and
-# Dawn match the pins already in Prepare-PortableTools.ps1 / AuroraDawnProvider.cmake).
+# Dawn matches the pin in aurora-main/cmake/AuroraDawnProvider.cmake.
 # Still to pin before a release: the .NET runtime for the translator (or ship a self-contained
 # translator).
 

@@ -1,9 +1,9 @@
 # Third-party components
 
-Castaways Recompiled is a fork of [WiiCompiled](https://github.com/patchzyy/wiicompiled) and, like
-it, is licensed under the GNU General Public License v3.0 (see [`LICENSE`](LICENSE)). The runtime,
-the static translator and the build scripts started as WiiCompiled's code; its authors keep their
-copyright and the git history shows which parts came from there.
+Castaways Recompiled is licensed under the GNU General Public License v3.0 (see
+[`LICENSE`](LICENSE)). Its runtime and static translator are based on
+[WiiCompiled](https://github.com/patchzyy/wiicompiled) (GPL-3.0), whose authors keep their
+copyright.
 
 This repository contains no game code, assets or data. The C++ translated from the game and the
 executable built from it are produced on each user's machine from their own copy of the disc, and
@@ -16,7 +16,7 @@ Versions marked "verified" were read from the source trees used to build this tr
 
 | Component | Where | License | Upstream |
 | --- | --- | --- | --- |
-| WiiCompiled (runtime, translator, scripts) | whole tree | GPL-3.0 | <https://github.com/patchzyy/wiicompiled> |
+| WiiCompiled (runtime, translator) | `runtime/`, `translator/` | GPL-3.0 | <https://github.com/patchzyy/wiicompiled> |
 | Aurora (GX on WebGPU), local fork | `aurora-main/` | MIT, Copyright (c) 2022 Luke Street (`aurora-main/LICENSE`) | <https://github.com/encounter/aurora> |
 | magic_enum 0.7.2 (vendored by Aurora) | `aurora-main/include/magic_enum.hpp` | MIT, Copyright (c) 2019-2021 Daniil Goncharov | <https://github.com/Neargye/magic_enum> |
 | libogc SRAM structures (vendored by Aurora) | `aurora-main/lib/card/SRAM.hpp` | zlib-style, Copyright (c) Michael Wiedenbauer (shagkur) and Dave Murphy (WinterMute) | <https://github.com/devkitPro/libogc> |
@@ -70,7 +70,6 @@ replace, which satisfies the relinking requirement.
 | --- | --- | --- | --- |
 | .NET 8 SDK / runtime | 8.x | MIT | <https://github.com/dotnet> |
 | YamlDotNet | 15.1.2 | MIT | <https://github.com/aaubry/YamlDotNet> |
-| xUnit.net, Microsoft.NET.Test.Sdk, coverlet (tests only) | see `translator/tests` | Apache-2.0 / MIT | <https://xunit.net/> |
 
 ## Build toolkit
 

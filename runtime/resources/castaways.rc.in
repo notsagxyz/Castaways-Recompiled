@@ -1,0 +1,2 @@
+// The game executable's icon (projects/castaway/icon, drawn by make_icon.py; no game art).
+1 ICON "@MKW_ICON_FILE@"
