@@ -543,6 +543,20 @@ fn configure_args(opts: &Options, tools: &Tools, build_dir: &Path, generated: &P
     for name in DEPENDENCIES {
         args.push(format!("-DFETCHCONTENT_SOURCE_DIR_{}={}", name.to_uppercase(), slash(&tools.deps.join(name))));
     }
+    // Profile-guided optimisation with the profile shipped in projects/castaway (execution counts
+    // per function from a training run; it holds no game code). Functions the profile does not
+    // know are compiled normally. Its hash goes into the flags, so a new profile reconfigures and
+    // recompiles everything it affects.
+    let profile = opts.workspace.join("projects/castaway/castaway.profdata");
+    if let Ok(hash) = util::sha256_file(&profile, |_| {}, &AtomicBool::new(false)) {
+        let flags = format!(
+            "-fprofile-instr-use=\"{}\" -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin -DCASTAWAYS_PROFILE={}",
+            slash(&profile),
+            &hash[..12]
+        );
+        args.push(format!("-DCMAKE_C_FLAGS={flags}"));
+        args.push(format!("-DCMAKE_CXX_FLAGS={flags}"));
+    }
     args
 }
 

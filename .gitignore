@@ -58,3 +58,6 @@ CMakeFiles/
 texture_dumps/
 texture_replacements/
 .DS_Store
+
+# The shipped PGO profile (execution counts only)
+!/projects/castaway/castaway.profdata
