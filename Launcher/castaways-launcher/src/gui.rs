@@ -381,7 +381,7 @@ fn paint_heart(painter: &egui::Painter, center: egui::Pos2, size: f32, color: Co
 }
 
 /// "Support" in the top bar: a menu with the creator's Cafecito and Ko-fi pages.
-fn support_button(ui: &mut egui::Ui, right: f32, top: f32) {
+fn support_button(ui: &mut egui::Ui, right: f32, top: f32) -> f32 {
     let label = tr("Support", "Apoyar");
     let galley = ui.painter().layout_no_wrap(label.to_owned(), bold(14.0), CREAM);
     let tag = egui::Rect::from_min_size(egui::pos2(right - (galley.size().x + 44.0), top), egui::vec2(galley.size().x + 44.0, 26.0));
@@ -422,6 +422,7 @@ fn support_button(ui: &mut egui::Ui, right: f32, top: f32) {
                 }
             }
         });
+    tag.left()
 }
 
 /// A wooden button with a folder drawn on it, as wide as the step planks.
@@ -444,7 +445,7 @@ fn folder_button(ui: &mut egui::Ui, label: &str) -> bool {
 
 /// The strip along the top that replaces the Windows title bar: dragging it moves the window,
 /// and it holds the minimise and close buttons (small wooden tags).
-fn title_bar(ui: &mut egui::Ui, window: egui::Rect) {
+fn title_bar(ui: &mut egui::Ui, window: egui::Rect) -> f32 {
     let bar = egui::Rect::from_min_size(window.min, egui::vec2(window.width(), TITLE_BAR));
     let drag = ui.interact(bar, egui::Id::unique("title_bar"), egui::Sense::click_and_drag());
     if drag.drag_started_by(egui::PointerButton::Primary) {
@@ -454,7 +455,7 @@ fn title_bar(ui: &mut egui::Ui, window: egui::Rect) {
     let close = egui::Rect::from_min_size(egui::pos2(bar.right() - size.x - 10.0, bar.top() + 7.0), size);
     let minimise = close.translate(egui::vec2(-size.x - 8.0, 0.0));
     language_switch(ui, minimise.left() - 12.0, minimise.top());
-    support_button(ui, minimise.left() - 12.0 - (30.0 * 2.0 + 18.0) - 12.0, minimise.top());
+    let support_left = support_button(ui, minimise.left() - 12.0 - (30.0 * 2.0 + 18.0) - 12.0, minimise.top());
     for (rect, id, is_close) in [(minimise, "minimise", false), (close, "close", true)] {
         let response = ui.interact(rect, egui::Id::unique(id), egui::Sense::click());
         let fill = match (is_close, response.hovered()) {
@@ -479,6 +480,7 @@ fn title_bar(ui: &mut egui::Ui, window: egui::Rect) {
             ui.ctx().send_viewport_cmd(if is_close { egui::ViewportCommand::Close } else { egui::ViewportCommand::Minimized(true) });
         }
     }
+    support_left
 }
 
 /// The names of the PC checks (pc.rs keeps them in English as keys).
@@ -614,23 +616,72 @@ impl App {
 
     /// The "new version" card: release notes and the button that updates the launcher, after
     /// which the new launcher rebuilds the game with the new code.
-    fn update_card(&mut self, ui: &mut egui::Ui) {
-        if let Some(job) = &self.self_update {
-            match job.result.try_recv() {
-                Ok(Ok(exe)) => match release::restart(&exe) {
-                    Ok(()) => std::process::exit(0),
-                    Err(e) => {
-                        self.message = Some(e);
-                        self.self_update = None;
-                    }
-                },
-                Ok(Err(e)) => {
+    /// Once the new launcher is in place, start it (it goes on to rebuild the game) and leave.
+    fn poll_self_update(&mut self) {
+        let Some(job) = &self.self_update else { return };
+        match job.result.try_recv() {
+            Ok(Ok(exe)) => match release::restart(&exe) {
+                Ok(()) => std::process::exit(0),
+                Err(e) => {
                     self.message = Some(e);
                     self.self_update = None;
                 }
-                Err(_) => {}
+            },
+            Ok(Err(e)) => {
+                self.message = Some(e);
+                self.self_update = None;
             }
+            Err(_) => {}
         }
+    }
+
+    /// True while a build is running: the launcher is not replaced under it.
+    fn building(&self) -> bool {
+        self.job.as_ref().is_some_and(|job| job.progress.lock().map_or(true, |p| p.outcome.is_none()))
+    }
+
+    /// "Update available", next to Support in the top bar, when a newer release exists. One click
+    /// downloads and swaps in the new launcher, which restarts and rebuilds the game by itself.
+    fn update_button(&mut self, ui: &mut egui::Ui, right: f32, top: f32) {
+        let Some(release) = self.update.clone() else { return };
+        let progress = self.self_update.as_ref().map(|job| job.bytes.lock().map(|b| *b).unwrap_or((0, None)));
+        let label = match progress {
+            Some((done, Some(total))) if total > 0 => format!("{} {}%", tr("Updating…", "Actualizando…"), done * 100 / total),
+            Some(_) => tr("Updating…", "Actualizando…").to_string(),
+            None => tr("Update available", "Actualización disponible").to_string(),
+        };
+        let galley = ui.painter().layout_no_wrap(label, bold(14.0), Color32::WHITE);
+        let width = galley.size().x + 44.0;
+        let tag = egui::Rect::from_min_size(egui::pos2(right - width, top), egui::vec2(width, 26.0));
+        let busy = self.building();
+        let response = ui.interact(tag, egui::Id::unique("update"), egui::Sense::click());
+        let painter = ui.painter();
+        let fill = if busy { LEAF_DARK } else if response.hovered() { LEAF_LIGHT } else { LEAF };
+        painter.rect_filled(tag.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(13), Color32::from_black_alpha(70));
+        painter.rect_filled(tag, CornerRadius::same(13), fill);
+        painter.rect_stroke(tag, CornerRadius::same(13), Stroke::new(1.5, CREAM), egui::StrokeKind::Inside);
+        // An upward arrow.
+        let c = egui::pos2(tag.left() + 17.0, tag.center().y);
+        let s = Stroke::new(2.2, Color32::WHITE);
+        painter.line_segment([c + egui::vec2(0.0, 6.0), c + egui::vec2(0.0, -6.0)], s);
+        painter.line_segment([c + egui::vec2(-5.0, -1.0), c + egui::vec2(0.0, -6.0)], s);
+        painter.line_segment([c + egui::vec2(5.0, -1.0), c + egui::vec2(0.0, -6.0)], s);
+        painter.galley(egui::pos2(tag.left() + 31.0, tag.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
+        let notes = release.notes(10);
+        let hover = if busy {
+            tr("Available when the build finishes.", "Disponible cuando termine la compilación.").to_string()
+        } else if notes.is_empty() {
+            release.tag_name.clone()
+        } else {
+            format!("{}\n{notes}", release.tag_name)
+        };
+        if response.on_hover_text(hover).clicked() && !busy && self.self_update.is_none() {
+            let ctx = ui.ctx().clone();
+            self.start_self_update(&ctx);
+        }
+    }
+
+    fn update_card(&mut self, ui: &mut egui::Ui) {
         let Some(release) = self.update.clone() else { return };
         card(ui, |ui| {
             ui.label(
@@ -1310,6 +1361,8 @@ impl eframe::App for App {
                     });
             });
         // Last, so the buttons sit above the panels.
-        title_bar(ui, window);
+        let support_left = title_bar(ui, window);
+        self.update_button(ui, support_left - 12.0, 7.0);
+        self.poll_self_update();
     }
 }
