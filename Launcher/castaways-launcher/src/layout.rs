@@ -63,6 +63,8 @@ impl Layout {
     pub fn disc(&self) -> PathBuf { self.home.join("disc") }
     pub fn build(&self) -> PathBuf { self.home.join("build") }
     pub fn game(&self) -> PathBuf { self.home.join("game") }
+    /// The released source package, kept at one path across updates so builds stay incremental.
+    pub fn source(&self) -> PathBuf { self.home.join("source") }
     pub fn game_exe(&self) -> PathBuf { self.game().join(GAME_EXE) }
     pub fn logs(&self) -> PathBuf { self.home.join("logs") }
     pub fn state_file(&self) -> PathBuf { self.home.join("launcher-state.json") }

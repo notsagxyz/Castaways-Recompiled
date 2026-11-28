@@ -20,6 +20,7 @@ mod manifest;
 mod pc;
 mod pipeline;
 mod process;
+mod release;
 mod state;
 mod supported;
 mod util;
@@ -42,14 +43,19 @@ USAGE:
   CastawaysLauncher extract IMAGE DIR           extract the game data (sys/ + files/) into DIR
   CastawaysLauncher [OPTIONS] install IMAGE     run the whole build without the window
   CastawaysLauncher [OPTIONS] play              start the installed game
+  CastawaysLauncher check-update                say whether a newer release is published
+  CastawaysLauncher [OPTIONS] update            replace this launcher with the newest release
+  CastawaysLauncher [OPTIONS] fetch-source      download this release's source package
 
 OPTIONS:
   --home DIR         data folder for the toolchain, disc data, build and game (about 5 GB;
                      default: the last one chosen, else %LOCALAPPDATA%\\CastawaysRecompiled)
   --portable         keep the game's settings and saves in DIR\\UserData instead of
                      %LOCALAPPDATA%\\CastawaysRecompiled
-  --workspace DIR    source package (default: found next to the launcher)
+  --workspace DIR    build from this checkout instead of the release's source package
   --dev-toolchain    use the checkout's toolchain/llvm-mingw, Dependencies/ and the CMake on PATH
+  --play             start the game right away when it is up to date (the desktop shortcut);
+                     opens the window when there is an update
 ";
 
 struct Cli {
@@ -57,11 +63,14 @@ struct Cli {
     portable: bool,
     workspace: Option<PathBuf>,
     dev_toolchain: bool,
+    play: bool,
+    /// Set by the previous launcher after it replaced itself: go on to update the game.
+    updated: bool,
     command: Vec<String>,
 }
 
 fn parse(args: Vec<String>) -> Result<Cli, String> {
-    let mut cli = Cli { home: None, portable: false, workspace: None, dev_toolchain: false, command: Vec::new() };
+    let mut cli = Cli { home: None, portable: false, workspace: None, dev_toolchain: false, play: false, updated: false, command: Vec::new() };
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -69,6 +78,8 @@ fn parse(args: Vec<String>) -> Result<Cli, String> {
             "--portable" => cli.portable = true,
             "--workspace" => cli.workspace = Some(args.next().ok_or("--workspace needs a folder")?.into()),
             "--dev-toolchain" => cli.dev_toolchain = true,
+            "--play" => cli.play = true,
+            "--updated" => cli.updated = true,
             "-h" | "--help" | "help" => cli.command = vec!["help".into()],
             _ if arg.starts_with("--") => return Err(format!("Unknown option {arg}")),
             _ => cli.command.push(arg),
@@ -97,14 +108,29 @@ fn main() -> ExitCode {
         }
     };
     let layout = Layout::new(cli.home.clone(), cli.portable);
-    let workspace = layout::find_workspace(cli.workspace.clone());
+    // What the game is built from: a checkout named on the command line, else the release's
+    // source package (kept in the data folder), else the checkout the launcher sits in.
+    let workspace: Option<(PathBuf, Option<manifest::Entry>)> = match (&cli.workspace, release::source_entry()) {
+        (Some(_), _) => layout::find_workspace(cli.workspace.clone()).map(|w| (w, None)),
+        (None, Some(entry)) => Some((layout.source(), Some(entry))),
+        (None, None) => layout::find_workspace(None).map(|w| (w, None)),
+    };
     // No command, or a lone disc image path (an image dropped on the launcher's icon): the window.
     let image = match cli.command.as_slice() {
         [single] if std::path::Path::new(single).is_file() => Some(PathBuf::from(single)),
         _ => None,
     };
     let Some((command, rest)) = cli.command.split_first().filter(|_| image.is_none()) else {
-        let config = gui::Config { layout, workspace, dev_toolchain: cli.dev_toolchain, image };
+        release::remove_old_launcher();
+        let mut update = None;
+        if cli.play && layout.game_exe().is_file() && !needs_rebuild(&layout) {
+            // The desktop shortcut: a quick look for an update, then straight into the game.
+            update = release::check(std::time::Duration::from_secs(4));
+            if update.is_none() && pipeline::launch_game(&layout).is_ok() {
+                return ExitCode::SUCCESS;
+            }
+        }
+        let config = gui::Config { layout, workspace, dev_toolchain: cli.dev_toolchain, image, update, updated: cli.updated };
         return match gui::run(config) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
@@ -132,9 +158,33 @@ fn main() -> ExitCode {
         "install" => match (rest.first(), workspace) {
             (None, _) => Err("install needs an image path".into()),
             (_, None) => Err("The source package (runtime/, translator/, projects/castaway/) was not found; pass --workspace.".into()),
-            (Some(image), Some(workspace)) => install(layout, workspace, image.into(), cli.dev_toolchain),
+            (Some(image), Some((workspace, source))) => install(layout, workspace, source, image.into(), cli.dev_toolchain),
         },
         "play" => pipeline::launch_game(&layout),
+        "check-update" => {
+            match release::check(std::time::Duration::from_secs(15)) {
+                Some(found) => println!("Version {} is available (this is {}).", found.version(), release::VERSION),
+                None => println!("Version {} is the newest one (or the releases could not be read).", release::VERSION),
+            }
+            Ok(())
+        }
+        "update" => match release::check(std::time::Duration::from_secs(15)) {
+            None => {
+                println!("Version {} is the newest one (or the releases could not be read).", release::VERSION);
+                Ok(())
+            }
+            Some(found) => release::install_launcher(&found, &layout, |_, _| {}, &AtomicBool::new(false)).map(|exe| {
+                println!("Updated to {}: {}", found.version(), exe.display());
+            }),
+        },
+        "fetch-source" => match (release::source_entry(), &workspace) {
+            (Some(entry), Some((folder, _))) => {
+                let line = |text: &str| println!("{text}");
+                release::sync_source(&entry, &layout, folder, &line, |_, _| {}, &AtomicBool::new(false))
+                    .map(|()| println!("Source for version {} in {}", release::VERSION, folder.display()))
+            }
+            _ => Err("This is a development build: it builds from a checkout, not from a release.".into()),
+        },
         other => Err(format!("Unknown command {other}\n\n{USAGE}")),
     };
     match result {
@@ -240,9 +290,14 @@ fn fetch(layout: &Layout, names: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn install(layout: Layout, workspace: PathBuf, image: PathBuf, dev_toolchain: bool) -> Result<(), String> {
+/// True when the installed game was built by another launcher version than this release.
+pub fn needs_rebuild(layout: &Layout) -> bool {
+    release::source_entry().is_some() && state::State::load(layout).built_version.as_deref() != Some(release::VERSION)
+}
+
+fn install(layout: Layout, workspace: PathBuf, source: Option<manifest::Entry>, image: PathBuf, dev_toolchain: bool) -> Result<(), String> {
     let report = pc::probe(&layout.home, 0);
-    let options = pipeline::Options { layout, workspace, image, dev_toolchain, jobs: report.jobs, translated_jobs: report.translated_jobs };
+    let options = pipeline::Options { layout, workspace, source, image, dev_toolchain, jobs: report.jobs, translated_jobs: report.translated_jobs };
     let shared: pipeline::Shared = Arc::new(Mutex::new(pipeline::Progress::default()));
     let cancel = AtomicBool::new(false);
     // Print stage changes and new log lines as they arrive.

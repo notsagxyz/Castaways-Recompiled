@@ -43,7 +43,7 @@ impl Stage {
 
     pub fn title(self) -> &'static str {
         match self {
-            Stage::Toolchain => "Downloading the build tools",
+            Stage::Toolchain => "Downloading the build tools and the code",
             Stage::Extract => "Extracting the game data from your disc",
             Stage::Translate => "Translating the game code",
             Stage::Configure => "Preparing the build",
@@ -89,7 +89,10 @@ pub type Shared = Arc<Mutex<Progress>>;
 
 pub struct Options {
     pub layout: Layout,
+    /// The source tree to build from. With `source` set it is the layout's source folder, which
+    /// the toolchain stage fills from the release's source package.
     pub workspace: PathBuf,
+    pub source: Option<manifest::Entry>,
     pub image: PathBuf,
     /// Use the checkout's toolchain/llvm-mingw, Dependencies/ and the CMake on PATH instead of
     /// downloading them (development only).
@@ -242,7 +245,22 @@ fn run_stages(opts: &Options, reporter: &mut Reporter, cancel: &AtomicBool) -> S
         reporter.finish(Stage::Toolchain, true);
     } else {
         let skipped = fetch_toolchain(layout, &entries, reporter, cancel).map_err(at(Stage::Toolchain))?;
-        reporter.finish(Stage::Toolchain, skipped);
+        let source_current = opts.source.as_ref().is_none_or(|e| download::is_installed(e, &opts.workspace));
+        if let Some(entry) = &opts.source {
+            crate::release::sync_source(
+                entry,
+                layout,
+                &opts.workspace,
+                &|line| reporter.line(line),
+                |done, total| {
+                    let total = total.unwrap_or(done.max(1));
+                    reporter.fraction(done as f32 / total as f32, format!("{}: {} of {}", entry.name, util::human_bytes(done), util::human_bytes(total)))
+                },
+                cancel,
+            )
+            .map_err(at(Stage::Toolchain))?;
+        }
+        reporter.finish(Stage::Toolchain, skipped && source_current);
     }
     state.stages.insert(Stage::Toolchain.key().into(), toolchain_fp);
     state.save(layout).map_err(at(Stage::Toolchain))?;
@@ -330,6 +348,7 @@ fn run_stages(opts: &Options, reporter: &mut Reporter, cancel: &AtomicBool) -> S
     install(layout, &build_dir, &data).map_err(at(Stage::Install))?;
     state.image = Some(std::path::absolute(&opts.image).unwrap_or(opts.image.clone()));
     state.installed_at = Some(util::now_secs());
+    state.built_version = Some(crate::release::VERSION.to_string());
     state.stages.insert(Stage::Install.key().into(), util::now_secs().to_string());
     state.save(layout).map_err(at(Stage::Install))?;
     reporter.finish(Stage::Install, false);
@@ -578,21 +597,32 @@ fn install(layout: &Layout, build_dir: &Path, data: &Path) -> Result<()> {
 }
 
 /// Starts the installed game outside the launcher's job, so closing the launcher leaves it running.
-/// Puts "Castaways Recompiled" on the user's desktop, pointing at the installed game. The game is
-/// swapped in by rename at the same path, so the shortcut keeps working after every update.
+/// Puts "Castaways Recompiled" on the user's desktop. It starts this launcher with `--play`: a
+/// quick look for an update, then straight into the game (the window only opens when there is an
+/// update). The launcher replaces itself in place, so the shortcut survives updates.
 pub fn create_desktop_shortcut(layout: &Layout) -> Result<()> {
-    let exe = layout.game_exe();
-    if !exe.is_file() {
+    if !layout.game_exe().is_file() {
         return Err("The game is not installed yet.".into());
     }
-    // WScript.Shell writes the .lnk; the paths go in through the environment, so spaces and
+    let launcher = std::env::current_exe().map_err(|e| e.to_string())?;
+    let folder = launcher.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut arguments = format!("--play --home \"{}\"", layout.home.display());
+    if layout.portable {
+        arguments.push_str(" --portable");
+    }
+    // WScript.Shell writes the .lnk; the values go in through the environment, so spaces and
     // quotes in them need no escaping. GetFolderPath follows a Desktop moved into OneDrive.
-    const SCRIPT: &str = "$d = [Environment]::GetFolderPath('Desktop');         $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Castaways Recompiled.lnk'));         $s.TargetPath = $env:CASTAWAYS_GAME_EXE; $s.WorkingDirectory = $env:CASTAWAYS_GAME_DIR;         $s.IconLocation = $env:CASTAWAYS_GAME_EXE + ',0'; $s.Save()";
+    const SCRIPT: &str = "$d = [Environment]::GetFolderPath('Desktop'); \
+        $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Castaways Recompiled.lnk')); \
+        $s.TargetPath = $env:CASTAWAYS_LAUNCHER; $s.Arguments = $env:CASTAWAYS_ARGUMENTS; \
+        $s.WorkingDirectory = $env:CASTAWAYS_FOLDER; $s.IconLocation = $env:CASTAWAYS_LAUNCHER + ',0'; \
+        $s.Description = 'Castaways Recompiled'; $s.Save()";
     let mut command = Command::new("powershell");
     command
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT])
-        .env("CASTAWAYS_GAME_EXE", &exe)
-        .env("CASTAWAYS_GAME_DIR", layout.game());
+        .env("CASTAWAYS_LAUNCHER", &launcher)
+        .env("CASTAWAYS_ARGUMENTS", &arguments)
+        .env("CASTAWAYS_FOLDER", &folder);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -44,6 +44,23 @@ to download or parse.
 It needs Rust (`rustup`; `rust-toolchain.toml` selects the `x86_64-pc-windows-gnullvm` toolchain)
 and the repository's `toolchain\llvm-mingw`, which links the launcher just as it builds the game.
 
+## Releases and updates
+
+`.elease.ps1` builds a release into `Launcher\dist<version>\` (the version is the one in
+`Cargo.toml`): the source package (the repository at HEAD plus the prebuilt translator), the
+launcher with that package's SHA-256 pinned in, and `SHA256SUMS.txt`. Publish the three files as
+GitHub release `v<version>`; the release notes are what players see in the update card.
+
+A released launcher builds from its own source package, downloaded into `<data>\source\` and
+verified against the pinned hash; only files whose content changed are rewritten, so the build
+after an update recompiles only what changed. On every start it looks for a newer release. Its
+"Update" button downloads the new launcher, checks it against `SHA256SUMS.txt`, swaps it in
+(the old one is renamed and deleted on the next start) and restarts it, and the new launcher
+rebuilds the game. The desktop shortcut starts the launcher with `--play`: up to date, it opens
+the game directly; otherwise it shows the update.
+
+`CASTAWAYS_RELEASES` and `CASTAWAYS_RELEASES_API` point it at another server, for testing an update.
+
 ## Command line
 
 The same code runs without the window, for tests and scripts:
@@ -55,6 +72,9 @@ CastawaysLauncher --home DIR fetch [NAME...]
 CastawaysLauncher extract IMAGE DIR
 CastawaysLauncher --home DIR --portable --dev-toolchain install IMAGE
 CastawaysLauncher play
+CastawaysLauncher check-update
+CastawaysLauncher --home DIR update
+CastawaysLauncher --home DIR fetch-source
 ```
 
 `--dev-toolchain` uses the checkout's `toolchain\llvm-mingw`, `Dependencies\` and the CMake on

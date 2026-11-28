@@ -11,7 +11,7 @@ use crate::manifest::Entry;
 use crate::util::{self, CANCELLED, Result, check_cancel};
 
 /// Marker written into an unpacked entry; holds the archive's SHA-256.
-const PIN_MARKER: &str = ".castaways-pin";
+pub const PIN_MARKER: &str = ".castaways-pin";
 const ATTEMPTS: u32 = 4;
 
 fn agent() -> ureq::Agent {

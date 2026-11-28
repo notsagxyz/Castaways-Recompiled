@@ -153,6 +153,51 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     fs::rename(&temporary, path).map_err(|e| format!("Cannot replace {}: {e}", path.display()))
 }
 
+/// Makes `to` hold exactly the files of `from`: copies the files that are new or whose bytes
+/// differ, deletes the ones `from` no longer has, and leaves identical files (and their
+/// timestamps) alone. `skip` (a file name) is neither copied nor deleted. Returns how many files
+/// were written or deleted.
+pub fn sync_tree(from: &Path, to: &Path, skip: &str) -> Result<usize> {
+    fs::create_dir_all(to).map_err(|e| format!("Cannot create {}: {e}", to.display()))?;
+    let mut changed = 0;
+    let mut wanted = std::collections::HashSet::new();
+    for entry in fs::read_dir(from).map_err(|e| format!("Cannot list {}: {e}", from.display()))?.flatten() {
+        let name = entry.file_name();
+        if name == skip {
+            continue;
+        }
+        wanted.insert(name.clone());
+        let source = entry.path();
+        let target = to.join(&name);
+        if source.is_dir() {
+            if target.exists() && !target.is_dir() {
+                remove_path(&target).map_err(|e| e.to_string())?;
+            }
+            changed += sync_tree(&source, &target, skip)?;
+            continue;
+        }
+        if target.is_dir() {
+            remove_path(&target).map_err(|e| e.to_string())?;
+        }
+        let same = match (fs::metadata(&source), fs::metadata(&target)) {
+            (Ok(a), Ok(b)) if a.len() == b.len() => fs::read(&source).ok().zip(fs::read(&target).ok()).is_some_and(|(x, y)| x == y),
+            _ => false,
+        };
+        if !same {
+            fs::copy(&source, &target).map_err(|e| format!("Cannot copy {}: {e}", source.display()))?;
+            changed += 1;
+        }
+    }
+    for entry in fs::read_dir(to).map_err(|e| format!("Cannot list {}: {e}", to.display()))?.flatten() {
+        let name = entry.file_name();
+        if name != skip && !wanted.contains(&name) {
+            remove_path(&entry.path()).map_err(|e| format!("Cannot delete {}: {e}", entry.path().display()))?;
+            changed += 1;
+        }
+    }
+    Ok(changed)
+}
+
 /// Recursively copies a directory tree.
 pub fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     fs::create_dir_all(to).map_err(|e| format!("Cannot create {}: {e}", to.display()))?;

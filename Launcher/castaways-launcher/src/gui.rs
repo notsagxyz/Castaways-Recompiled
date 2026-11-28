@@ -19,6 +19,7 @@ use crate::i18n::{self, tr};
 use crate::layout::Layout;
 use crate::pc::{self, PcReport, Status};
 use crate::pipeline::{self, Outcome, Progress, Shared, Stage};
+use crate::release::{self, Release};
 use crate::state::State;
 use crate::{download, manifest, util};
 
@@ -51,9 +52,20 @@ const DISC_EXTENSIONS: [&str; 7] = ["iso", "wbfs", "rvz", "wia", "ciso", "gcz", 
 
 pub struct Config {
     pub layout: Layout,
-    pub workspace: Option<PathBuf>,
+    /// The source tree, and the release package that fills it (None for a checkout).
+    pub workspace: Option<(PathBuf, Option<crate::manifest::Entry>)>,
     pub dev_toolchain: bool,
     pub image: Option<PathBuf>,
+    /// A newer release already found (by --play), so the window does not ask GitHub again.
+    pub update: Option<Release>,
+    /// Started by the previous launcher right after it replaced itself.
+    pub updated: bool,
+}
+
+/// The launcher replacing itself with a newer release.
+struct SelfUpdate {
+    bytes: Arc<Mutex<(u64, Option<u64>)>>,
+    result: mpsc::Receiver<util::Result<PathBuf>>,
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -83,6 +95,12 @@ pub struct App {
     message: Option<String>,
     show_full_log: bool,
     shortcut_made: bool,
+    /// A newer release, once the background check has found one.
+    update: Option<Release>,
+    update_check: Option<mpsc::Receiver<Option<Release>>>,
+    self_update: Option<SelfUpdate>,
+    /// Rebuild the game as soon as the disc image checks out (after a launcher update).
+    auto_build: bool,
     sea: Option<Arc<SeaBackground>>,
 }
 
@@ -498,6 +516,10 @@ impl App {
             message: None,
             show_full_log: false,
             shortcut_made: false,
+            update: None,
+            update_check: None,
+            self_update: None,
+            auto_build: false,
             state,
             cfg,
             sea,
@@ -505,7 +527,105 @@ impl App {
         if let Some(image) = app.cfg.image.clone().or_else(|| app.state.image.clone().filter(|p| p.is_file())) {
             app.choose_image(image);
         }
+        app.update = app.cfg.update.take();
+        if app.update.is_none() {
+            let (sender, receiver) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = sender.send(release::check(Duration::from_secs(10)));
+            });
+            app.update_check = Some(receiver);
+        }
+        app.auto_build = app.cfg.updated && installed && app.needs_rebuild() && app.image.is_some();
         app
+    }
+
+    /// The installed game was built by another version of the launcher: the code has changed.
+    fn needs_rebuild(&self) -> bool {
+        self.cfg.workspace.as_ref().is_some_and(|(_, source)| source.is_some())
+            && self.cfg.layout.game_exe().is_file()
+            && self.state.built_version.as_deref() != Some(release::VERSION)
+    }
+
+    fn start_self_update(&mut self, ctx: &egui::Context) {
+        let Some(release) = self.update.clone() else { return };
+        let bytes = Arc::new(Mutex::new((0u64, None)));
+        let (sender, receiver) = mpsc::channel();
+        let (thread_bytes, layout, repaint) = (bytes.clone(), self.cfg.layout.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let never = AtomicBool::new(false);
+            let result = release::install_launcher(
+                &release,
+                &layout,
+                |done, total| {
+                    if let Ok(mut b) = thread_bytes.lock() {
+                        *b = (done, total);
+                    }
+                    repaint.request_repaint();
+                },
+                &never,
+            );
+            let _ = sender.send(result);
+            repaint.request_repaint();
+        });
+        self.self_update = Some(SelfUpdate { bytes, result: receiver });
+    }
+
+    /// The "new version" card: release notes and the button that updates the launcher, after
+    /// which the new launcher rebuilds the game with the new code.
+    fn update_card(&mut self, ui: &mut egui::Ui) {
+        if let Some(job) = &self.self_update {
+            match job.result.try_recv() {
+                Ok(Ok(exe)) => match release::restart(&exe) {
+                    Ok(()) => std::process::exit(0),
+                    Err(e) => {
+                        self.message = Some(e);
+                        self.self_update = None;
+                    }
+                },
+                Ok(Err(e)) => {
+                    self.message = Some(e);
+                    self.self_update = None;
+                }
+                Err(_) => {}
+            }
+        }
+        let Some(release) = self.update.clone() else { return };
+        card(ui, |ui| {
+            ui.label(
+                RichText::new(format!("{} {}", tr("New version available:", "Hay una versión nueva:"), release.tag_name))
+                    .font(bold(17.0))
+                    .color(LEAF_DARK),
+            );
+            let notes = release.notes(8);
+            if !notes.is_empty() {
+                ui.add_space(4.0);
+                ui.label(soft(notes));
+            }
+            ui.add_space(8.0);
+            if let Some(job) = &self.self_update {
+                let (done, total) = job.bytes.lock().map(|b| *b).unwrap_or((0, None));
+                let label = tr("Downloading the new launcher…", "Descargando el launcher nuevo…");
+                let text = match total {
+                    Some(total) => format!("{label} {} / {}", util::human_bytes(done), util::human_bytes(total)),
+                    None => label.to_string(),
+                };
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(text);
+                });
+            } else if primary(ui, true, tr("Update", "Actualizar")) {
+                let ctx = ui.ctx().clone();
+                self.start_self_update(&ctx);
+            }
+            ui.label(
+                soft(tr(
+                    "The launcher updates itself, then rebuilds the game with only what changed.",
+                    "El launcher se actualiza solo y después rearma el juego con solo lo que cambió.",
+                ))
+                .small(),
+            );
+        });
+        ui.add_space(12.0);
     }
 
     fn choose_image(&mut self, path: PathBuf) {
@@ -524,7 +644,7 @@ impl App {
     }
 
     fn start_install(&mut self, ctx: &egui::Context) {
-        let Some(workspace) = self.cfg.workspace.clone() else {
+        let Some((workspace, source)) = self.cfg.workspace.clone() else {
             self.message = Some(
                 tr("The game's source package was not found next to the launcher.", "No se encontró el paquete del código del juego junto al launcher.").into(),
             );
@@ -536,6 +656,7 @@ impl App {
         let options = pipeline::Options {
             layout: self.cfg.layout.clone(),
             workspace,
+            source,
             image,
             dev_toolchain: self.cfg.dev_toolchain,
             jobs: pc.jobs,
@@ -591,6 +712,33 @@ impl App {
         heading(ui, tr("Ready to play", "Listo para jugar"));
         ui.label(tr("The game is installed on this PC.", "El juego está instalado en esta PC."));
         ui.add_space(12.0);
+        self.update_card(ui);
+        if self.update.is_none() && self.needs_rebuild() {
+            card(ui, |ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "{} {}",
+                        tr("The launcher was updated to version", "El launcher se actualizó a la versión"),
+                        release::VERSION
+                    ))
+                    .font(bold(16.0)),
+                );
+                ui.label(tr(
+                    "Rebuild the game to get the fixes; only what changed is compiled again.",
+                    "Rearmá el juego para tener los arreglos; solo se vuelve a compilar lo que cambió.",
+                ));
+                ui.add_space(6.0);
+                if primary(ui, true, tr("Update the game", "Actualizar el juego")) {
+                    if self.disc_report().is_some_and(DiscReport::is_supported) {
+                        let ctx = ui.ctx().clone();
+                        self.start_install(&ctx);
+                    } else {
+                        self.screen = Screen::Disc;
+                    }
+                }
+            });
+            ui.add_space(12.0);
+        }
         card(ui, |ui| {
             if let Some(image) = &self.state.image {
                 ui.label(format!("{} {}", tr("Built from:", "Armado a partir de:"), image.display()));
@@ -630,7 +778,7 @@ impl App {
             ui.label(soft(tr("A shortcut is on your desktop.", "Hay un acceso directo en tu escritorio.")));
         } else if ui
             .button(tr("Create a desktop shortcut", "Crear acceso directo en el escritorio"))
-            .on_hover_text(tr("Starts the game directly, without the launcher.", "Abre el juego directamente, sin el launcher."))
+            .on_hover_text(tr("Checks for updates, then opens the game.", "Busca actualizaciones y después abre el juego."))
             .clicked()
         {
             match pipeline::create_desktop_shortcut(&self.cfg.layout) {
@@ -641,6 +789,7 @@ impl App {
     }
 
     fn disc_screen(&mut self, ui: &mut egui::Ui) {
+        self.update_card(ui);
         heading(ui, tr("Your disc", "Tu disco"));
         ui.label(tr(
             "Castaways Recompiled builds the game on this PC from a dump of your own disc. Nothing from the game is downloaded or shared.",
@@ -1027,6 +1176,19 @@ impl eframe::App for App {
                 }
                 Err(mpsc::TryRecvError::Empty) => ui.ctx().request_repaint_after(Duration::from_millis(100)),
                 Err(mpsc::TryRecvError::Disconnected) => self.inspecting = None,
+            }
+        }
+        if let Some(receiver) = &self.update_check
+            && let Ok(found) = receiver.try_recv()
+        {
+            self.update = found;
+            self.update_check = None;
+        }
+        if self.auto_build && self.inspecting.is_none() && self.job.is_none() {
+            self.auto_build = false;
+            if self.disc_report().is_some_and(DiscReport::is_supported) {
+                let ctx = ui.ctx().clone();
+                self.start_install(&ctx);
             }
         }
         let dropped: Vec<PathBuf> = ui.ctx().input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());

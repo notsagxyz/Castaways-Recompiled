@@ -16,6 +16,10 @@ pub struct State {
     /// The disc image the installed game was built from.
     pub image: Option<PathBuf>,
     pub installed_at: Option<u64>,
+    /// The launcher version the installed game was built with (None: built before versions were
+    /// recorded, or from a development checkout).
+    #[serde(default)]
+    pub built_version: Option<String>,
 }
 
 impl State {

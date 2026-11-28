@@ -1,34 +1,22 @@
-/generated/
-/Assets/
-/assets/
-/PulsarPacks/
+# Anything from the game: never commit it
 *.dol
 *.rel
-*.szs
 *.arc
-*.brres
-*.thp
-*.bmg
-*.brsar
-*.breff
-*.u8
-*.carc
 *.iso
 *.rvz
 *.wbfs
-*.nkit
+*.wia
 *.ciso
+*.gcz
+*.nkit
 *.gcm
 *.wad
-Code.pul
+/generated/
 
 # Build output
 /build/
 /build-*/
-/native-build/
-/native-build-macos/
-/local-products/
-/dist/
+/native-build*/
 /out/
 [Bb]in/
 [Oo]bj/
@@ -38,53 +26,35 @@ Code.pul
 *.lib
 *.pdb
 *.ilk
-*.map
 CMakeCache.txt
 CMakeFiles/
-cmake-build-*/
+*.exe
+*.profraw
+*.profdata
+/pgo/
 
+# Local toolchain and dependencies
+/toolchain/
+/Dependencies/
+
+# Launcher releases
+/Launcher/dist/
 
 # .NET
-/translator/TestResults/
 **/TestResults/
 *.user
 *.suo
-*.userprefs
-project.lock.json
-.packages/
 
-# Launcher artifacts
-/Launcher/artifacts/
-/Launcher/dist/
-/Launcher/WiiCompiled-Setup.exe
-*.exe
-*.msi
-
-
-# Local tooling and editors
+# Editors and logs
 /.vs/
 /.vscode/
 /.idea/
-/tools/
-/TEMP/
-/tmp/
-/test_output/
 *.log
-output.txt
 
-# Operating System
-.DS_Store
-
-# Castaway port: local toolchain, vendored dependencies, build trees and profiles
-/toolchain/
-/Dependencies/
-/native-build*/
-/pgo/
-*.profraw
-*.profdata
 # Runtime data (normally under %LOCALAPPDATA%, but never commit a stray copy)
 /Cache/
 /Logs/
 /NAND/
 texture_dumps/
 texture_replacements/
+.DS_Store
