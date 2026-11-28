@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/banner.png" alt="Castaways Recompiled" width="100%"></p>
+
 # Castaways Recompiled
 
 A native PC port of *The Sims 2: Castaway* (Wii, PAL), made with static recompilation.
