@@ -46,7 +46,7 @@ and the repository's `toolchain\llvm-mingw`, which links the launcher just as it
 
 ## Releases and updates
 
-`.elease.ps1` builds a release into `Launcher\dist<version>\` (the version is the one in
+`.\release.ps1` builds a release into `Launcher\dist\v<version>\` (the version is the one in
 `Cargo.toml`): the source package (the repository at HEAD plus the prebuilt translator), the
 launcher with that package's SHA-256 pinned in, and `SHA256SUMS.txt`. Publish the three files as
 GitHub release `v<version>`; the release notes are what players see in the update card.
