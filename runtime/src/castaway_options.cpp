@@ -254,7 +254,7 @@ void DrawControlsPage(float scale, const ImVec2& size) {
 void DrawPanel() {
     const ImGuiIO& io = ImGui::GetIO();
     const float scale = std::clamp(io.DisplaySize.y / 1080.0f, 0.5f, 3.0f);
-    const ImVec2 size(1000.0f * scale, 940.0f * scale);
+    const ImVec2 size(1000.0f * scale, 1010.0f * scale);
     const ImVec2 pos((io.DisplaySize.x - size.x) * 0.5f, (io.DisplaySize.y - size.y) * 0.5f);
 
     ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
@@ -380,6 +380,17 @@ void DrawPanel() {
                 const std::string label = std::to_string(volume) + "%";
                 if (const int d = ChoiceRow("volume", Text("Volume", "Volumen"), label.c_str(), scale)) {
                     settings_overlay::SetAudioVolumePercent((volume / 10 + d) * 10);
+                }
+            }
+
+            // Control scheme. PC: free mouse camera, no key on Nunchuk Z. Original: the game's own
+            // camera and Nunchuk Z on the Z key. Switching puts that scheme's default keys back.
+            {
+                const bool original = RuntimeConfigFile::OriginalControls();
+                if (ChoiceRow("scheme", Text("Controls", "Controles"),
+                              original ? Text("Original", "Originales") : Text("PC", "PC"), scale)) {
+                    KeyboardBindings::SetOriginalScheme(!original);
+                    CastawayCamera::SetEnabled(original);  // PC turns the free camera back on
                 }
             }
 

@@ -1,7 +1,8 @@
 // Keyboard keys for the emulated Wii Remote + Nunchuk and the PC camera.
 //
 // Each action has up to two keys, saved in Config.toml [keyboard] as SDL scancode names, e.g.
-// `a = "Return,Space"`. An action missing from the file keeps its default keys. The mouse is not
+// `a = "Return,Space"`. An action missing from the file keeps its default keys. Two schemes: PC
+// (default) leaves Nunchuk Z without a key, since it repeats the click; Original puts it on Z. The mouse is not
 // configurable here: left button = A, back button = B, right button = camera.
 
 #include "keyboard_bindings.h"
@@ -35,7 +36,7 @@ constexpr std::array<ActionInfo, kActionCount> kActions = {{
     {"left", "D-pad left", "Cruceta izquierda", {SDL_SCANCODE_LEFT, SDL_SCANCODE_UNKNOWN}},
     {"right", "D-pad right", "Cruceta derecha", {SDL_SCANCODE_RIGHT, SDL_SCANCODE_UNKNOWN}},
     {"c", "Nunchuk C", "Nunchuk C", {SDL_SCANCODE_C, SDL_SCANCODE_UNKNOWN}},
-    {"z", "Nunchuk Z", "Nunchuk Z", {SDL_SCANCODE_Z, SDL_SCANCODE_UNKNOWN}},
+    {"z", "Nunchuk Z", "Nunchuk Z", {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN}},
     {"stick_up", "Walk forward", "Caminar adelante", {SDL_SCANCODE_W, SDL_SCANCODE_UNKNOWN}},
     {"stick_down", "Walk back", "Caminar atrás", {SDL_SCANCODE_S, SDL_SCANCODE_UNKNOWN}},
     {"stick_left", "Walk left", "Caminar izquierda", {SDL_SCANCODE_A, SDL_SCANCODE_UNKNOWN}},
@@ -43,6 +44,14 @@ constexpr std::array<ActionInfo, kActionCount> kActions = {{
     {"camera_left", "Rotate camera left", "Girar cámara a la izquierda", {SDL_SCANCODE_Q, SDL_SCANCODE_UNKNOWN}},
     {"camera_right", "Rotate camera right", "Girar cámara a la derecha", {SDL_SCANCODE_E, SDL_SCANCODE_UNKNOWN}},
 }};
+
+// The default keys of an action in the current scheme.
+std::array<SDL_Scancode, kKeysPerAction> Defaults(size_t action) {
+    if (action == static_cast<size_t>(Action::Z) && RuntimeConfigFile::OriginalControls()) {
+        return {SDL_SCANCODE_Z, SDL_SCANCODE_UNKNOWN};
+    }
+    return kActions[action].defaults;
+}
 
 std::mutex g_mutex;
 bool g_loaded = false;
@@ -86,7 +95,7 @@ void LoadLocked() {
     }
     for (size_t i = 0; i < kActionCount; ++i) {
         const auto saved = RuntimeConfigFile::KeyboardBinding(kActions[i].configKey);
-        g_keys[i] = saved ? Parse(*saved) : kActions[i].defaults;
+        g_keys[i] = saved ? Parse(*saved) : Defaults(i);
     }
     g_loaded = true;
 }
@@ -130,8 +139,13 @@ void ResetToDefaults() noexcept {
     std::lock_guard lock(g_mutex);
     LoadLocked();
     for (size_t i = 0; i < kActionCount; ++i) {
-        g_keys[i] = kActions[i].defaults;
+        g_keys[i] = Defaults(i);
         RuntimeConfigFile::SetKeyboardBinding(kActions[i].configKey, Format(g_keys[i]));
     }
+}
+
+void SetOriginalScheme(bool original) noexcept {
+    RuntimeConfigFile::SetOriginalControls(original);
+    ResetToDefaults();
 }
 } // namespace KeyboardBindings

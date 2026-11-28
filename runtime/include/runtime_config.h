@@ -83,6 +83,7 @@ struct RuntimeUserConfig {
     std::optional<bool> mouseCamera;
     std::optional<int32_t> cameraSpeed;
     std::optional<bool> cameraInvertY;
+    std::optional<bool> originalControls;
     std::map<std::string, std::string> controllerExpressions;
     // [keyboard]: action name -> comma-separated SDL scancode names (keyboard_bindings.cpp).
     std::map<std::string, std::string> keyboardBindings;
@@ -414,6 +415,7 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     config.mouseCamera = FindConfigValue<bool>(document, "controller", "mouse_camera");
     config.cameraSpeed = FindConfigInt(document, "controller", "camera_speed");
     config.cameraInvertY = FindConfigValue<bool>(document, "controller", "camera_invert_y");
+    config.originalControls = FindConfigValue<bool>(document, "controller", "original_controls");
 
     if (const auto* section = document.contains("controller") ? &document.at("controller") : nullptr;
         section != nullptr && section->is_table()) {
@@ -722,6 +724,16 @@ inline bool SetCameraSpeed(int32_t value) {
 
 inline bool CameraInvertY(bool fallback = false) {
     return Get().cameraInvertY.value_or(fallback);
+}
+
+// Control scheme: false = PC (default), true = the game's original controls.
+inline bool OriginalControls(bool fallback = false) {
+    return Get().originalControls.value_or(fallback);
+}
+
+inline bool SetOriginalControls(bool value) {
+    Mutable().originalControls = value;
+    return WriteSetting("controller", "original_controls", value ? "true" : "false");
 }
 
 inline bool SetCameraInvertY(bool value) {

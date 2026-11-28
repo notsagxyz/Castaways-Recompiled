@@ -26,5 +26,8 @@ std::array<SDL_Scancode, kKeysPerAction> Keys(Action action) noexcept;
 bool Held(const bool* keys, Action action) noexcept;
 // Binds `key` to slot `slot` (SDL_SCANCODE_UNKNOWN clears it) and saves it.
 void SetKey(Action action, size_t slot, SDL_Scancode key) noexcept;
+// Default keys of the current scheme (RuntimeConfigFile::OriginalControls).
 void ResetToDefaults() noexcept;
+// Switches the scheme and puts its default keys back.
+void SetOriginalScheme(bool original) noexcept;
 } // namespace KeyboardBindings
