@@ -88,7 +88,8 @@ with the log from `%LOCALAPPDATA%\CastawaysRecompiled\Logs`.
 - **[Dolphin](https://github.com/dolphin-emu/dolphin)**: the reference for Wii hardware and IOS
   behaviour, and the source of the free DSP coefficient ROM and WiiConnect24 bootstrap files.
 - **[HaydnTrigg/Castaway](https://github.com/HaydnTrigg/Castaway)**: the decompilation whose
-  symbol map names the game's functions and variables.
+  symbol map names the game's functions and variables 💗
+
 
 Third-party components and their licenses are listed in [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
