@@ -95,9 +95,6 @@ void main() {
             // A shine of water left on the sand just behind the wave.
             float film = smoothstep(1.2, 0.0, shore - p.y) * 0.35;
             color = mix(color, vec3(0.80, 0.88, 0.90), film);
-            // Lace of foam the wave leaves behind.
-            float lace = smoothstep(0.55, 0.75, noise(p * vec2(1.3, 3.0) + vec2(0.0, t * 0.2)));
-            color = mix(color, vec3(1.0), lace * smoothstep(0.9, 0.0, shore - p.y) * 0.6);
         } else {
             // The water of the first version (turquoise with bright light ripples), now laid on
             // the ground plane so the ripples shrink towards the horizon.
