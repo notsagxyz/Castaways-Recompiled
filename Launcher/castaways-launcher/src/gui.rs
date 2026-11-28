@@ -490,6 +490,7 @@ fn check_name(name: &str) -> &str {
         "Processor" => tr("Processor", "Procesador"),
         "Memory" => tr("Memory", "Memoria"),
         "Disk space" => tr("Disk space", "Espacio en disco"),
+        ".NET" => ".NET",
         other => other,
     }
 }
@@ -1031,6 +1032,10 @@ impl App {
             ui.add_space(6.0);
             if primary(ui, can_build, tr("Continue", "Continuar")) {
                 self.screen = Screen::Notice;
+            }
+            if !can_build && ui.button(tr("Check again", "Volver a comprobar")).clicked() {
+                let bytes = self.disc_report().map_or(0, |r| r.data_bytes);
+                self.pc = Some(pc::probe(&self.cfg.layout.home, bytes));
             }
         });
     }

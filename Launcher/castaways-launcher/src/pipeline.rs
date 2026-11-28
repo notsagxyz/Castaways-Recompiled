@@ -186,7 +186,7 @@ fn tools(opts: &Options) -> Tools {
     }
 }
 
-fn dotnet() -> Result<PathBuf> {
+pub fn dotnet() -> Result<PathBuf> {
     if let Some(path) = util::find_on_path("dotnet") {
         return Ok(path);
     }

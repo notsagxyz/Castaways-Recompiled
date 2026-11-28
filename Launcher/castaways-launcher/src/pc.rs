@@ -101,10 +101,44 @@ pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
         detail: "Direct3D 12 or Vulkan; the game picks one when it starts".into(),
     });
 
+    checks.push(dotnet_check());
+
     let by_memory = (ram_bytes.saturating_sub(RESERVED_RAM) / BYTES_PER_JOB).max(1) as usize;
     let jobs = cores.min(by_memory).max(1);
     let translated_jobs = (jobs * 3 / 4).max(1);
     PcReport { checks, jobs, translated_jobs }
+}
+
+/// The translator is a .NET 8 program (run with roll-forward, so 8 or newer). Checked here so a
+/// missing runtime shows up before the downloads, not halfway through the build.
+fn dotnet_check() -> Check {
+    const NAME: &str = ".NET";
+    let missing = || Check {
+        name: NAME,
+        status: Status::Fail,
+        detail: "The .NET Runtime 8 (or newer) is needed to translate the game: install it from dotnet.microsoft.com/download, then check again".into(),
+    };
+    let Ok(dotnet) = crate::pipeline::dotnet() else { return missing() };
+    let mut command = std::process::Command::new(dotnet);
+    command.arg("--list-runtimes");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let Ok(output) = command.output() else { return missing() };
+    // Lines look like "Microsoft.NETCore.App 8.0.11 [C:\Program Files\dotnet\shared\...]".
+    let newest = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| line.strip_prefix("Microsoft.NETCore.App "))
+        .filter_map(|rest| rest.split_whitespace().next().map(str::to_owned))
+        .filter(|version| version.split('.').next().and_then(|m| m.parse::<u32>().ok()).is_some_and(|m| m >= 8))
+        .last();
+    match newest {
+        Some(version) => Check { name: NAME, status: Status::Ok, detail: format!(".NET Runtime {version}") },
+        None => missing(),
+    }
 }
 
 /// Rough first-build time. Measured 2026-11-28: the whole install (extract, translate, configure,

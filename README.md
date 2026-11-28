@@ -22,10 +22,18 @@ anything that behaves differently from the original game.
 
 ## Getting started
 
-Run the launcher (`CastawaysLauncher.exe`, in `Launcher/castaways-launcher`) and pick your disc
-image. It checks the disc, downloads the build tools, translates and compiles the game on your PC
-(about 25 minutes the first time) and then starts it. Nothing generated from the game ever leaves
-your machine.
+1. Download `CastawaysLauncher.exe` from the
+   [latest release](https://github.com/notsagxyz/Castaways-Recompiled/releases/latest) and put it
+   in a folder of your choice.
+2. Run it and pick your disc image. It checks the disc and your PC, downloads the build tools and
+   this version's code, translates and compiles the game on your PC (about 10 to 25 minutes the
+   first time, depending on the CPU) and starts it. Nothing generated from the game ever leaves
+   your machine.
+3. Optionally, let it put a shortcut on your desktop.
+
+The launcher keeps itself up to date: when a new version is out, an "Update available" button
+appears next to "Support". It updates the launcher and rebuilds the game, recompiling only what
+changed.
 
 ## Features
 
@@ -45,6 +53,9 @@ your machine.
 - Windows 10 or 11, 64-bit
 - A CPU with AVX2 (x86-64-v3: Intel Haswell / AMD Excavator or newer)
 - A GPU with Direct3D 12 or Vulkan support
+- The [.NET Runtime](https://dotnet.microsoft.com/download) 8 or newer (the translator needs it;
+  the launcher checks for it)
+- About 6 GB of free disk space and an internet connection for the first build
 - A disc image of the PAL release, game ID `R42P69` (ISO, WBFS, RVZ and other common formats).
   Other regions and modified executables are not supported.
 
