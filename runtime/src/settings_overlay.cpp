@@ -1149,11 +1149,36 @@ bool IsMouseActivity(const SDL_Event& event) {
     }
 }
 
+// True while the mouse is over the game's picture (16:9 or 4:3, pillarboxed in the middle of the
+// window), where the game draws its own pointer under the mouse.
+bool MouseOverPicture() {
+    SDL_Window* window = SDL_GetMouseFocus();
+    if (window == nullptr) {
+        return false;
+    }
+    int width = 0, height = 0;
+    SDL_GetWindowSize(window, &width, &height);
+    if (width <= 0 || height <= 0) {
+        return false;
+    }
+    float mouseX = 0.0f, mouseY = 0.0f;
+    SDL_GetMouseState(&mouseX, &mouseY);
+    const float pictureAspect = RuntimeConfigFile::WidescreenEnabled(true) ? 16.0f / 9.0f : 4.0f / 3.0f;
+    const float pictureWidth = std::min(static_cast<float>(width), height * pictureAspect);
+    const float pictureLeft = (width - pictureWidth) * 0.5f;
+    return mouseX >= pictureLeft && mouseX < pictureLeft + pictureWidth && mouseY >= 0.0f &&
+           mouseY < static_cast<float>(height);
+}
+
 // Runs on the thread that pumps SDL events (the same one that calls Draw), so
-// the SDL cursor calls are safe here.
+// the SDL cursor calls are safe here. The Windows cursor is hidden over the picture, where the
+// game's pointer stands in for it, unless a panel of ours is open; anywhere, it hides after a
+// few seconds without mouse activity.
 void UpdateCursorAutoHide() {
+    const bool panelOpen = g_topBarVisible || g_exitPromptOpen || CastawayOptions_IsOpen();
     const bool shouldHide =
-        !g_topBarVisible && Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay;
+        !g_topBarVisible &&
+        (Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay || (!panelOpen && MouseOverPicture()));
     if (shouldHide == g_cursorHidden) {
         return;
     }

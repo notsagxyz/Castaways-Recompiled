@@ -195,8 +195,8 @@ void StartKeyCapture(KeyboardBindings::Action action, size_t slot) {
 void DrawControlsPage(float scale, const ImVec2& size) {
     UpdateKeyCapture();
     ImGui::TextColored(kNavy, "%s",
-                       Text("Mouse: left button = A, back button = B, right button + drag = camera, wheel = zoom.",
-                            "Mouse: botón izquierdo = A, botón atrás = B, botón derecho + arrastrar = cámara, rueda = zoom."));
+                       Text("Mouse: left button = A, back button = B, right button + drag = free camera, wheel = distance, middle button = game camera.",
+                            "Mouse: botón izquierdo = A, botón atrás = B, botón derecho + arrastrar = cámara libre, rueda = distancia, botón del medio = cámara del juego."));
     ImGui::TextColored(kNavy, "%s",
                        Text("Click a key to change it: Delete clears it, Escape cancels.",
                             "Hacé clic en una tecla para cambiarla: Supr la borra, Esc cancela."));

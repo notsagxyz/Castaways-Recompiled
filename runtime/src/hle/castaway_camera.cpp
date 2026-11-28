@@ -1,17 +1,23 @@
-// Mouse and keyboard camera for The Sims 2: Castaway (PC only, switchable from Options).
+// Free mouse camera for The Sims 2: Castaway (PC only, switchable from Options).
 //
-// The game's camera, ESimsCam, keeps target rotation (+0x710, degrees), zoom (+0x70C) and tilt
-// (+0x714). While the player has the camera (not in cutscenes, the intro or social mode),
-// ESimsCam::Update calls HandleRotation and HandleZoom every frame and then eases the real camera
-// towards those targets with its own smoothing, limits and terrain checks. Both handlers are
-// wrapped here: the game's own handling runs first, then the PC input is added to the same targets.
-//  - Right button held: the cursor is captured; horizontal motion rotates, vertical motion tilts.
-//    The game derives the tilt from the zoom on every zoom change, so the vertical drag is kept as
-//    an offset on top of that tilt, within the game's tilt range.
-//  - Mouse wheel: zoom through the game's ApplyZoom, which also keeps the zoom-derived tilt.
-//  - Q / E (rebindable): rotate at the game's own camera rotation speed (90 degrees per second).
-// Outside those two handlers nothing changes, so the camera stays the game's whenever the game
-// does not hand it to the player. Addresses and offsets are from the decompilation.
+// The game's camera, ESimsCam, works out every frame what it looks at (its target, normally the
+// sim) and where its eye goes, then ESimsCam::SetWinPos (0x8020B69C) hands eye/target/up to the
+// 3D window with E3DWindow::SetLookAt. Picking with the pointer, culling, the room under the
+// camera and the sound listener all follow that window.
+//
+// The free camera orbits the game's own target with its own yaw, pitch and distance, like the
+// free camera of PC ports such as Ship of Harkinian. SetWinPos is wrapped: the game's camera runs
+// as usual (so it keeps following the sim and knows about rooms and terrain), then the view is
+// replaced with the orbit. The game's camera rotation is kept equal to the orbit's yaw, so the
+// sim walks relative to what is on screen.
+//  - Right button held: the cursor is captured; horizontal motion turns around the sim, vertical
+//    motion raises or lowers the camera, from just above the ground to almost straight down.
+//  - Mouse wheel: closer / farther.
+//  - Q / E (rebindable): turn at the game's own camera rotation speed (90 degrees per second).
+//  - Middle button: give the camera back to the game until the next camera input.
+// Any of the first three takes the camera. Cutscenes (the CameraDirector in control) and the
+// camera modes attached to an object keep the game's view while they last.
+// Addresses and offsets are from the decompilation.
 
 #include "castaway_camera.h"
 
@@ -29,31 +35,43 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <mutex>
 
 bool CastawayOptions_IsOpen() noexcept;
 
-extern "C" void func_80207D70(CpuContext* ctx);  // ESimsCam::HandleRotation()
-extern "C" void func_8020807C(CpuContext* ctx);  // ESimsCam::HandleZoom()
-extern "C" void func_80207AC8(CpuContext* ctx);  // ESimsCam::ApplyZoom(float)
+extern "C" void func_8020B69C(CpuContext* ctx);  // ESimsCam::SetWinPos(E3DWindow&)
+extern "C" void func_80283F78(CpuContext* ctx);  // E3DWindow::SetLookAt(eye, target, up)
 
 namespace {
-// ESimsCam fields.
-constexpr uint32_t kCamParams = 0x004;    // SimsCameraParameters*
-constexpr uint32_t kCamMode = 0x6F8;      // CameraMode; mode 3 keeps a fixed tilt
-constexpr uint32_t kCamZoom = 0x70C;
-constexpr uint32_t kCamRotation = 0x710;
-constexpr uint32_t kCamTilt = 0x714;
-// SimsCameraParameters: a second set of limits is used when +0x19C is 1.
+// ESimsCam fields. +0x700 holds the parameters the camera eases towards, +0x720 the ones in use:
+// target (EVec3), zoom (+0xC), rotation (+0x10, degrees about the vertical Z axis), tilt (+0x14).
+constexpr uint32_t kCamParams = 0x004;        // SimsCameraParameters*
+constexpr uint32_t kCamEye = 0x664;           // EVec3
+constexpr uint32_t kCamUp = 0x670;            // EVec3
+constexpr uint32_t kCamGoalRotation = 0x710;  // float
+constexpr uint32_t kCamTarget = 0x720;        // EVec3, the target in use
+constexpr uint32_t kCamRotation = 0x730;      // float, the rotation in use
+constexpr uint32_t kCamFollowMode = 0x73C;    // 0 and 1 follow a target; 2-4 sit on an object
+// SimsCameraParameters: a second set of values is used when +0x19C is 1.
 constexpr uint32_t kParamsVariant = 0x19C;
 constexpr uint32_t kMinZoom[2] = {0x24, 0x44};
 constexpr uint32_t kMaxZoom[2] = {0x28, 0x48};
-constexpr uint32_t kMinTilt[2] = {0x4C, 0x54};
-constexpr uint32_t kMaxTilt[2] = {0x50, 0x58};
-constexpr uint32_t kCameraModeFixedTilt = 3;
+constexpr uint32_t kLookatHeight[2] = {0x9C, 0xA0};
+// The direction the eye sits in at rotation 0 is -(+0xCC - +0xC0), flattened (CalcEyePosition).
+constexpr uint32_t kParamsBaseFrom = 0xC0;
+constexpr uint32_t kParamsBaseTo = 0xCC;
+// _globals+0x1D0 is the CameraDirector; it runs the camera unless its state (+0x2AC) is 0 or 8.
+constexpr uint32_t kCameraDirectorPtr = 0x8049B6C0 + 0x1D0;
+constexpr uint32_t kDirectorState = 0x2AC;
 
+constexpr float kPi = 3.14159265358979f;
 constexpr float kKeyRotationDegreesPerSecond = 90.0f;  // ReadControllerRotation's +-90
-constexpr float kWheelZoomFraction = 0.08f;            // of the zoom range, per wheel notch
+constexpr float kWheelStep = 0.88f;                    // distance factor per wheel notch, forward
+constexpr float kMaxPitch = 85.0f;                     // degrees above the horizontal
+// Below the horizontal the eye may go down to this fraction of the look-at height under the
+// target, which keeps it above the sim's feet.
+constexpr float kLowestEyeFraction = 0.6f;
 // Degrees per mouse pixel for camera speeds 1-5.
 constexpr std::array<float, 5> kDegreesPerPixel = {0.06f, 0.10f, 0.15f, 0.22f, 0.32f};
 
@@ -63,35 +81,83 @@ std::atomic<bool> g_invertY{RuntimeConfigFile::CameraInvertY(false)};
 std::atomic<bool> g_dragging{false};
 SDL_WindowID g_dragWindow = 0;
 
-// Input gathered from SDL events until the camera handlers take it.
+// Input gathered from SDL events until the game thread takes it.
+struct Pending {
+    float x = 0.0f, y = 0.0f, wheel = 0.0f;
+    bool reset = false;
+};
 std::mutex g_pendingMutex;
-float g_pendingX = 0.0f;
-float g_pendingY = 0.0f;
-float g_pendingWheel = 0.0f;
+Pending g_pending;
 
-// Vertical drag, as degrees on top of the tilt the game derives from the zoom (game thread).
-float g_tiltOffset = 0.0f;
+// The orbit (game thread only).
+struct Orbit {
+    bool active = false;
+    uint32_t camera = 0;
+    float yaw = 0.0f;       // degrees, in the game's rotation units
+    float pitch = 0.0f;     // degrees above the horizontal
+    float distance = 0.0f;
+    float writtenRotation = 0.0f;  // what was last written to the game's rotation
+};
+Orbit g_orbit;
 
-struct Limits {
-    float minZoom, maxZoom, minTilt, maxTilt;
+struct Vec3 {
+    float x, y, z;
 };
 
-Limits ReadLimits(uint32_t camera) {
-    const uint32_t params = Memory::Read32(camera + kCamParams);
-    const size_t set = Memory::Read32(params + kParamsVariant) == 1 ? 1 : 0;
-    return {Memory::ReadFloat32(params + kMinZoom[set]), Memory::ReadFloat32(params + kMaxZoom[set]),
-            Memory::ReadFloat32(params + kMinTilt[set]), Memory::ReadFloat32(params + kMaxTilt[set])};
+Vec3 ReadVec(uint32_t address) {
+    return {Memory::ReadFloat32(address), Memory::ReadFloat32(address + 4), Memory::ReadFloat32(address + 8)};
 }
 
-// Takes (and clears) one of the pending inputs.
-float Take(float& pending) {
+void WriteVec(uint32_t address, const Vec3& v) {
+    Memory::WriteFloat32(address, v.x);
+    Memory::WriteFloat32(address + 4, v.y);
+    Memory::WriteFloat32(address + 8, v.z);
+}
+
+float WrapDegrees(float degrees) {
+    degrees = std::fmod(degrees, 360.0f);
+    return degrees < 0.0f ? degrees + 360.0f : degrees;
+}
+
+// -180..180
+float DegreesBetween(float from, float to) {
+    float d = std::fmod(to - from, 360.0f);
+    if (d > 180.0f) d -= 360.0f;
+    if (d < -180.0f) d += 360.0f;
+    return d;
+}
+
+// CASTAWAY_CAMERA_TEST=1 drives the camera by itself (for tests that must not use the mouse):
+// after a few seconds of play it circles the sim, sweeps the height up and down and zooms.
+Pending TestInput() {
+    static const bool enabled = [] {
+        const char* value = std::getenv("CASTAWAY_CAMERA_TEST");
+        return value != nullptr && value[0] == '1';
+    }();
+    static int frame = 0;
+    if (!enabled || ++frame < 600) {
+        return {};
+    }
+    const int t = frame - 600;
+    Pending input;
+    input.x = 4.0f;
+    input.y = (t / 240) % 2 == 0 ? -3.0f : 3.0f;
+    input.wheel = (t % 120) == 0 ? ((t / 480) % 2 == 0 ? 1.0f : -1.0f) : 0.0f;
+    return input;
+}
+
+Pending TakePending() {
     std::lock_guard lock(g_pendingMutex);
-    const float value = pending;
-    pending = 0.0f;
-    return value;
+    Pending taken = g_pending;
+    g_pending = {};
+    const Pending test = TestInput();
+    taken.x += test.x;
+    taken.y += test.y;
+    taken.wheel += test.wheel;
+    return taken;
 }
 
-// Host seconds since the previous rotation update, for the Q/E keys.
+// Host seconds since the previous frame, for the Q/E keys.
 float FrameSeconds() {
     using Clock = std::chrono::steady_clock;
     static Clock::time_point last = Clock::now();
@@ -102,8 +168,7 @@ float FrameSeconds() {
 }
 
 // Q/E rotation for this frame, in degrees.
-float KeyRotation() {
-    const float seconds = FrameSeconds();
+float KeyRotation(float seconds) {
     if (CastawayOptions_IsOpen()) {
         return 0.0f;
     }
@@ -120,6 +185,48 @@ float KeyRotation() {
 float DegreesPerPixel() {
     return kDegreesPerPixel[static_cast<size_t>(std::clamp(g_speed.load(), 1, 5) - 1)];
 }
+
+size_t ParamsSet(uint32_t params) { return Memory::Read32(params + kParamsVariant) == 1 ? 1 : 0; }
+
+bool DirectorInControl() {
+    const uint32_t director = Memory::Read32(kCameraDirectorPtr);
+    if (director == 0) {
+        return false;
+    }
+    const uint32_t state = Memory::Read32(director + kDirectorState);
+    return state != 0 && state != 8;
+}
+
+// Starts the orbit from where the game's camera is now.
+void TakeCamera(uint32_t camera) {
+    const Vec3 eye = ReadVec(camera + kCamEye);
+    const Vec3 target = ReadVec(camera + kCamTarget);
+    const Vec3 d{eye.x - target.x, eye.y - target.y, eye.z - target.z};
+    const float distance = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    g_orbit.active = true;
+    g_orbit.camera = camera;
+    g_orbit.yaw = WrapDegrees(Memory::ReadFloat32(camera + kCamRotation));
+    g_orbit.pitch = distance > 0.0f ? std::asin(std::clamp(d.z / distance, -1.0f, 1.0f)) * 180.0f / kPi : 45.0f;
+    g_orbit.distance = distance > 0.0f ? distance : 10.0f;
+    g_orbit.writtenRotation = Memory::ReadFloat32(camera + kCamGoalRotation);
+}
+
+// Calls E3DWindow::SetLookAt with the three vectors on the guest stack.
+void SetLookAt(CpuContext* ctx, uint32_t window, const Vec3& eye, const Vec3& target, const Vec3& up) {
+    const uint32_t savedSp = ctx->gpr[1];
+    const uint32_t sp = (savedSp - 0x60) & ~0xFu;
+    Memory::Write32(sp, savedSp);  // back chain
+    WriteVec(sp + 0x10, eye);
+    WriteVec(sp + 0x20, target);
+    WriteVec(sp + 0x30, up);
+    ctx->gpr[1] = sp;
+    ctx->gpr[3] = window;
+    ctx->gpr[4] = sp + 0x10;
+    ctx->gpr[5] = sp + 0x20;
+    ctx->gpr[6] = sp + 0x30;
+    func_80283F78(ctx);
+    ctx->gpr[1] = savedSp;
+}
 } // namespace
 
 namespace CastawayCamera {
@@ -135,6 +242,9 @@ void HandleSdlEvent(const SDL_Event& event) noexcept {
                 SDL_SetWindowRelativeMouseMode(window, true);
             }
             g_dragging.store(true);
+        } else if (event.button.button == SDL_BUTTON_MIDDLE) {
+            std::lock_guard lock(g_pendingMutex);
+            g_pending.reset = true;
         }
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -145,14 +255,14 @@ void HandleSdlEvent(const SDL_Event& event) noexcept {
     case SDL_EVENT_MOUSE_MOTION:
         if (g_dragging.load()) {
             std::lock_guard lock(g_pendingMutex);
-            g_pendingX += event.motion.xrel;
-            g_pendingY += event.motion.yrel;
+            g_pending.x += event.motion.xrel;
+            g_pending.y += event.motion.yrel;
         }
         break;
     case SDL_EVENT_MOUSE_WHEEL: {
         const float notches = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
         std::lock_guard lock(g_pendingMutex);
-        g_pendingWheel += notches;
+        g_pending.wheel += notches;
         break;
     }
     case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -179,7 +289,9 @@ void SetEnabled(bool enabled) noexcept {
     g_enabled.store(enabled);
     if (!enabled) {
         StopDragging();
-        g_tiltOffset = 0.0f;
+        std::lock_guard lock(g_pendingMutex);
+        g_pending = {};
+        g_pending.reset = true;
     }
     RuntimeConfigFile::SetMouseCamera(enabled);
 }
@@ -195,67 +307,67 @@ void SetInvertY(bool invert) noexcept {
 }
 } // namespace CastawayCamera
 
-// ESimsCam::HandleRotation (0x80207D70): the game's rotation, then the mouse drag and Q/E.
-// Returns whether the camera rotated, as the original does.
-extern "C" void ESimsCam_HandleRotation_Castaway(CpuContext* ctx)
+// ESimsCam::SetWinPos (0x8020B69C): the game's view, then the orbit in its place.
+extern "C" void ESimsCam_SetWinPos_Castaway(CpuContext* ctx)
 {
     const uint32_t camera = ctx->gpr[3];
-    func_80207D70(ctx);
-    if (!g_enabled.load(std::memory_order_relaxed)) {
-        return;
-    }
-    const float degrees = Take(g_pendingX) * DegreesPerPixel() + KeyRotation();
-    if (degrees == 0.0f) {
-        return;
-    }
-    float rotation = std::fmod(Memory::ReadFloat32(camera + kCamRotation) + degrees, 360.0f);
-    if (rotation < 0.0f) {
-        rotation += 360.0f;
-    }
-    Memory::WriteFloat32(camera + kCamRotation, rotation);
-    ctx->gpr[3] = 1;
-}
-REGISTER_NATIVE_FUNCTION_AS(0x80207D70, ESimsCam_HandleRotation_Castaway, "ESimsCam_HandleRotation_Castaway");
+    const uint32_t window = ctx->gpr[4];
+    const float seconds = FrameSeconds();
+    const Pending input = TakePending();
 
-// ESimsCam::HandleZoom (0x8020807C): the game's zoom, then the wheel and the vertical drag.
-// Returns whether the camera zoomed, as the original does.
-extern "C" void ESimsCam_HandleZoom_Castaway(CpuContext* ctx)
-{
-    const uint32_t camera = ctx->gpr[3];
-    func_8020807C(ctx);
-    if (!g_enabled.load(std::memory_order_relaxed)) {
+    if (input.reset || g_orbit.camera != camera || !g_enabled.load(std::memory_order_relaxed)) {
+        g_orbit.active = false;  // a new camera (another area) starts with the game's view
+    }
+    const bool gameView = DirectorInControl() || Memory::Read32(camera + kCamFollowMode) > 1;
+    const float keys = gameView ? 0.0f : KeyRotation(seconds);
+    const bool wheel = input.wheel != 0.0f && !CastawayOptions_IsOpen();
+    if (!g_orbit.active && !gameView && g_enabled.load(std::memory_order_relaxed) &&
+        (input.x != 0.0f || input.y != 0.0f || wheel || keys != 0.0f)) {
+        TakeCamera(camera);
+    }
+    if (!g_orbit.active || gameView) {
+        func_8020B69C(ctx);
         return;
     }
-    const float y = Take(g_pendingY);
-    const float wheel = Take(g_pendingWheel);
-    const Limits limits = ReadLimits(camera);
-    bool moved = ctx->gpr[3] != 0;
-    if (wheel != 0.0f && !CastawayOptions_IsOpen()) {
-        // ApplyZoom subtracts its argument from the zoom distance: wheel forward moves in.
-        ctx->gpr[3] = camera;
-        ctx->fpr[1].d = wheel * kWheelZoomFraction * (limits.maxZoom - limits.minZoom);
-        func_80207AC8(ctx);
-        moved = true;
+
+    // The game's own rotation input (its controller commands) still turns the orbit.
+    g_orbit.yaw += DegreesBetween(g_orbit.writtenRotation, Memory::ReadFloat32(camera + kCamGoalRotation));
+    g_orbit.yaw = WrapDegrees(g_orbit.yaw + input.x * DegreesPerPixel() + keys);
+    // Moving the mouse up lowers the camera (looks up); "invert" flips it.
+    const float ySign = g_invertY.load() ? -1.0f : 1.0f;
+    g_orbit.pitch += ySign * input.y * DegreesPerPixel();
+    const uint32_t params = Memory::Read32(camera + kCamParams);
+    const size_t set = ParamsSet(params);
+    const float minZoom = Memory::ReadFloat32(params + kMinZoom[set]);
+    const float maxZoom = Memory::ReadFloat32(params + kMaxZoom[set]);
+    if (wheel) {
+        g_orbit.distance *= std::pow(kWheelStep, input.wheel);
     }
-    if (Memory::Read32(camera + kCamMode) != kCameraModeFixedTilt) {
-        const float tiltRange = limits.maxTilt - limits.minTilt;
-        if (y != 0.0f) {
-            // Moving the mouse up lowers the tilt value; "invert" flips it.
-            const float sign = g_invertY.load() ? -1.0f : 1.0f;
-            g_tiltOffset = std::clamp(g_tiltOffset + sign * y * DegreesPerPixel(), -std::fabs(tiltRange),
-                                      std::fabs(tiltRange));
-        }
-        if (g_tiltOffset != 0.0f && limits.maxZoom > limits.minZoom) {
-            // The tilt ApplyZoom derives from the zoom (CalcTiltFromZoom), plus the drag offset.
-            const float zoom = Memory::ReadFloat32(camera + kCamZoom);
-            const float derived =
-                limits.minTilt + (zoom - limits.minZoom) / (limits.maxZoom - limits.minZoom) * tiltRange;
-            const float lo = std::min(limits.minTilt, limits.maxTilt);
-            const float hi = std::max(limits.minTilt, limits.maxTilt);
-            Memory::WriteFloat32(camera + kCamTilt, std::clamp(derived + g_tiltOffset, lo, hi));
-            moved = true;
-        }
-    }
-    ctx->gpr[3] = moved ? 1 : 0;
+    g_orbit.distance = std::clamp(g_orbit.distance, std::max(0.5f * minZoom, 0.5f), std::max(1.25f * maxZoom, 1.0f));
+    const float lookatHeight = std::max(Memory::ReadFloat32(params + kLookatHeight[set]), 0.0f);
+    const float lowest = -std::asin(std::min(kLowestEyeFraction * lookatHeight / g_orbit.distance, 1.0f)) * 180.0f / kPi;
+    g_orbit.pitch = std::clamp(g_orbit.pitch, lowest, kMaxPitch);
+
+    // The game works out its camera with the orbit's rotation, so its target and everything that
+    // depends on the rotation match the view.
+    Memory::WriteFloat32(camera + kCamGoalRotation, g_orbit.yaw);
+    Memory::WriteFloat32(camera + kCamRotation, g_orbit.yaw);
+    g_orbit.writtenRotation = g_orbit.yaw;
+    const uint32_t savedSp = ctx->gpr[1];
+    func_8020B69C(ctx);
+    ctx->gpr[1] = savedSp;
+
+    // Where the eye sits at this rotation (CalcEyePosition: the flattened base direction turned
+    // about Z), then the orbit's pitch and distance.
+    const Vec3 from = ReadVec(params + kParamsBaseFrom);
+    const Vec3 to = ReadVec(params + kParamsBaseTo);
+    const float azimuth = std::atan2(-(to.y - from.y), -(to.x - from.x)) + g_orbit.yaw * kPi / 180.0f;
+    const float pitch = g_orbit.pitch * kPi / 180.0f;
+    const Vec3 target = ReadVec(camera + kCamTarget);
+    const float horizontal = g_orbit.distance * std::cos(pitch);
+    const Vec3 eye{target.x + horizontal * std::cos(azimuth), target.y + horizontal * std::sin(azimuth),
+                   target.z + g_orbit.distance * std::sin(pitch)};
+    WriteVec(camera + kCamEye, eye);
+    SetLookAt(ctx, window, eye, target, ReadVec(camera + kCamUp));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x8020807C, ESimsCam_HandleZoom_Castaway, "ESimsCam_HandleZoom_Castaway");
+REGISTER_NATIVE_FUNCTION_AS(0x8020B69C, ESimsCam_SetWinPos_Castaway, "ESimsCam_SetWinPos_Castaway");
