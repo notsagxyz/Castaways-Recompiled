@@ -5,6 +5,7 @@
 #include "controller_button_names.h"
 #include "controller_mapping_wizard.h"
 #include "input_bindings.h"
+#include "memory.h"
 #include "runtime_config.h"
 #include "runtime_product.h"
 #include "runtime_log.h"
@@ -1170,15 +1171,42 @@ bool MouseOverPicture() {
            mouseY < static_cast<float>(height);
 }
 
+// Whether the game shows its own pointer: CURTarget::SetVisible keeps it in the byte at +0xA4 of
+// the CURTarget singleton (s_SingletonCURTarget at 0x805DBA9C). Screens such as the language
+// screen at boot hide it.
+bool GamePointerVisible() {
+    uint32_t cursor = 0;
+    if (!Memory::TryRead32(0x805DBA9C, cursor) || cursor == 0) {
+        return false;
+    }
+    try {
+        return Memory::Read8(cursor + 0xA4) != 0;
+    } catch (...) {
+        return false;
+    }
+}
+
 // Runs on the thread that pumps SDL events (the same one that calls Draw), so
-// the SDL cursor calls are safe here. The Windows cursor is hidden over the picture, where the
-// game's pointer stands in for it, unless a panel of ours is open; anywhere, it hides after a
+// the SDL cursor calls are safe here. The Windows cursor is hidden over the picture while the
+// game draws its own pointer there, unless a panel of ours is open; anywhere, it hides after a
 // few seconds without mouse activity.
 void UpdateCursorAutoHide() {
     const bool panelOpen = g_topBarVisible || g_exitPromptOpen || CastawayOptions_IsOpen();
+    // The game hides and shows its pointer a few times while screens load; only a state that has
+    // lasted 300 ms counts, so the Windows cursor does not flicker.
+    static bool gamePointer = false;
+    static bool lastSeen = false;
+    static Clock::time_point lastChange = Clock::now();
+    const bool seen = GamePointerVisible();
+    if (seen != lastSeen) {
+        lastSeen = seen;
+        lastChange = Clock::now();
+    } else if (seen != gamePointer && Clock::now() - lastChange >= std::chrono::milliseconds(300)) {
+        gamePointer = seen;
+    }
     const bool shouldHide =
-        !g_topBarVisible &&
-        (Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay || (!panelOpen && MouseOverPicture()));
+        !g_topBarVisible && (Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay ||
+                             (!panelOpen && gamePointer && MouseOverPicture()));
     if (shouldHide == g_cursorHidden) {
         return;
     }
