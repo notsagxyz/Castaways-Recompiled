@@ -96,7 +96,6 @@ struct Orbit {
     float yaw = 0.0f;       // degrees, in the game's rotation units
     float pitch = 0.0f;     // degrees above the horizontal
     float distance = 0.0f;
-    float writtenRotation = 0.0f;  // what was last written to the game's rotation
 };
 Orbit g_orbit;
 
@@ -117,14 +116,6 @@ void WriteVec(uint32_t address, const Vec3& v) {
 float WrapDegrees(float degrees) {
     degrees = std::fmod(degrees, 360.0f);
     return degrees < 0.0f ? degrees + 360.0f : degrees;
-}
-
-// -180..180
-float DegreesBetween(float from, float to) {
-    float d = std::fmod(to - from, 360.0f);
-    if (d > 180.0f) d -= 360.0f;
-    if (d < -180.0f) d += 360.0f;
-    return d;
 }
 
 // CASTAWAY_CAMERA_TEST=1 drives the camera by itself (for tests that must not use the mouse):
@@ -208,7 +199,6 @@ void TakeCamera(uint32_t camera) {
     g_orbit.yaw = WrapDegrees(Memory::ReadFloat32(camera + kCamRotation));
     g_orbit.pitch = distance > 0.0f ? std::asin(std::clamp(d.z / distance, -1.0f, 1.0f)) * 180.0f / kPi : 45.0f;
     g_orbit.distance = distance > 0.0f ? distance : 10.0f;
-    g_orbit.writtenRotation = Memory::ReadFloat32(camera + kCamGoalRotation);
 }
 
 // Calls E3DWindow::SetLookAt with the three vectors on the guest stack.
@@ -330,11 +320,11 @@ extern "C" void ESimsCam_SetWinPos_Castaway(CpuContext* ctx)
         return;
     }
 
-    // The game's own rotation input (its controller commands) still turns the orbit.
-    g_orbit.yaw += DegreesBetween(g_orbit.writtenRotation, Memory::ReadFloat32(camera + kCamGoalRotation));
+    // Only the player turns the orbit: the game's own turns (it swings the camera behind the sim
+    // while walking sideways) are overwritten below.
     g_orbit.yaw = WrapDegrees(g_orbit.yaw + input.x * DegreesPerPixel() + keys);
-    // Moving the mouse up lowers the camera (looks up); "invert" flips it.
-    const float ySign = g_invertY.load() ? -1.0f : 1.0f;
+    // Moving the mouse down lowers the camera, up raises it; "invert" flips it.
+    const float ySign = g_invertY.load() ? 1.0f : -1.0f;
     g_orbit.pitch += ySign * input.y * DegreesPerPixel();
     const uint32_t params = Memory::Read32(camera + kCamParams);
     const size_t set = ParamsSet(params);
@@ -352,7 +342,6 @@ extern "C" void ESimsCam_SetWinPos_Castaway(CpuContext* ctx)
     // depends on the rotation match the view.
     Memory::WriteFloat32(camera + kCamGoalRotation, g_orbit.yaw);
     Memory::WriteFloat32(camera + kCamRotation, g_orbit.yaw);
-    g_orbit.writtenRotation = g_orbit.yaw;
     const uint32_t savedSp = ctx->gpr[1];
     func_8020B69C(ctx);
     ctx->gpr[1] = savedSp;
