@@ -12,7 +12,7 @@
 # -Settle is the island time before the last 25 s of each run; perf_compare.py needs at least 60 s
 # of island in total, so 40 is the shortest useful value.
 param([string]$Batch = 'batch', [string[]]$Configs = @('base=native-build-base'), [int]$Rounds = 3,
-      [switch]$Pgo, [int]$SoakMinutes = 0, [int]$Display = -1, [int]$Settle = 70)
+      [switch]$Pgo, [int]$SoakMinutes = 0, [int]$Display = -1, [int]$Settle = 70, [string]$SoakConfig = '')
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $here = $PSScriptRoot
 $log = Join-Path $here "perf_runs\$Batch.log"
@@ -46,7 +46,9 @@ for ($round = 1; $round -le $Rounds; $round++) {
 }
 
 if ($SoakMinutes -gt 0) {
-    $name, $dir = $Configs[0].Split('=')
+    # -SoakConfig picks the build for the long run by name; the first config otherwise.
+    $soak = @($Configs | Where-Object { $_.Split('=')[0] -eq $SoakConfig }) + $Configs
+    $name, $dir = $soak[0].Split('=')
     Note "soak: $SoakMinutes min with $dir"
     & powershell -ExecutionPolicy Bypass -File (Join-Path $here 'perf_run.ps1') -Tag "$Batch-soak" -BuildDir $dir `
         -Settle ($SoakMinutes * 60) | Select-Object -Last 1 | ForEach-Object { Note "  $_" }
