@@ -1,0 +1,13 @@
+# The launcher is built with the project's own pinned llvm-mingw (toolchain/llvm-mingw), the same
+# clang that builds the game. gnullvm is Rust's target for llvm-mingw (UCRT + libunwind).
+[build]
+target = "x86_64-pc-windows-gnullvm"
+
+[target.x86_64-pc-windows-gnullvm]
+linker = "../../toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe"
+# Static libunwind/CRT pieces: the launcher must be a single file with no DLLs next to it.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=-static"]
+
+[env]
+CC_x86_64_pc_windows_gnullvm = { value = "../../toolchain/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe", relative = true }
+AR_x86_64_pc_windows_gnullvm = { value = "../../toolchain/llvm-mingw/bin/llvm-ar.exe", relative = true }

@@ -1,0 +1,191 @@
+//! Can this PC build and run the game? Windows version, CPU level, memory, free disk space.
+
+use std::path::Path;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    Warn,
+    Fail,
+}
+
+pub struct Check {
+    pub name: &'static str,
+    pub status: Status,
+    pub detail: String,
+}
+
+pub struct PcReport {
+    pub checks: Vec<Check>,
+    /// Parallel compile jobs for this PC, from cores and memory.
+    pub jobs: usize,
+    /// Jobs for the heavy translated-code shards (MKW_TRANSLATED_COMPILE_JOBS).
+    pub translated_jobs: usize,
+}
+
+impl PcReport {
+    pub fn can_build(&self) -> bool {
+        self.checks.iter().all(|c| c.status != Status::Fail)
+    }
+}
+
+/// Disk the first build needs besides the extracted disc: toolchain + sources (~1.0 GB measured)
+/// and the build folder. The build-folder figure is an estimate until the launcher's own first
+/// full run measures it.
+pub const TOOLCHAIN_BYTES: u64 = 1_100 * 1024 * 1024;
+pub const BUILD_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+/// Peak memory of one clang job on a translated shard (estimate; the job count adapts to it).
+const BYTES_PER_JOB: u64 = 2 * 1024 * 1024 * 1024;
+const RESERVED_RAM: u64 = 3 * 1024 * 1024 * 1024;
+
+pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
+    let mut checks = Vec::new();
+
+    let (major, minor, build) = windows_version();
+    checks.push(match (major, build) {
+        (10, b) if b >= 22000 => Check { name: "Windows", status: Status::Ok, detail: format!("Windows 11 (build {b})") },
+        (10, b) if b >= 10240 => Check { name: "Windows", status: Status::Ok, detail: format!("Windows 10 (build {b})") },
+        _ => Check {
+            name: "Windows",
+            status: Status::Fail,
+            detail: format!("Windows {major}.{minor} (build {build}); Windows 10 or 11 (64-bit) is required"),
+        },
+    });
+
+    let v3 = cpu_has(&["avx2", "fma", "bmi1", "bmi2", "lzcnt", "movbe"]);
+    let v2 = cpu_has(&["sse4.2", "popcnt", "ssse3"]);
+    checks.push(if v3 {
+        Check { name: "Processor", status: Status::Ok, detail: "x86-64-v3 (AVX2, FMA, BMI2)".into() }
+    } else if v2 {
+        Check {
+            name: "Processor",
+            status: Status::Fail,
+            detail: "No AVX2/FMA/BMI2. The game is built for x86-64-v3; an x86-64-v2 build is planned but not available yet".into(),
+        }
+    } else {
+        Check { name: "Processor", status: Status::Fail, detail: "This processor is too old (no SSE4.2)".into() }
+    });
+
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let (ram_bytes, _) = memory();
+    let gb = |b: u64| b as f64 / (1024.0 * 1024.0 * 1024.0);
+    checks.push(if ram_bytes >= 8 * 1024 * 1024 * 1024 - 512 * 1024 * 1024 {
+        Check { name: "Memory", status: Status::Ok, detail: format!("{:.0} GB, {cores} threads", gb(ram_bytes)) }
+    } else {
+        Check {
+            name: "Memory",
+            status: Status::Warn,
+            detail: format!("{:.0} GB: the build will use fewer parallel jobs and take longer", gb(ram_bytes)),
+        }
+    });
+
+    let needed = TOOLCHAIN_BYTES + BUILD_BYTES + disc_bytes;
+    let free_bytes = free_space(home);
+    checks.push(match free_bytes {
+        Some(free) if free >= needed => Check {
+            name: "Disk space",
+            status: Status::Ok,
+            detail: format!("{:.1} GB free, about {:.1} GB needed", gb(free), gb(needed)),
+        },
+        Some(free) => Check {
+            name: "Disk space",
+            status: Status::Fail,
+            detail: format!("{:.1} GB free on the drive of {}, about {:.1} GB needed", gb(free), home.display(), gb(needed)),
+        },
+        None => Check { name: "Disk space", status: Status::Warn, detail: "Could not read the free space".into() },
+    });
+
+    checks.push(Check {
+        name: "Graphics",
+        status: Status::Ok,
+        detail: "Direct3D 12 or Vulkan; the game picks one when it starts".into(),
+    });
+
+    let by_memory = (ram_bytes.saturating_sub(RESERVED_RAM) / BYTES_PER_JOB).max(1) as usize;
+    let jobs = cores.min(by_memory).max(1);
+    let translated_jobs = (jobs * 3 / 4).max(1);
+    PcReport { checks, jobs, translated_jobs }
+}
+
+/// Rough first-build time: measured core-minutes divided by the job count (estimate until the
+/// launcher records real build times).
+pub fn estimated_build_minutes(jobs: usize) -> u64 {
+    const CORE_MINUTES: u64 = 120;
+    (CORE_MINUTES / jobs.max(1) as u64).max(5) + 5
+}
+
+fn cpu_has(features: &[&str]) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        features.iter().all(|f| match *f {
+            "avx2" => std::arch::is_x86_feature_detected!("avx2"),
+            "fma" => std::arch::is_x86_feature_detected!("fma"),
+            "bmi1" => std::arch::is_x86_feature_detected!("bmi1"),
+            "bmi2" => std::arch::is_x86_feature_detected!("bmi2"),
+            "lzcnt" => std::arch::is_x86_feature_detected!("lzcnt"),
+            "movbe" => std::arch::is_x86_feature_detected!("movbe"),
+            "sse4.2" => std::arch::is_x86_feature_detected!("sse4.2"),
+            "popcnt" => std::arch::is_x86_feature_detected!("popcnt"),
+            "ssse3" => std::arch::is_x86_feature_detected!("ssse3"),
+            _ => false,
+        })
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = features;
+        false
+    }
+}
+
+#[cfg(windows)]
+fn windows_version() -> (u32, u32, u32) {
+    use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
+    use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+    let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+    info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
+    // RtlGetVersion reports the real version; GetVersionEx lies to unmanifested programs.
+    unsafe { RtlGetVersion(&mut info) };
+    (info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber)
+}
+
+#[cfg(not(windows))]
+fn windows_version() -> (u32, u32, u32) {
+    (0, 0, 0)
+}
+
+/// (total, available) physical memory in bytes.
+#[cfg(windows)]
+fn memory() -> (u64, u64) {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
+        return (0, 0);
+    }
+    (status.ullTotalPhys, status.ullAvailPhys)
+}
+
+#[cfg(not(windows))]
+fn memory() -> (u64, u64) {
+    (0, 0)
+}
+
+/// Free bytes on the drive that holds `path` (or its nearest existing parent).
+#[cfg(windows)]
+pub fn free_space(path: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let mut existing = path;
+    while !existing.exists() {
+        existing = existing.parent()?;
+    }
+    let wide: Vec<u16> = existing.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let mut free = 0u64;
+    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+    (ok != 0).then_some(free)
+}
+
+#[cfg(not(windows))]
+pub fn free_space(_: &Path) -> Option<u64> {
+    None
+}

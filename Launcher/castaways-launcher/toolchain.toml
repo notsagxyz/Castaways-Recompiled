@@ -1,0 +1,143 @@
+# Pinned downloads for the local build. Compiled into the launcher (include_str!), so the signed
+# launcher executable is what vouches for this list. Every entry is checked by size and SHA-256
+# before it is unpacked; an entry that fails is deleted and downloaded again.
+#
+# kind:  "tool"       -> <home>/toolchain/<name>
+#        "dependency" -> <home>/toolchain/deps/<name> (FetchContent source dirs, see pipeline.rs)
+# strip: unpack the single top-level folder of the archive into the target (true for every
+#        upstream source tarball; false for flat archives).
+#
+# Hashes were taken from the copies in Launcher/artifacts/downloads (llvm-mingw, CMake, Ninja and
+# Dawn match the pins already in Prepare-PortableTools.ps1 / AuroraDawnProvider.cmake).
+# Still to pin before a release: the .NET runtime for the translator (or ship a self-contained
+# translator).
+
+[[file]]
+name = "llvm-mingw"
+kind = "tool"
+url = "https://github.com/mstorsjo/llvm-mingw/releases/download/20260616/llvm-mingw-20260616-ucrt-x86_64.zip"
+size = 187504083
+sha256 = "b9b68a4d276e16fa25802aaba458e4638f64b3884c290aaccdc2d87083b6ca35"
+strip = true
+
+[[file]]
+name = "cmake"
+kind = "tool"
+url = "https://github.com/Kitware/CMake/releases/download/v4.3.3/cmake-4.3.3-windows-x86_64.zip"
+sha256 = "935ade9e5e8723583c07f44c5592cea2a1c8f65c56ca7e07b34c025c880e0bd6"
+strip = true
+
+[[file]]
+name = "ninja"
+kind = "tool"
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip"
+sha256 = "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65"
+strip = false
+
+[[file]]
+name = "SDL"
+kind = "dependency"
+url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.4/SDL3-3.4.4.tar.gz"
+size = 15585523
+sha256 = "ee712dbe6a89bb140bbfc2ce72358fb5ee5cc2240abeabd54855012db30b3864"
+strip = true
+
+[[file]]
+name = "abseil-cpp"
+kind = "dependency"
+url = "https://github.com/abseil/abseil-cpp/archive/refs/tags/20240722.0.tar.gz"
+size = 2242861
+sha256 = "f50e5ac311a81382da7fa75b97310e4b9006474f9560ac46f54a9967f07d4ae3"
+strip = true
+
+[[file]]
+name = "dawn_prebuilt"
+kind = "dependency"
+url = "https://github.com/theofficialgman/dawn-build/releases/download/v20260603.191052/dawn-windows-amd64.tar.gz"
+size = 13986157
+sha256 = "13be9cff8b9b179c42dcd16aeabb6effcc8f0dfdcc14463eda2a5caeda225142"
+strip = true
+
+[[file]]
+name = "fmt"
+kind = "dependency"
+url = "https://github.com/fmtlib/fmt/archive/refs/tags/11.1.4.tar.gz"
+size = 703832
+sha256 = "ac366b7b4c2e9f0dde63a59b3feb5ee59b67974b14ee5dc9ea8ad78aa2c1ee1e"
+strip = true
+
+[[file]]
+name = "freetype"
+kind = "dependency"
+url = "https://files.twilitrealm.dev/freetype-2.14.3.tar.gz"
+mirrors = [
+    "https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.gz",
+    "https://downloads.sourceforge.net/project/freetype/freetype2/2.14.3/freetype-2.14.3.tar.gz",
+]
+size = 4134916
+sha256 = "e61b31ab26358b946e767ed7eb7f4bb2e507da1cfefeb7a8861ace7fd5c899a1"
+strip = true
+
+[[file]]
+name = "imgui"
+kind = "dependency"
+url = "https://github.com/ocornut/imgui/archive/refs/tags/v1.91.9b-docking.tar.gz"
+size = 2006500
+sha256 = "466fdef9b18de15f0bb6e288e3d00ffa3d82200ec458ce5e4f724a161d9528a5"
+strip = true
+
+[[file]]
+name = "libusb"
+kind = "dependency"
+url = "https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2"
+size = 656112
+sha256 = "fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf"
+strip = true
+
+[[file]]
+name = "png"
+kind = "dependency"
+url = "https://github.com/pnggroup/libpng/archive/refs/tags/v1.6.58.tar.gz"
+size = 1592190
+sha256 = "a9d4df463d36a6e5f9c29bd6f4967312d17e996c1854f3511f833924eb1993cf"
+strip = true
+
+[[file]]
+name = "sqlite3"
+kind = "dependency"
+url = "https://sqlite.org/2026/sqlite-amalgamation-3510300.zip"
+size = 2876305
+sha256 = "acb1e6f5d832484bf6d32b681e858c38add8b2acdfd42ac5df24b8afb46552b4"
+strip = true
+
+[[file]]
+name = "tracy"
+kind = "dependency"
+url = "https://github.com/wolfpld/tracy/archive/a64b9a20294d59421a2f57aeca3c6383d8c48169.tar.gz"
+size = 5595990
+sha256 = "24d342b5127d7f659dc3cf94f24347b348cc736f25b17a691fd7f69541937658"
+strip = true
+
+[[file]]
+name = "xxhash"
+kind = "dependency"
+url = "https://github.com/Cyan4973/xxHash/archive/refs/tags/v0.8.3.tar.gz"
+size = 1147630
+sha256 = "aae608dfe8213dfd05d909a57718ef82f30722c392344583d3f39050c7f29a80"
+strip = true
+
+[[file]]
+name = "zlib"
+kind = "dependency"
+url = "https://github.com/madler/zlib/releases/download/v1.3.2/zlib-1.3.2.tar.gz"
+size = 1502830
+sha256 = "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16"
+strip = true
+
+[[file]]
+name = "zstd"
+kind = "dependency"
+url = "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz"
+size = 2434947
+sha256 = "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3"
+strip = true

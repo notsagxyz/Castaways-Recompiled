@@ -1,7 +1,8 @@
 # Launcher design (Phase 4)
 
-Status: design and prototype only; nothing is published. Values marked *(to measure)* are filled
-in from the Phase 3 measurement batch.
+Status: design and prototype only; nothing is published. The prototype lives in
+`Launcher/castaways-launcher/` (Rust; section 9 says what it does and what is still missing).
+Values marked *(to measure)* are still estimates.
 
 ## 1. The constraint that shapes everything
 
@@ -18,42 +19,59 @@ gate, extended with Castaway's names.
 
 ## 2. User flow
 
-1. **Choose the game image.** ISO, WBFS, RVZ/WIA/CISO or an extracted folder. Images are read
-   with `nodtool` (encounter/nod, MIT OR Apache-2.0), which the launcher ships pinned by SHA-256.
-   The old provider downloaded it without verifying it; the new one always verifies.
+1. **Choose the game image.** ISO, WBFS, RVZ/WIA/CISO or GCZ. Images are read with the `nod`
+   library (encounter/nod, MIT OR Apache-2.0) linked into the launcher, so there is no `nodtool`
+   executable to download, verify or parse. Reading the header, the FST and `main.dol` of the
+   RVZ takes 0.3 s. Extracted folders are not accepted yet.
 2. **Validate the disc.** Read the disc header and check the game ID (`R42P69`, The Sims 2:
    Castaway, PAL) and the SHA-256 of `sys/main.dol` against the table of supported builds shipped
    with the launcher. Anything else stops with a clear message: which ID/region was found, which
    ones are supported, and that dumps must come from the user's own disc. Optionally also hash the
    FST and the files the runtime reads at boot, so a modified dump is reported before a 20-minute
    build instead of crashing later.
-3. **Check the PC.** Windows 10/11 x64; free disk space for toolchain + build cache + game data
-   *(to measure)*; RAM for the parallel build *(to measure, the job count adapts to it)*; a
-   D3D12 or Vulkan GPU. The CPU is probed for AVX2/FMA/BMI2: the default build targets
-   x86-64-v3, and because the build is local, older CPUs get an x86-64-v2 build instead of being
-   turned away (the runtime's startup CPU guard stays as the last line of defence).
+3. **Check the PC.** Windows 10/11 x64; free disk space on the data folder's drive: toolchain and
+   sources about 1.0 GB (measured), game data 1.1 GB (measured, 208 files), build folder about
+   4 GB *(to measure on the launcher's first full run)*; RAM sets the job count
+   (`min(threads, (RAM - 3 GB) / 2 GB)`, which gives 6 jobs on 16 GB and 12 threads; the 2 GB per
+   translated shard is *(to measure)*); D3D12 or Vulkan is left to the game's own start-up check.
+   The CPU is probed for AVX2/FMA/BMI2. The build targets x86-64-v3 (`PublicProducts.cmake`
+   hard-codes `-march=x86-64-v3`), so a v2 CPU is reported as unsupported until an x86-64-v2
+   build option exists; the runtime's startup CPU guard stays as the last line of defence. When
+   the drive is too full, the user can move the data folder to another drive from the same
+   screen.
 4. **First-run notice.** One screen that says, before anything starts: how much will be downloaded
-   *(to measure)*, roughly how long the first build takes on this PC *(to measure; estimated from
-   core count)*, that it happens only once, and that later updates are incremental.
+   (231 MB for the pinned entries with a known size, plus CMake and Ninja), roughly how long the
+   first build takes on this PC *(estimated from the job count until real build times are
+   recorded)*, that it happens only once, and that later updates are incremental.
 5. **Download the toolchain.** llvm-mingw (clang/lld), CMake, Ninja, the .NET runtime for the
    translator (or a self-contained translator), Dawn and the other pinned native dependencies.
-   Every file is pinned by URL + size + SHA-256 in a manifest signed into the launcher; downloads
-   resume (HTTP range), retry with backoff, and are verified before they are unpacked into a
-   staging folder and moved into place atomically.
-6. **Extract, translate, compile.** Extract the disc with `nodtool` into the user's data folder;
-   run the translator (`translate-recursive`, `generate-data-init`, `emit-build-shards`); configure
-   and build with CMake/Ninja. The progress bar follows the stages and, during the build, Ninja's
+   Every file is pinned by URL + size + SHA-256 in a manifest compiled into the launcher
+   (`toolchain.toml`); downloads resume (HTTP range), retry with backoff over the entry's mirrors,
+   and are verified before they are unpacked into a staging folder and moved into place by a
+   rename. A part file with the wrong content is caught by the hash and downloaded again.
+6. **Extract, translate, compile.** Extract the disc into the user's data folder (the prototype's
+   extraction is byte-identical to `nodtool`'s: 217 files, 1.1 GB, 19 s from the RVZ); run the
+   translator (`translate-recursive`, `generate-data-init`, `emit-build-shards`) with a copy of
+   `projects/castaway/manifest.yml` whose paths point at the data folder, so nothing is written
+   into the source tree; configure and build with CMake/Ninja (`MKW_GENERATED_DIR` tells the
+   runtime's CMake where the translator output is). The progress bar follows the stages and, during the build, Ninja's
    `[n/m]` counter, with an ETA from the measured rate. Full logs go to the data folder; the UI
    shows the last lines and, on failure, a short explanation plus "copy log" and "retry".
-7. **Install and launch.** The finished executable and its DLLs go to
-   `%LOCALAPPDATA%\CastawaysRecompiled\game\` through a staging folder and an atomic rename, so a
-   failed or cancelled build never breaks a working install. The launcher then starts the game and
-   can create a Start menu shortcut.
+7. **Install and launch.** The finished executable, its DLLs, `dsp_coef.bin` and `wii_bootstrap\`
+   go to `<data>\game\` through a staging folder and a rename, so a failed or cancelled build
+   never breaks a working install. `[paths] dvd_root` in the game's `Config.toml` is set to the
+   extracted disc; every other setting and comment is kept. The launcher then starts the game
+   outside its own job object, so closing the launcher does not close the game. A Start menu
+   shortcut is still to do.
 
-Data layout under `%LOCALAPPDATA%\CastawaysRecompiled\`: `toolchain\` (pinned tools), `disc\`
-(extracted game data, never leaves the PC), `build\` (translated sources and objects, reused by
-incremental builds), `game\` (the installed executable), `logs\`, plus the runtime's own
-`Config.toml`, `NAND\` and `Cache\`.
+Data layout: `<data>` defaults to `%LOCALAPPDATA%\CastawaysRecompiled\` and can be moved to any
+drive (remembered in `launcher-location.txt` there). It holds `toolchain\` (pinned tools and
+`deps\`), `disc\` (extracted game data, never leaves the PC), `build\generated\` (translator
+output) and `build\native\` (objects, reused by incremental builds), `game\` (the installed
+executable), `logs\` and `launcher-state.json` (stage fingerprints). The runtime's own
+`Config.toml`, `NAND\` and `Cache\` stay in `%LOCALAPPDATA%\CastawaysRecompiled\` wherever
+`<data>` is, so moving the big files never moves the player's saves. `--portable` puts them in
+`<data>\UserData\` instead (the runtime's `portable.txt`).
 
 ## 3. Updates without redoing everything
 
@@ -63,7 +81,7 @@ Each stage records a fingerprint of its inputs and is skipped when the fingerpri
 | Stage | Inputs in the fingerprint | Typical trigger |
 |---|---|---|
 | Toolchain | manifest entry per tool | toolchain update (rare) |
-| Disc extraction | disc image SHA-256 | user picks another image |
+| Disc extraction | image path, size and modification time + main.dol SHA-256 (hashing the whole image would add a minute to every run) | user picks another image |
 | Translation | main.dol hash, translator version, manifest, `runtime/src` native index | translator update or new natives |
 | Build | translated output hash, runtime/Aurora version, flags, toolchain | runtime update |
 
@@ -115,9 +133,17 @@ build, and decide about shipping a profile after a legal opinion.
 
 ## 7. Technology
 
-C# / .NET 8, Avalonia 11 for the UI (Windows first; Linux and macOS share the code), published as a
-single self-contained executable. The old installer's tested pieces (portable layout, install
-transaction, payload boundary test, fingerprints, nodtool parsing) are ported instead of rewritten.
+Rust with egui/eframe for the UI (Windows first; Linux and macOS share the code): one
+self-contained executable of about 9 MB that imports only Windows system DLLs. Chosen on
+2026-11-28 over the earlier C#/Avalonia plan for size, memory use and start-up time, and because
+`nod` is itself a Rust library. The launcher's own speed hardly matters, since almost all the time
+is spent in clang, Ninja and the translator. The old installer's ideas (portable layout, install
+transaction, operation lock, payload boundary test, fingerprints) are ported as logic; its C# code
+is not reused. The launcher is built with the project's own llvm-mingw through Rust's
+`x86_64-pc-windows-gnullvm` target (host and target), so no MSVC or GCC is involved.
+
+The translator stays C#, so the build still needs a .NET runtime (or a self-contained translator
+in the release package).
 
 ## 8. Other platforms
 
@@ -133,3 +159,27 @@ transaction, payload boundary test, fingerprints, nodtool parsing) are ported in
   game-derived code, so it stays on the user's devices like the desktop executable. On the device,
   every optional cost (resolution multiplier, frame interpolation, high frame rates) must be
   switchable from the in-game options, as the project rules already require.
+
+## 9. Prototype status (2026-11-28)
+
+Done and tested from the command line on the development PC:
+
+- Disc check with `nod`: the R42P69 RVZ is identified and its `main.dol` matched in 0.3 s; a file
+  that is not a disc image is rejected with a clear message.
+- Extraction: byte-identical to `nodtool` (217 files, same SHA-256), 19 s.
+- Downloads: verified by size + SHA-256, resumed from a partial file (HTTP 206), a corrupt part
+  file caught and fetched again, unpacked through staging (zip, tar.gz, tar.bz2; links skipped,
+  paths confined to the target).
+- PC check: Windows build, x86-64-v3 features, memory, free space (it correctly flagged a nearly
+  full C: drive on the development PC).
+- Operation lock, stage fingerprints, Cancel that kills the whole process tree, a job object so
+  closing the launcher never leaves compilers running, and the game started outside that job.
+
+Written but not yet run end to end: translate, configure, build and install with
+`--dev-toolchain`, and the window itself.
+
+Still to do before a release: a Start menu shortcut; a pinned .NET runtime or a self-contained
+translator; sizes for the CMake and Ninja entries; an x86-64-v2 build option; extracted-folder
+input; a payload-boundary check for the new release package; signing the launcher, which is what
+vouches for the compiled-in manifest; and real build times and sizes in place of the estimates
+above.

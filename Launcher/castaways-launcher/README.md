@@ -1,0 +1,61 @@
+# Castaways Recompiled launcher (prototype)
+
+The Phase 4 launcher from [docs/launcher-design.md](../../docs/launcher-design.md), written in
+Rust with [egui](https://github.com/emilk/egui). It turns the player's own disc image into the game
+on the player's PC: nothing generated from the game is ever downloaded or distributed.
+
+One self-contained `CastawaysLauncher.exe` (about 9 MB, only Windows system DLLs). The disc is read
+with the [`nod`](https://github.com/encounter/nod) library linked in, so there is no `nodtool.exe`
+to download or parse.
+
+## Flow
+
+1. **Disc**: ISO, WBFS, RVZ, WIA, CISO or GCZ. The game ID and the SHA-256 of `main.dol` must match
+   a build in `src/supported.rs` (today: `R42P69`, Europe). Takes well under a second, even for RVZ.
+2. **PC check**: Windows 10/11, x86-64-v3 CPU, memory (sets the parallel job count) and free space
+   on the drive of the data folder. The data folder can be moved to another drive.
+3. **First-run notice**: download size, rough build time, disk use, antivirus tip.
+4. **Pipeline** (`src/pipeline.rs`), each stage skipped when its input fingerprint is unchanged:
+   toolchain → extract → translate → configure → build → install. Progress, ETA and the last log
+   lines are shown live; Cancel stops the whole process tree; Retry resumes at the stage that
+   did not finish. Full logs go to `<data folder>\logs\`.
+5. **Play**: the game starts outside the launcher's job, so closing the launcher leaves it running.
+
+## Where things go
+
+| Folder | What |
+|---|---|
+| `<data>\toolchain\` | llvm-mingw, CMake, Ninja, `deps\<FetchContent name>` sources, each pinned in `toolchain.toml` (size + SHA-256) |
+| `<data>\disc\R42P69\` | extracted game data (`sys\` + `files\`), never leaves the PC |
+| `<data>\build\generated\` | translator output (`MKW_GENERATED_DIR`) |
+| `<data>\build\native\` | CMake/Ninja build |
+| `<data>\game\` | installed game, swapped in by rename |
+| `%LOCALAPPDATA%\CastawaysRecompiled\` | the game's `Config.toml` (the launcher sets `[paths] dvd_root`), `NAND\`, `Cache\` |
+
+`<data>` defaults to `%LOCALAPPDATA%\CastawaysRecompiled` and is remembered when changed.
+`--portable` keeps the game's settings in `<data>\UserData\` instead (runtime `portable.txt`).
+
+## Build
+
+```powershell
+.\build.ps1
+```
+
+It needs Rust (`rustup`; `rust-toolchain.toml` selects the `x86_64-pc-windows-gnullvm` toolchain)
+and the repository's `toolchain\llvm-mingw`, which links the launcher just as it builds the game.
+
+## Command line
+
+The same code runs without the window, for tests and scripts:
+
+```text
+CastawaysLauncher check-disc IMAGE
+CastawaysLauncher check-pc
+CastawaysLauncher --home DIR fetch [NAME...]
+CastawaysLauncher extract IMAGE DIR
+CastawaysLauncher --home DIR --portable --dev-toolchain install IMAGE
+CastawaysLauncher play
+```
+
+`--dev-toolchain` uses the checkout's `toolchain\llvm-mingw`, `Dependencies\` and the CMake on
+PATH instead of downloading them.

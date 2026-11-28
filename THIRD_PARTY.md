@@ -87,6 +87,26 @@ repository.
 The GNU utilities inside llvm-mingw are GPL-licensed. Their corresponding source is available from
 the pinned upstream release.
 
+## Launcher dependencies
+
+`Launcher/castaways-launcher` is built from Rust crates pinned in its `Cargo.lock` (385 crates).
+The main ones, with the license each crate declares:
+
+| Component | Version | License | Upstream |
+| --- | --- | --- | --- |
+| nod (disc image reading, linked in) | 1.4.4 | MIT OR Apache-2.0 | <https://github.com/encounter/nod> |
+| egui / eframe (window) | 0.37.0 | MIT OR Apache-2.0 | <https://github.com/emilk/egui> |
+| egui default fonts (Ubuntu, Noto Emoji, emoji-icon-font) | bundled with epaint | Ubuntu Font Licence 1.0 / OFL-1.1 / MIT | <https://github.com/emilk/egui/tree/main/crates/epaint_default_fonts> |
+| winit | 0.30.13 | Apache-2.0 | <https://github.com/rust-windowing/winit> |
+| rfd (file dialogs) | 0.18.0 | MIT | <https://github.com/PolyMeilex/rfd> |
+| ureq (downloads) | 3.5.2 | MIT OR Apache-2.0 | <https://github.com/algesten/ureq> |
+| rustls / ring (TLS) | 0.23.46 / 0.17.14 | Apache-2.0 OR ISC OR MIT / Apache-2.0 AND ISC | <https://github.com/rustls/rustls> |
+| webpki-roots (Mozilla CA list) | 1.0.12 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> |
+| zstd-sys, bzip2-sys, liblzma-sys (compressed images) | see `Cargo.lock` | BSD-3-Clause AND BSD-2-Clause / bzip2-1.0.6 / MIT OR Apache-2.0 | via nod |
+
+Every other crate is under MIT, Apache-2.0, Zlib, ISC, BSD, Unlicense or Unicode-3.0 terms
+(as listed by `cargo metadata`); a full generated list belongs in the release package.
+
 ## Game symbols
 
 `projects/castaway/function_map.txt` and the addresses used throughout `runtime/src/hle` come
