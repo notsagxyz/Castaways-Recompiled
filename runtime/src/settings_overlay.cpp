@@ -79,8 +79,6 @@ bool g_rumbleEnabled = RuntimeConfigFile::RumbleEnabled(true);
 int g_controllerPort = 0;
 float g_resolutionScale = RuntimeConfigFile::ResolutionMultiplier(1.0f);
 int g_audioVolumePercent = static_cast<int>(std::lround(RuntimeConfigFile::AudioVolume(1.0f) * 100.0f));
-bool g_audioMuted = RuntimeConfigFile::AudioMuted(false);
-int32_t g_muteHotkey = RuntimeConfigFile::MuteHotkey(SDL_SCANCODE_BACKSLASH);
 bool g_audioMixWorker = RuntimeConfigFile::AudioMixWorkerEnabled(true);
 int g_frameInterpolationMode = [] {
     switch (RuntimeConfigFile::FrameInterpolationFps(0)) {
@@ -137,11 +135,6 @@ constexpr std::array<const char*, PAD_BUTTON_COUNT> kPlayStationPreset = {
     "dpad_up", "dpad_down", "dpad_left", "dpad_right",
 };
 
-struct ResolutionItem {
-    const char* label;
-    float scale;
-};
-
 using Clock = std::chrono::steady_clock;
 
 constexpr auto kCursorAutoHideDelay = std::chrono::seconds(5);
@@ -153,11 +146,6 @@ constexpr std::array<std::string_view, 3> kDisplayModeConfigNames = {
 };
 
 uint64_t g_presentedFrame = 0;
-
-constexpr std::array<ResolutionItem, 8> kResolutions = {{
-    {"Auto (window size)", 0.0f}, {"Native (1x)", 1.0f}, {"1.5x", 1.5f}, {"2x", 2.0f},
-    {"3x", 3.0f}, {"4x", 4.0f}, {"6x", 6.0f}, {"8x", 8.0f},
-}};
 
 constexpr std::array<uint32_t, 3> kFrameInterpolationTargetFps{0, 120, 180};
 
@@ -425,7 +413,7 @@ const char* KeyBindingName(int scancode) {
     }
 }
 
-enum class RebindKind { KeyboardButton, KeyboardAxis, Controller, MuteHotkey };
+enum class RebindKind { KeyboardButton, KeyboardAxis, Controller };
 struct RebindState {
     bool active = false;
     bool openPopup = false;
@@ -491,11 +479,6 @@ void CompleteRebind(uint32_t value) {
         if (alternateValue != PAD_NATIVE_BUTTON_INVALID) config += ',' + NativeBindingConfig(alternateValue);
         for (size_t i = 0; i < kControllerButtons.size(); ++i)
             if (kControllerButtons[i].padButton == capture.target) RuntimeConfigFile::SetControllerButton(i, config);
-    } else if (capture.kind == RebindKind::MuteHotkey) {
-        g_muteHotkey = static_cast<int32_t>(value);
-        RuntimeConfigFile::SetMuteHotkey(g_muteHotkey);
-        g_rebind.active = false;
-        return;
     } else if (capture.kind == RebindKind::KeyboardButton) {
         PADSetKeyButtonBinding(capture.port, {static_cast<int32_t>(value), capture.target});
     } else {
@@ -518,11 +501,9 @@ void DrawRebindPrompt() {
         ImGui::Text("Rebind: %s", g_rebind.label.c_str());
         ImGui::TextUnformatted(g_rebind.kind == RebindKind::Controller
             ? "Press a controller button, pull a trigger, or move a stick."
-            : g_rebind.kind == RebindKind::MuteHotkey
-                ? "Press a keyboard key."
-                : "Press a keyboard key or click a mouse button.");
+            : "Press a keyboard key or click a mouse button.");
         ImGui::TextUnformatted("Release any held input first. Backspace or Delete clears the mapping.");
-        ImGui::TextUnformatted("Escape can be bound. F10 is reserved for settings.");
+        ImGui::TextUnformatted("Escape can be bound. F10 is reserved for the debug panel.");
         const float remaining = std::chrono::duration<float>(g_rebind.deadline - Clock::now()).count();
         ImGui::Text("Unmapped in %d seconds", std::max(0, static_cast<int>(std::ceil(remaining))));
         const bool clear = ImGui::Button("Clear mapping");
@@ -542,8 +523,8 @@ void DrawRebindPrompt() {
             }
             const uint32_t mouse = SDL_GetMouseState(nullptr, nullptr);
             for (int i = 1; i <= 5 && g_rebind.active; ++i)
-                if (!overControl && g_rebind.kind != RebindKind::MuteHotkey &&
-                    (mouse & ~g_rebind.mouse & (1u << (i - 1))) != 0) CompleteRebind(static_cast<uint32_t>(-i - 1));
+                if (!overControl && (mouse & ~g_rebind.mouse & (1u << (i - 1))) != 0)
+                    CompleteRebind(static_cast<uint32_t>(-i - 1));
             g_rebind.mouse = mouse;
         } else if (g_rebind.active && SDL_GetKeyboardFocus() != nullptr && g_rebind.kind == RebindKind::Controller) {
             auto* pad = SDL_GetGamepadFromID(g_rebind.instance);
@@ -931,21 +912,6 @@ void DrawControllerSettings() {
 }
 
 void DrawAudioSettings() {
-    ImGui::SetNextItemWidth(220.0f);
-    if (ImGui::SliderInt("Master", &g_audioVolumePercent, 0, 100, "%d%%")) {
-        const float volume = static_cast<float>(g_audioVolumePercent) / 100.0f;
-        AudioBackend::Instance().SetMasterVolume(volume);
-        RuntimeConfigFile::SetAudioVolume(volume);
-    }
-    const float labelColumn = ImGui::GetCursorPosX() + ImGui::CalcItemWidth();
-    if (ImGui::Checkbox("Mute", &g_audioMuted)) {
-        AudioBackend::Instance().SetMuted(g_audioMuted);
-        RuntimeConfigFile::SetAudioMuted(g_audioMuted);
-    }
-    ImGui::SameLine();
-    DrawKeyBinding("Mute shortcut", g_muteHotkey, RebindKind::MuteHotkey, 0,
-                   std::max(60.0f, labelColumn - ImGui::GetCursorPosX()));
-    ImGui::Separator();
     if (ImGui::Checkbox("Mix audio on a worker thread", &g_audioMixWorker)) {
         // Applies immediately: SetMixWorkerEnabled joins any in-flight mix
         // before switching, so the change never lands mid-frame.
@@ -1020,9 +986,6 @@ void DrawGraphicsSettings() {
     if (ImGui::Checkbox("Skip draws while shaders compile", &g_skipUnreadyPipelines)) {
         aurora_set_skip_unready_pipelines(g_skipUnreadyPipelines);
         RuntimeConfigFile::SetSkipUnreadyPipelines(g_skipUnreadyPipelines);
-    }
-    if (ImGui::Checkbox("Show FPS", &g_showFps)) {
-        RuntimeConfigFile::SetShowFps(g_showFps);
     }
     ImGui::Separator();
     ImGui::Text("Graphics API: %s", GraphicsApiDisplayName());
@@ -1123,7 +1086,7 @@ void DrawTopBar() {
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                      ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
                      ImGuiWindowFlags_NoFocusOnAppearing)) {
-        for (const char* line : {"Settings open - game controls disabled.",
+        for (const char* line : {"Debug panel open - game controls disabled.",
                                  "Press F10 to return to the game."}) {
             ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(line).x) * 0.5f);
             ImGui::TextUnformatted(line);
@@ -1135,25 +1098,6 @@ void DrawTopBar() {
     const std::string_view productName = RuntimeProduct::Active().displayName;
     ImGui::TextUnformatted(productName.data(), productName.data() + productName.size());
     ImGui::Separator();
-    const auto resolutionIt = std::find_if(kResolutions.begin(), kResolutions.end(), [](const ResolutionItem& item) {
-        return std::fabs(item.scale - g_resolutionScale) < 0.001f;
-    });
-    const char* resolutionLabel = resolutionIt != kResolutions.end() ? resolutionIt->label : "Custom";
-    const std::string resolutionMenuLabel = std::string("Resolution: ") + resolutionLabel;
-    if (ImGui::BeginMenu(resolutionMenuLabel.c_str())) {
-        for (const auto& resolution : kResolutions) {
-            const bool selected = std::fabs(resolution.scale - g_resolutionScale) < 0.001f;
-            const bool disabled = IsHighFrameRateMode() && IsHighResolutionScale(resolution.scale);
-            ImGui::BeginDisabled(disabled);
-            const bool clicked = ImGui::MenuItem(resolution.label, nullptr, selected);
-            ImGui::EndDisabled();
-            if (clicked) {
-                SetResolutionScale(resolution.scale);
-            }
-        }
-        ImGui::EndMenu();
-    }
-
     if (ImGui::BeginMenu("Graphics")) {
         DrawGraphicsSettings();
         ImGui::EndMenu();
@@ -1167,16 +1111,8 @@ void DrawTopBar() {
         ImGui::EndMenu();
     }
 
-    const std::string audioLabel = g_audioMuted
-        ? "Audio: Muted"
-        : "Audio: " + std::to_string(g_audioVolumePercent) + "%";
-    // Keep the popup ID stable while the Master slider changes the visible
-    // label. Without the ### suffix, ImGui treats every new percentage as a
-    // different menu and closes the popup on the first drag update.
-    const std::string audioMenuLabel = audioLabel + "###AudioSettingsMenu";
-    if (ImGui::BeginMenu(audioMenuLabel.c_str())) {
+    if (ImGui::BeginMenu("Audio")) {
         DrawAudioSettings();
-        DrawRebindPrompt();
         ImGui::EndMenu();
     }
 
@@ -1255,7 +1191,6 @@ void InitializeRuntimeSettings() noexcept {
     controller_mapping_wizard::LoadPersistedMappings();
     ApplyConfiguredMappings();
     AudioBackend::Instance().SetMasterVolume(static_cast<float>(g_audioVolumePercent) / 100.0f);
-    AudioBackend::Instance().SetMuted(g_audioMuted);
     const uint32_t targetFps = kFrameInterpolationTargetFps[static_cast<size_t>(g_frameInterpolationMode)];
     LimitResolutionForFrameRate();
     // Castaway runs high frame rates natively (castaway_engine.cpp), never interpolated.
@@ -1289,12 +1224,6 @@ void HandleEvents(const AuroraEvent* events) noexcept {
         if (!g_rebind.active && IsToggleKey(ev->sdl, SDL_SCANCODE_F10)) {
             SetTopBarVisible(!g_topBarVisible);
             ApplyInputBlockState();
-        }
-        if (!g_rebind.active && g_muteHotkey != PAD_KEY_INVALID &&
-            IsToggleKey(ev->sdl, static_cast<SDL_Scancode>(g_muteHotkey))) {
-            g_audioMuted = !g_audioMuted;
-            AudioBackend::Instance().SetMuted(g_audioMuted);
-            RuntimeConfigFile::SetAudioMuted(g_audioMuted);
         }
         if (!g_rebind.active && IsToggleKey(ev->sdl, SDL_SCANCODE_ESCAPE)) {
             if (g_exitPromptOpen) {
@@ -1360,6 +1289,13 @@ void AdvancePresentedFrame() noexcept { ++g_presentedFrame; }
 float ResolutionScale() noexcept { return g_resolutionScale; }
 void ApplyResolutionScale(float scale) noexcept { SetResolutionScale(scale); }
 bool ShowFpsEnabled() noexcept { return g_showFps; }
+int AudioVolumePercent() noexcept { return g_audioVolumePercent; }
+void SetAudioVolumePercent(int percent) noexcept {
+    g_audioVolumePercent = std::clamp(percent, 0, 100);
+    const float volume = static_cast<float>(g_audioVolumePercent) / 100.0f;
+    AudioBackend::Instance().SetMasterVolume(volume);
+    RuntimeConfigFile::SetAudioVolume(volume);
+}
 void SetShowFpsEnabled(bool enabled) noexcept {
     g_showFps = enabled;
     RuntimeConfigFile::SetShowFps(enabled);

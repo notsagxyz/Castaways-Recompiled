@@ -257,6 +257,15 @@ void DrawPanel() {
             settings_overlay::SetShowFpsEnabled(!showFps);
         }
 
+        // Master volume in steps of 10%; 0 is silence (there is no separate mute).
+        {
+            const int volume = settings_overlay::AudioVolumePercent();
+            const std::string label = std::to_string(volume) + "%";
+            if (const int d = ChoiceRow("volume", Text("Volume", "Volumen"), label.c_str(), scale)) {
+                settings_overlay::SetAudioVolumePercent((volume / 10 + d) * 10);
+            }
+        }
+
         // Done.
         const ImVec2 doneSize(260.0f * scale, 64.0f * scale);
         ImGui::SetCursorPos(ImVec2((size.x - doneSize.x) * 0.5f, size.y - doneSize.y - 40.0f * scale));

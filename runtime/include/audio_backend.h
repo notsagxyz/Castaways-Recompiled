@@ -21,7 +21,6 @@ public:
 
     // Applied to the final host output, covering both AX and direct AI DMA.
     void SetMasterVolume(float volume);
-    void SetMuted(bool muted);
 
 private:
     AudioBackend() = default;
@@ -42,7 +41,6 @@ private:
     uint32_t m_channels = 0;
     bool m_initialized = false;
     float m_masterVolume = 1.0f;
-    bool m_muted = false;
     bool m_reportedDroppedBlock = false;
     std::vector<int16_t> m_convertBuffer;
 };

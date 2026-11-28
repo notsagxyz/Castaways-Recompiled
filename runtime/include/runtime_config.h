@@ -48,7 +48,6 @@ struct RuntimeUserConfig {
     std::optional<bool> textureDumps;
     std::optional<bool> showFps;
     std::optional<float> audioVolume;
-    std::optional<bool> audioMuted;
     std::optional<bool> audioMixWorker;
     // Real Wii Remotes (with or without Nunchuk / Classic Controller) and Wii U Pro
     // Controllers paired over Bluetooth, driven by SDL's HIDAPI Wii driver. The driver
@@ -80,7 +79,6 @@ struct RuntimeUserConfig {
     // "dpad_up,left_shoulder") as values; pressing either bound button counts.
     std::array<std::optional<std::string>, 12> controllerButtons;
     std::optional<bool> rumbleEnabled;
-    std::optional<int32_t> muteHotkey;
     std::map<std::string, std::string> controllerExpressions;
 };
 
@@ -334,7 +332,6 @@ inline void EnsureConfigFile() {
               "texture_dumps = false\n\n"
               "[audio]\n"
               "volume = 1.0\n"
-              "muted = false\n"
               "# Runs the AX/DSP voice mix on its own thread, joined before the\n"
               "# guest can observe it. Set to false to mix inline on the guest\n"
               "# thread exactly as the runtime did before.\n"
@@ -408,9 +405,6 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     }
 
     config.rumbleEnabled = FindConfigValue<bool>(document, "controller", "rumble");
-    if (auto value = FindConfigInt(document, "audio", "mute_key")) {
-        config.muteHotkey = *value;
-    }
 
     if (const auto* section = document.contains("controller") ? &document.at("controller") : nullptr;
         section != nullptr && section->is_table()) {
@@ -463,7 +457,6 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
         return value && *value >= 0.0f && *value <= 1.0f ? value : std::nullopt;
     };
     config.audioVolume = readVolume("volume");
-    config.audioMuted = FindConfigValue<bool>(document, "audio", "muted");
     config.audioMixWorker = FindConfigValue<bool>(document, "audio", "mix_worker");
     config.wiiRemotes = FindConfigValue<bool>(document, "controller", "wii_remotes");
     config.wiiContinuousScan = FindConfigValue<bool>(document, "controller", "wii_continuous_scan");
@@ -680,26 +673,12 @@ inline bool SetRumbleEnabled(bool value) {
     return WriteSetting("controller", "rumble", value ? "true" : "false");
 }
 
-inline int32_t MuteHotkey(int32_t fallback) {
-    return Get().muteHotkey.value_or(fallback);
-}
-
-inline bool SetMuteHotkey(int32_t value) {
-    Mutable().muteHotkey = value;
-    return WriteSetting("audio", "mute_key", std::to_string(value));
-}
-
 inline bool SetAudioVolume(float value) {
     value = std::clamp(value, 0.0f, 1.0f);
     Mutable().audioVolume = value;
     std::ostringstream formatted;
     formatted << value;
     return WriteSetting("audio", "volume", formatted.str());
-}
-
-inline bool SetAudioMuted(bool value) {
-    Mutable().audioMuted = value;
-    return WriteSetting("audio", "muted", value ? "true" : "false");
 }
 
 inline bool SetAudioMixWorker(bool value) {
@@ -734,10 +713,6 @@ inline float ResolutionMultiplier(float fallback = 1.0f) {
 
 inline float AudioVolume(float fallback = 1.0f) {
     return std::clamp(Get().audioVolume.value_or(fallback), 0.0f, 1.0f);
-}
-
-inline bool AudioMuted(bool fallback = false) {
-    return Get().audioMuted.value_or(fallback);
 }
 
 // Off-thread AX/DSP mix. Default on; false restores the fully synchronous mix.
@@ -924,9 +899,6 @@ inline void LogLoadedConfig() {
             }
             if (config.audioVolume) {
                 std::cout << " audio_volume=" << *config.audioVolume;
-            }
-            if (config.audioMuted) {
-                std::cout << " audio_muted=" << (*config.audioMuted ? "true" : "false");
             }
             if (config.discordPresenceEnabled) {
                 std::cout << " discord_enabled=" << (*config.discordPresenceEnabled ? "true" : "false");

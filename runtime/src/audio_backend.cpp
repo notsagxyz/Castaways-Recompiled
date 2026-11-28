@@ -48,7 +48,7 @@ AudioBackend& AudioBackend::Instance() {
 }
 
 float AudioBackend::EffectiveGainLocked() const {
-    return m_muted ? 0.0f : m_masterVolume;
+    return m_masterVolume;
 }
 
 void AudioBackend::ApplyGainLocked() {
@@ -63,11 +63,6 @@ void AudioBackend::SetMasterVolume(float volume) {
     ApplyGainLocked();
 }
 
-void AudioBackend::SetMuted(bool muted) {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_muted = muted;
-    ApplyGainLocked();
-}
 
 bool AudioBackend::EnsureInitializedLocked(uint32_t sampleRate, uint32_t channels) {
     if (m_initialized && m_sampleRate == sampleRate && m_channels == channels) {
