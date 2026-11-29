@@ -1,5 +1,8 @@
 <p align="center"><img src=".github/banner.png" alt="Castaways Recompiled" width="100%"></p>
-<p align="center"><img src=".github/castaways-recompiled-release.mp4" alt="Castaways Recompiled" width="100%"></p>
+
+
+https://github.com/user-attachments/assets/9c3ec7c5-2947-45eb-8d44-77442310b4ae
+
 
 # Castaways Recompiled
 
