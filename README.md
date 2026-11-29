@@ -1,4 +1,5 @@
 <p align="center"><img src=".github/banner.png" alt="Castaways Recompiled" width="100%"></p>
+<p align="center"><img src=".github/castaways-recompiled-release.mp4" alt="Castaways Recompiled" width="100%"></p>
 
 # Castaways Recompiled
 
