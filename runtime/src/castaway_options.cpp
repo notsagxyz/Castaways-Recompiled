@@ -198,8 +198,10 @@ void StartKeyCapture(KeyboardBindings::Action action, size_t slot) {
 void DrawControlsPage(float scale, const ImVec2& size) {
     UpdateKeyCapture();
     ImGui::TextColored(kNavy, "%s",
-                       Text("Mouse: left button = A, back button = B, right button + drag = free camera, wheel = distance, middle button = game camera.",
-                            "Mouse: botón izquierdo = A, botón atrás = B, botón derecho + arrastrar = cámara libre, rueda = distancia, botón del medio = cámara del juego."));
+                       Text("Mouse: left button = A, back button = B, right button + drag = free camera, wheel = distance, middle button = game camera. "
+                            "Leave the mouse still for 5 seconds to point the Wii Remote away from the screen.",
+                            "Mouse: botón izquierdo = A, botón atrás = B, botón derecho + arrastrar = cámara libre, rueda = distancia, botón del medio = cámara del juego. "
+                            "Dejá el mouse quieto 5 segundos para apuntar el Wii Remote fuera de la pantalla."));
     ImGui::TextColored(kNavy, "%s",
                        Text("Click a key to change it: Delete clears it, Escape cancels.",
                             "Hacé clic en una tecla para cambiarla: Supr la borra, Esc cancela."));

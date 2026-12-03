@@ -618,12 +618,27 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     hadFocus = hasFocus;
     float pictureX = -1.0f, pictureY = -1.0f;  // mouse position as a fraction of the picture
 
+    // A mouse left alone counts as a Wii Remote pointed away from the screen: the game asks for that
+    // (its tutorial: "Point the Wii_Remote away from the screen") and plays best that way with the
+    // Nunchuk, which is the keyboard here, and a mouse cannot leave a fullscreen picture. After the
+    // same 5 s that hide the Windows cursor the pointer goes away; any movement or button brings it
+    // back where the mouse is.
+    constexpr uint64_t kPointerAwayMs = 5000;
+    static uint64_t lastMouseActivity = SDL_GetTicks();
+    const SDL_MouseButtonFlags anyButton = SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK | SDL_BUTTON_X1MASK | SDL_BUTTON_X2MASK;
+    if (mouseMoved || (mouse & anyButton) != 0) {
+        lastMouseActivity = SDL_GetTicks();
+    }
+    const bool pointerAway = SDL_GetTicks() - lastMouseActivity >= kPointerAwayMs;
+
     // IR pointer from the mouse, relative to the picture the game is presented
     // in (16:9 or 4:3, pillarboxed in the middle of the window). While the right
     // button drags the camera the pointer stays where the drag started.
     static float lastPointer[2] = {};
     static bool lastPointerValid = false;
-    if (CastawayCamera::IsDragging()) {
+    if (pointerAway) {
+        sample.hasPointer = false;
+    } else if (CastawayCamera::IsDragging()) {
         sample.hasPointer = lastPointerValid;
         sample.pointer[0] = lastPointer[0];
         sample.pointer[1] = lastPointer[1];
