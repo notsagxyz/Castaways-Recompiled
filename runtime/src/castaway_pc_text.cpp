@@ -6,8 +6,9 @@
 // (wii_remote_input.cpp sends the pointer away after 1.5 s), "point at the screen" becomes moving
 // the mouse, the Nunchuk becomes the keyboard, and tilting it to choose among an object's actions
 // becomes clicking the one you want (the action list follows the pointer too). Only short
-// phrases are matched, so the game's own text stays in the game files. English and Spanish for
-// now. It follows the Options choice "On-screen buttons": with the Wii buttons the game's text
+// phrases are matched, so the game's own text stays in the game files. Every language on the
+// disc is covered; the messages about the controller connection and batteries are left alone.
+// It follows the Options choice "On-screen buttons": with the Wii buttons the game's text
 // is left alone.
 //
 // The rewritten string goes to guest memory from the game's own operator new[], once per distinct
@@ -31,7 +32,7 @@ constexpr uint32_t kOperatorNewArray = 0x8025B670u;  // operator new[](unsigned 
 constexpr size_t kMaxChars = 4096;
 
 struct Rule {
-    std::u16string_view from;  // a space here matches a space or the game's "_" (non-breaking)
+    std::u16string_view from;  // a space here also matches the game's non-breaking "_" and U+00A0
     std::u16string_view to;
 };
 
@@ -62,6 +63,92 @@ constexpr std::array kRules = {
     Rule{u"básicamente con el Nunchuk", u"básicamente con el teclado"},
     Rule{u"Inclina el Nunchuk hacia delante y hacia atrás", u"Haz clic"},
     Rule{u"inclina el Nunchuk hacia delante o hacia atrás", u"haz clic"},
+    // French
+    Rule{u"quand vous ne pointez plus l'écran avec la télécommande Wii", u"quand vous laissez la souris immobile"},
+    Rule{u"Pointez à nouveau l'écran", u"Bougez à nouveau la souris"},
+    Rule{u"quand vous pointez l'écran avec la télécommande Wii", u"quand vous bougez la souris"},
+    Rule{u"quand vous ne pointez pas l'écran", u"quand la souris reste immobile"},
+    Rule{u"Lorsque vous pointez l'écran avec la télécommande Wii", u"Lorsque vous bougez la souris"},
+    Rule{u"Ne pointez pas l'écran avec la télécommande Wii", u"Laissez la souris immobile"},
+    Rule{u"pointez l'écran avec la télécommande Wii", u"bougez la souris"},
+    Rule{u"avec la télécommande Wii et", u"avec la souris et"},
+    Rule{u"essentiellement avec le Nunchuk", u"essentiellement avec le clavier"},
+    Rule{u"Inclinez le Nunchuk vers le haut ou le bas", u"Cliquez"},
+    Rule{u"inclinez le Nunchuk vers le haut ou le bas", u"cliquez"},
+    // German
+    Rule{u"Zeige nun mit der Wii-Fernbedienung auf den Bildschirm", u"Bewege nun die Maus"},
+    Rule{u"zeige mit der Wii-Fernbedienung auf den Bildschirm", u"bewege die Maus"},
+    Rule{u"wenn du mit der Wii-Fernbedienung auf den Bildschirm zeigst", u"wenn du die Maus bewegst"},
+    Rule{u"wenn du die Wii-Fernbedienung wegziehst", u"wenn du die Maus kurz nicht bewegst"},
+    Rule{u"Bewege die Wii-Fernbedienung vom Bildschirm weg", u"Lass die Maus einen Moment ruhen"},
+    Rule{u"Mit der Wii-Fernbedienung bedienst", u"Mit der Maus bedienst"},
+    Rule{u"hauptsächlich mit dem Nunchuk", u"hauptsächlich mit der Tastatur"},
+    Rule{u"Neige das Nunchuk nach oben und unten", u"Klicke"},
+    // Italian
+    Rule{u"quando il telecomando Wii viene puntato verso lo schermo", u"quando muovi il mouse"},
+    Rule{u"quando il telecomando Wii viene puntato altrove", u"quando il mouse resta fermo"},
+    Rule{u"quando il telecomando Wii è puntato lontano da esso", u"quando il mouse resta fermo"},
+    Rule{u"Punta il telecomando Wii lontano dallo schermo", u"Lascia fermo il mouse per un momento"},
+    Rule{u"punta il telecomando Wii verso lo schermo", u"muovi il mouse"},
+    Rule{u"Il telecomando Wii serve", u"Il mouse serve"},
+    Rule{u"soprattutto usando il Nunchuk", u"soprattutto usando la tastiera"},
+    Rule{u"Inclina il Nunchuk verso l'alto e il basso", u"Fai clic"},
+    Rule{u"inclina il Nunchuk verso l'alto e il basso", u"fai clic"},
+    // Dutch
+    Rule{u"als je met de Wii-afstandsbediening op het scherm richt", u"als je de muis beweegt"},
+    Rule{u"als je de Wii-afstandsbediening weg van het scherm richt", u"als je de muis even stil houdt"},
+    Rule{u"als je de Wii-afstandsbediening ergens anders op richt", u"als je de muis stil houdt"},
+    Rule{u"Richt nu met de Wii-afstandsbediening op het scherm", u"Beweeg nu de muis"},
+    Rule{u"Richt met de Wii-afstandsbediening op het scherm", u"Beweeg de muis"},
+    Rule{u"Richt de Wii-afstandsbediening weg van het scherm", u"Laat de muis even stil liggen"},
+    Rule{u"De Wii-afstandsbediening gebruik je", u"De muis gebruik je"},
+    Rule{u"voornamelijk met de Nunchuk", u"voornamelijk met het toetsenbord"},
+    Rule{u"Kantel de Nunchuk naar voren en naar achteren", u"Klik"},
+    Rule{u"kantel je de Nunchuk naar voren of naar achteren", u"klik je"},
+    // Portuguese
+    Rule{u"quando o Comando Wii é apontado para outro lado", u"quando o rato fica parado"},
+    Rule{u"Aponte o Comando Wii para fora do ecrã", u"Deixe o rato parado por um momento"},
+    Rule{u"aponte o Comando Wii para o ecrã", u"mova o rato"},
+    Rule{u"O Comando Wii é usado", u"O rato é usado"},
+    Rule{u"principalmente com o Nunchuk", u"principalmente com o teclado"},
+    Rule{u"Incline o Nunchuk para frente e para trás", u"Clique"},
+    Rule{u"incline o Nunchuk para cima e para baixo", u"clique"},
+    // Polish
+    Rule{u"gdy kontroler Wii Remote nie wskazuje ekranu", u"gdy myszka się nie rusza"},
+    Rule{u"gdy kontroler Wii Remote wskazuje ekran", u"gdy poruszasz myszką"},
+    Rule{u"wskaż kontrolerem Wii Remote ekran", u"porusz myszką"},
+    Rule{u"Odsuń Wii Remote od ekranu", u"Zostaw myszkę na chwilę w spokoju"},
+    Rule{u"Wii Remote wywołuje", u"Myszka wywołuje"},
+    Rule{u"za pomocą Nunchuka. Za jego pomocą", u"za pomocą klawiatury. Za jej pomocą"},
+    Rule{u"Przechylaj Nunchuk w górę i w dół", u"Kliknij"},
+    Rule{u"przechylaj Nunchuk w górę i w dół", u"kliknij"},
+    // Danish
+    Rule{u"forsvinder, når Wii-fjernbetjeningen peges mod skærmen", u"forsvinder, når musen holdes stille"},
+    Rule{u"når Wii-fjernbetjeningen peges mod skærmen", u"når musen bevæges"},
+    Rule{u"med Wii-fjernbetjeningen peget væk", u"med musen i ro"},
+    Rule{u"Peg Wii-fjernbetjeningen væk fra skærmen", u"Lad musen ligge stille et øjeblik"},
+    Rule{u"Peg Wii-fjernbetjeningen mod skærmen", u"Bevæg musen"},
+    Rule{u"Peg din Wii-fjernbetjening mod skærmen", u"Bevæg musen"},
+    Rule{u"Peg med Wii-fjernbetjeningen på skærmen", u"Bevæg musen"},
+    Rule{u"Wii-fjernbetjeningen er til", u"Musen er til"},
+    Rule{u"mest med Nunchuk-controlleren. Den", u"mest med tastaturet. Det"},
+    Rule{u"Vip Nunchuk-controlleren op og ned", u"Klik"},
+    Rule{u"vippe Nunchuk-controlleren op og ned", u"klikke"},
+    // Norwegian
+    Rule{u"stort sett nunchuken", u"stort sett tastaturet"},
+    Rule{u"Tilt nunchuken opp og ned", u"Klikk"},
+    Rule{u"tilter du nunchuken opp eller ned", u"klikker du"},
+    // Finnish
+    Rule{u"kun Wii-ohjaimella osoitetaan muualle", u"kun hiiri on hetken paikallaan"},
+    Rule{u"kun ruutua osoitetaan Wii-ohjaimella", u"kun hiirtä liikutetaan"},
+    Rule{u"jos Wii-ohjain osoittaa muualle", u"jos hiiri on paikallaan"},
+    Rule{u"Osoita Wii-ohjaimella pois ruudulla", u"Pidä hiirtä hetki paikallaan"},
+    Rule{u"Osoita nyt ruutua Wii-ohjaimella", u"Liikuta nyt hiirtä"},
+    Rule{u"osoittamalla ruutua Wii-ohjaimella", u"liikuttamalla hiirtä"},
+    Rule{u"Wii-ohjain on ohjauspaneelia", u"Hiiri on ohjauspaneelia"},
+    Rule{u"ohjataan Nunchuk-ohjaimella", u"ohjataan näppäimistöllä"},
+    Rule{u"kallistamalla Nunchuk-ohjainta ylös ja alas", u"napsauttamalla sitä"},
+    Rule{u"nostamalla tai laskemalla Nunchuk-ohjainta", u"napsauttamalla sitä"},
     // Every language: the small C sits on a blue ball drawn by a second texture that the
     // keyboard picture does not replace; 0x06 is the same C button at the usual icon size.
     Rule{u"<BUTTON_22>", u"<BUTTON_06>"},
@@ -71,7 +158,7 @@ bool MatchAt(const std::u16string& text, size_t at, std::u16string_view pattern)
     if (at + pattern.size() > text.size()) return false;
     for (size_t i = 0; i < pattern.size(); ++i) {
         const char16_t c = text[at + i];
-        if (pattern[i] == u' ' ? (c != u' ' && c != u'_') : c != pattern[i]) return false;
+        if (pattern[i] == u' ' ? (c != u' ' && c != u'_' && c != u'\u00A0') : c != pattern[i]) return false;
     }
     return true;
 }
@@ -94,7 +181,8 @@ bool Rewrite(std::u16string& text) {
 
 // Quick filter: every rule names the Wii Remote, the Nunchuk or the small C button.
 bool MayMatch(const std::u16string& text) {
-    return text.find(u"Wii") != std::u16string::npos || text.find(u"Nunchuk") != std::u16string::npos ||
+    // "unchuk" also catches the Norwegian "nunchuken"; "Nunchuck" is a typo in one English line.
+    return text.find(u"Wii") != std::u16string::npos || text.find(u"unchuk") != std::u16string::npos ||
            text.find(u"Nunchuck") != std::u16string::npos || text.find(u"<BUTTON_22>") != std::u16string::npos;
 }
 
