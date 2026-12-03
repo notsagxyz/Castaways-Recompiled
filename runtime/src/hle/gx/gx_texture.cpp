@@ -1,5 +1,6 @@
 ﻿// gx_texture.cpp - Texture Object and TLUT Functions
 #include "gx_internal.h"
+#include "castaway_button_icons.h"
 #include "runtime_log.h"
 
 #include <algorithm>
@@ -255,6 +256,7 @@ extern "C" void GX__InitTexObj_801707f8(uint32_t oa, uint32_t da, uint32_t w, ui
     GXInitTexObj(obj, GuestToHostPtr(da), (u16)w, (u16)h, (GXTexFmt)f, (GXTexWrapMode)ws, (GXTexWrapMode)wt, (GXBool)m); MarkHostTexObjConstructed(oa);
     // Also write to guest memory so reads work
     WriteGuestTexObj(oa, canonicalDataAddr, (u16)w, (u16)h, f, ws, wt, m != 0, false, 0);
+    CastawayButtonIcons::TexObjInitialized();
 }
 PPC_NATIVE_OVERRIDE_VOID(8037aaec, GX__InitTexObj_801707f8, (uint32_t oa, uint32_t da, uint32_t w, uint32_t h, uint32_t f, uint32_t ws, uint32_t wt, uint32_t m), (oa, da, w, h, f, ws, wt, m));
 
@@ -437,6 +439,13 @@ extern "C" void GX__LoadTexObj_80170f2c(uint32_t oa, uint32_t tid) {
                     meta.width, meta.height);
         }
         BindUnloadableTexturePlaceholder(tid);
+        return;
+    }
+    // Wii button icons drawn as keyboard keys and the mouse (castaway_button_icons.cpp). The
+    // zeroed binding record makes the next real texture in this slot load again.
+    if (GXTexObj* picture = CastawayButtonIcons::Replacement(oa, meta.dataAddr, meta.width, meta.height)) {
+        g_boundTexMaps[tid] = BoundTexInfo{};
+        GXLoadTexObj(picture, (GXTexMapID)tid);
         return;
     }
     const float maxMipLevel = static_cast<float>(ComputeMaxMipLevel(meta.width, meta.height));

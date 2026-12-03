@@ -84,6 +84,7 @@ struct RuntimeUserConfig {
     std::optional<int32_t> cameraSpeed;
     std::optional<bool> cameraInvertY;
     std::optional<bool> originalControls;
+    std::optional<bool> pcButtonIcons;
     std::map<std::string, std::string> controllerExpressions;
     // [keyboard]: action name -> comma-separated SDL scancode names (keyboard_bindings.cpp).
     std::map<std::string, std::string> keyboardBindings;
@@ -386,6 +387,7 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     config.cameraSpeed = FindConfigInt(document, "controller", "camera_speed");
     config.cameraInvertY = FindConfigValue<bool>(document, "controller", "camera_invert_y");
     config.originalControls = FindConfigValue<bool>(document, "controller", "original_controls");
+    config.pcButtonIcons = FindConfigValue<bool>(document, "controller", "pc_button_icons");
 
     if (const auto* section = document.contains("controller") ? &document.at("controller") : nullptr;
         section != nullptr && section->is_table()) {
@@ -704,6 +706,16 @@ inline bool OriginalControls(bool fallback = false) {
 inline bool SetOriginalControls(bool value) {
     Mutable().originalControls = value;
     return WriteSetting("controller", "original_controls", value ? "true" : "false");
+}
+
+// On-screen button prompts: true = keyboard and mouse (default), false = the game's Wii buttons.
+inline bool PcButtonIcons(bool fallback = true) {
+    return Get().pcButtonIcons.value_or(fallback);
+}
+
+inline bool SetPcButtonIcons(bool value) {
+    Mutable().pcButtonIcons = value;
+    return WriteSetting("controller", "pc_button_icons", value ? "true" : "false");
 }
 
 inline bool SetCameraInvertY(bool value) {

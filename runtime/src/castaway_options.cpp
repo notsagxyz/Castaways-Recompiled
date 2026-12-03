@@ -10,6 +10,7 @@
 
 #include "abi_bridge.h"
 #include "castaway_camera.h"
+#include "castaway_button_icons.h"
 #include "keyboard_bindings.h"
 #include "memory.h"
 #include "runtime_config.h"
@@ -206,6 +207,12 @@ void DrawControlsPage(float scale, const ImVec2& size) {
                        Text("Click a key to change it: Delete clears it, Escape cancels.",
                             "Hacé clic en una tecla para cambiarla: Supr la borra, Esc cancela."));
     ImGui::Spacing();
+    // Button pictures in tutorials and hints: the keys and mouse below, or the game's Wii buttons.
+    const bool pcIcons = CastawayButtonIcons::Enabled();
+    if (ChoiceRow("icons", Text("On-screen buttons", "Botones en pantalla"),
+                  pcIcons ? Text("Keyboard and mouse", "Teclado y mouse") : Text("Wii", "Wii"), scale)) {
+        CastawayButtonIcons::SetEnabled(!pcIcons);
+    }
     const float listHeight = size.y - ImGui::GetCursorPosY() - 150.0f * scale;
     ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
     if (ImGui::BeginChild("##keys", ImVec2(0.0f, listHeight), ImGuiChildFlags_None)) {
