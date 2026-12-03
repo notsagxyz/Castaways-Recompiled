@@ -20,6 +20,7 @@
 // Addresses and offsets are from the decompilation.
 
 #include "castaway_camera.h"
+#include "castaway_action_menu.h"
 
 #include "abi_bridge.h"
 #include "keyboard_bindings.h"
@@ -251,6 +252,11 @@ void HandleSdlEvent(const SDL_Event& event) noexcept {
         break;
     case SDL_EVENT_MOUSE_WHEEL: {
         const float notches = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
+        // An open action list takes the wheel to choose a row (castaway_action_menu.cpp).
+        if (CastawayActionMenu::Open()) {
+            CastawayActionMenu::AddWheel(notches);
+            break;
+        }
         std::lock_guard lock(g_pendingMutex);
         g_pending.wheel += notches;
         break;

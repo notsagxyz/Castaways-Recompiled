@@ -4,7 +4,8 @@
 // (variables filled in, <BUTTON_xx> tags still there). The wrapper below rewrites the Wii phrases
 // in that string before Build sees it: "point the Wii Remote away" becomes leaving the mouse still
 // (wii_remote_input.cpp sends the pointer away after 1.5 s), "point at the screen" becomes moving
-// the mouse, the Nunchuk becomes the keyboard. Only short phrases are matched, so the game's own
+// the mouse, the Nunchuk becomes the keyboard and tilting it to choose an action becomes the
+// mouse wheel (castaway_action_menu.cpp). Only short phrases are matched, so the game's own
 // text stays in the game files. English and Spanish for now. It follows the Options choice
 // "On-screen buttons": with the Wii buttons the game's text is left alone.
 //
@@ -45,6 +46,9 @@ constexpr std::array kRules = {
     Rule{u"with the Wii Remote pointed away", u"with the mouse left still"},
     Rule{u"The Wii Remote is for", u"The mouse is for"},
     Rule{u"mostly with the Nunchuk", u"mostly with the keyboard"},
+    Rule{u"Tilt the Nunchuk up and down", u"Turn the mouse wheel"},
+    Rule{u"tilt the Nunchuk up or down", u"turn the mouse wheel"},
+    Rule{u"tilt the Nunchuck up or down", u"turn the mouse wheel"},
     // Spanish
     Rule{u"Apunta con el mando de Wii fuera de la pantalla", u"Deja el ratón quieto un momento"},
     Rule{u"cuando el mando de Wii apunta fuera de la pantalla", u"cuando dejas el ratón quieto"},
@@ -55,6 +59,11 @@ constexpr std::array kRules = {
     Rule{u"El mando de Wii se emplea", u"El ratón se emplea"},
     Rule{u"con el mando de Wii y", u"con el ratón y"},
     Rule{u"básicamente con el Nunchuk", u"básicamente con el teclado"},
+    Rule{u"Inclina el Nunchuk hacia delante y hacia atrás", u"Gira la rueda del ratón"},
+    Rule{u"inclina el Nunchuk hacia delante o hacia atrás", u"gira la rueda del ratón"},
+    // Every language: the small C sits on a blue ball drawn by a second texture that the
+    // keyboard picture does not replace; the plain C (0x0C) is the same button.
+    Rule{u"<BUTTON_22>", u"<BUTTON_0C>"},
 };
 
 bool MatchAt(const std::u16string& text, size_t at, std::u16string_view pattern) {
@@ -82,9 +91,10 @@ bool Rewrite(std::u16string& text) {
     return changed;
 }
 
-// Quick filter: every rule names the Wii Remote, the Wii controller or the Nunchuk.
+// Quick filter: every rule names the Wii Remote, the Nunchuk or the small C button.
 bool MayMatch(const std::u16string& text) {
-    return text.find(u"Wii") != std::u16string::npos || text.find(u"Nunchuk") != std::u16string::npos;
+    return text.find(u"Wii") != std::u16string::npos || text.find(u"Nunchuk") != std::u16string::npos ||
+           text.find(u"Nunchuck") != std::u16string::npos || text.find(u"<BUTTON_22>") != std::u16string::npos;
 }
 
 std::mutex g_mutex;
