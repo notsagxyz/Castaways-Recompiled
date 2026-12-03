@@ -40,6 +40,7 @@ struct Rule {
 constexpr std::array kRules = {
     // English
     Rule{u"Point the Wii Remote away from the screen", u"Leave the mouse still for a moment"},
+    Rule{u"Now Point the Wii Remote at the screen", u"Now move the mouse"},
     Rule{u"Point the Wii Remote at the screen", u"Move the mouse"},
     Rule{u"point the Wii Remote at the screen", u"move the mouse"},
     Rule{u"with the Wii Remote is pointed at the screen", u"when the mouse moves"},
@@ -96,17 +97,19 @@ constexpr std::array kRules = {
     Rule{u"inclina il Nunchuk verso l'alto e il basso", u"fai clic"},
     // Dutch
     Rule{u"als je met de Wii-afstandsbediening op het scherm richt", u"als je de muis beweegt"},
-    Rule{u"als je de Wii-afstandsbediening weg van het scherm richt", u"als je de muis even stil houdt"},
-    Rule{u"als je de Wii-afstandsbediening ergens anders op richt", u"als je de muis stil houdt"},
+    Rule{u"als je de Wii-afstandsbediening weg van het scherm richt", u"als je de muis even stilhoudt"},
+    Rule{u"als je de Wii-afstandsbediening ergens anders op richt", u"als je de muis stilhoudt"},
     Rule{u"Richt nu met de Wii-afstandsbediening op het scherm", u"Beweeg nu de muis"},
     Rule{u"Richt met de Wii-afstandsbediening op het scherm", u"Beweeg de muis"},
-    Rule{u"Richt de Wii-afstandsbediening weg van het scherm", u"Laat de muis even stil liggen"},
+    Rule{u"Richt de Wii-afstandsbediening weg van het scherm", u"Laat de muis even stilliggen"},
     Rule{u"De Wii-afstandsbediening gebruik je", u"De muis gebruik je"},
     Rule{u"voornamelijk met de Nunchuk", u"voornamelijk met het toetsenbord"},
     Rule{u"Kantel de Nunchuk naar voren en naar achteren", u"Klik"},
     Rule{u"kantel je de Nunchuk naar voren of naar achteren", u"klik je"},
     // Portuguese
     Rule{u"quando o Comando Wii é apontado para outro lado", u"quando o rato fica parado"},
+    Rule{u"quando o Comando Remoto Wii é apontado para o ecrã", u"quando o rato se move"},
+    Rule{u"com o Comando Remoto Wii apontado para longe", u"com o rato parado"},
     Rule{u"Aponte o Comando Wii para fora do ecrã", u"Deixe o rato parado por um momento"},
     Rule{u"aponte o Comando Wii para o ecrã", u"mova o rato"},
     Rule{u"O Comando Wii é usado", u"O rato é usado"},
@@ -115,7 +118,7 @@ constexpr std::array kRules = {
     Rule{u"incline o Nunchuk para cima e para baixo", u"clique"},
     // Polish
     Rule{u"gdy kontroler Wii Remote nie wskazuje ekranu", u"gdy myszka się nie rusza"},
-    Rule{u"gdy kontroler Wii Remote wskazuje ekran", u"gdy poruszasz myszką"},
+    Rule{u"gdy kontroler Wii Remote wskazuje ekran", u"gdy poruszysz myszką"},
     Rule{u"wskaż kontrolerem Wii Remote ekran", u"porusz myszką"},
     Rule{u"Odsuń Wii Remote od ekranu", u"Zostaw myszkę na chwilę w spokoju"},
     Rule{u"Wii Remote wywołuje", u"Myszka wywołuje"},
@@ -135,9 +138,20 @@ constexpr std::array kRules = {
     Rule{u"Vip Nunchuk-controlleren op og ned", u"Klik"},
     Rule{u"vippe Nunchuk-controlleren op og ned", u"klikke"},
     // Norwegian
+    Rule{u"ved å peke på skjermen med Wii-fjernkontrollen", u"ved å bevege musen"},
+    Rule{u"når du peker på skjermen med Wii-fjernkontrollen", u"når du beveger musen"},
+    Rule{u"når du peker bort med Wii-fjernkontrollen", u"når du lar musen ligge i ro"},
+    Rule{u"når Wii-fjernkontrollen ikke peker på skjermen", u"når musen ligger i ro"},
+    Rule{u"Nå kan du peke med Wii-fjernkontrollen på skjermen", u"Nå kan du bevege musen"},
+    Rule{u"Pek bort fra skjermen med Wii-fjernkontrollen", u"La musen ligge i ro en liten stund"},
+    Rule{u"Wii-fjernkontrollen er til brukergrensesnittet", u"Musen er til brukergrensesnittet"},
     Rule{u"stort sett nunchuken", u"stort sett tastaturet"},
+    Rule{u"Den kontrollerer simmen", u"Det kontrollerer simmen"},
     Rule{u"Tilt nunchuken opp og ned", u"Klikk"},
     Rule{u"tilter du nunchuken opp eller ned", u"klikker du"},
+    // Swedish
+    Rule{u"Wii-fjärrkontrollen är till för", u"Musen är till för"},
+    Rule{u"Rikta Wii-fjärrkontrollen bort från skärmen", u"Låt musen ligga still en stund"},
     // Finnish
     Rule{u"kun Wii-ohjaimella osoitetaan muualle", u"kun hiiri on hetken paikallaan"},
     Rule{u"kun ruutua osoitetaan Wii-ohjaimella", u"kun hiirtä liikutetaan"},
