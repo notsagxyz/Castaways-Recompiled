@@ -621,9 +621,9 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     // A mouse left alone counts as a Wii Remote pointed away from the screen: the game asks for that
     // (its tutorial: "Point the Wii_Remote away from the screen") and plays best that way with the
     // Nunchuk, which is the keyboard here, and a mouse cannot leave a fullscreen picture. After the
-    // same 5 s that hide the Windows cursor the pointer goes away; any movement or button brings it
+    // same 1.5 s that hide the Windows cursor the pointer goes away; any movement or button brings it
     // back where the mouse is.
-    constexpr uint64_t kPointerAwayMs = 5000;
+    constexpr uint64_t kPointerAwayMs = 1500;
     static uint64_t lastMouseActivity = SDL_GetTicks();
     const SDL_MouseButtonFlags anyButton = SDL_BUTTON_LMASK | SDL_BUTTON_MMASK | SDL_BUTTON_RMASK | SDL_BUTTON_X1MASK | SDL_BUTTON_X2MASK;
     if (mouseMoved || (mouse & anyButton) != 0) {

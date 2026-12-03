@@ -12,6 +12,7 @@
 
 #include "castaway_button_icons.h"
 
+#include "castaway_camera.h"
 #include "keyboard_bindings.h"
 #include "memory.h"
 #include "runtime_config.h"
@@ -58,20 +59,45 @@ constexpr uint32_t kTextureBaseImage = 0x74u;            // image data passed to
 
 // What each button index shows, from UIButtonImages::DefineIDs (CRC32 of the upper-case shader
 // name): index 0x00 is "button_wii_Z", 0x09 "button_wii_Banalog" (B + stick), and so on.
-enum class Part : uint8_t { None, A, B, C, Z, One, Two, Minus, Stick, Dpad, Up, Down, Left, Right };
+enum class Part : uint8_t {
+    None, A, B, C, Z, One, Two, Minus, Stick, Dpad, Up, Down, Left, Right,
+    LookAround, LookLeft, LookRight, ZoomIn, ZoomOut,  // camera tips: D-pad on the Wii
+};
 struct Icon {
     Part first = Part::None;
     Part second = Part::None;
 };
 constexpr std::array<Icon, kButtonCount> kIcons = {{
-    {Part::Z},           {Part::B},     {Part::Stick}, {Part::Dpad},  {Part::Dpad},  {Part::One},
-    {Part::C},           {Part::One},   {Part::Two},   {Part::B, Part::Stick},       {Part::Down},
-    {Part::C, Part::Minus},             {Part::C},     {Part::Two},   {Part::C, Part::A},
-    {Part::Up},          {Part::Z, Part::Dpad},        {Part::Stick}, {Part::Left},  {Part::B},
-    {Part::Right},       {Part::Left},  {Part::Right}, {Part::Left},  {Part::Right}, {Part::Up},
-    {Part::Down},        {Part::A},
-    {}, {}, {}, {}, {}, {},  // 0x1C-0x21: HUD icons (pause, tools, inventory, ...), not buttons
-    {Part::C},
+    {Part::Z},                 // 0x00
+    {Part::B},                 // 0x01
+    {Part::Stick},             // 0x02
+    {Part::Dpad},              // 0x03
+    {Part::LookAround},        // 0x04 "Look around using ..."
+    {Part::One},               // 0x05
+    {Part::C},                 // 0x06
+    {Part::One},               // 0x07
+    {Part::Two},               // 0x08
+    {Part::B, Part::Stick},    // 0x09
+    {Part::Down},              // 0x0A
+    {Part::C, Part::Minus},    // 0x0B
+    {Part::C},                 // 0x0C
+    {Part::Two},               // 0x0D
+    {Part::C, Part::A},        // 0x0E
+    {Part::Up},                // 0x0F
+    {Part::Z, Part::Dpad},     // 0x10
+    {Part::Stick},             // 0x11
+    {Part::Left},              // 0x12
+    {Part::B},                 // 0x13
+    {Part::Right},             // 0x14
+    {Part::Left},              // 0x15
+    {Part::Right},             // 0x16
+    {Part::LookLeft},          // 0x17 "Look left and right with ... and ..."
+    {Part::LookRight},         // 0x18
+    {Part::ZoomIn},            // 0x19 "Zoom in and out with ... and ..."
+    {Part::ZoomOut},           // 0x1A
+    {Part::A},                 // 0x1B
+    {}, {}, {}, {}, {}, {},    // 0x1C-0x21: HUD icons (pause, tools, inventory, ...), not buttons
+    {Part::C},                 // 0x22
 }};
 
 std::atomic<int> g_enabled{-1};  // -1 = not read from Config.toml yet
@@ -163,11 +189,21 @@ void Scan() {
 // What to draw for each part, from the current keys
 // ---------------------------------------------------------------------------------------------
 enum class Shape : uint8_t { Key, Arrow, Arrows4, Mouse };
+enum class MouseButton : uint8_t { Left, Right, Wheel };
 struct Visual {
     Shape shape = Shape::Key;
     std::string label;
     int direction = 0;  // Arrow: 0 up, 1 down, 2 left, 3 right
+    MouseButton button = MouseButton::Left;  // Mouse: the lit button
+    int mouseArrow = -1;                     // Mouse: arrow beside it, as `direction`, or none
 };
+
+Visual MouseVisual(MouseButton button, int arrow = -1) {
+    Visual visual{Shape::Mouse};
+    visual.button = button;
+    visual.mouseArrow = arrow;
+    return visual;
+}
 
 using KeyboardBindings::Action;
 
@@ -237,8 +273,8 @@ Visual FourKeys(Action up, Action left, Action down, Action right, const char* f
 
 Visual Resolve(Part part) {
     switch (part) {
-    case Part::A: return {Shape::Mouse};
-    case Part::Z: return FirstKey(Action::Z) == SDL_SCANCODE_UNKNOWN ? Visual{Shape::Mouse} : KeyVisual(Action::Z, "Z");
+    case Part::A: return MouseVisual(MouseButton::Left);
+    case Part::Z: return FirstKey(Action::Z) == SDL_SCANCODE_UNKNOWN ? MouseVisual(MouseButton::Left) : KeyVisual(Action::Z, "Z");
     case Part::B: return KeyVisual(Action::B, "B");
     case Part::C: return KeyVisual(Action::C, "C");
     case Part::One: return KeyVisual(Action::One, "1");
@@ -250,6 +286,18 @@ Visual Resolve(Part part) {
     case Part::Right: return KeyVisual(Action::Right, "Right");
     case Part::Dpad: return FourKeys(Action::Up, Action::Left, Action::Down, Action::Right, "D-pad");
     case Part::Stick: return FourKeys(Action::StickUp, Action::StickLeft, Action::StickDown, Action::StickRight, "Move");
+    // With the mouse camera on, these tips point at the mouse: right button + drag turns, the
+    // wheel moves closer and farther (castaway_camera.cpp). Otherwise the D-pad does it.
+    case Part::LookAround:
+        return CastawayCamera::Enabled() ? MouseVisual(MouseButton::Right) : Resolve(Part::Dpad);
+    case Part::LookLeft:
+        return CastawayCamera::Enabled() ? MouseVisual(MouseButton::Right, 2) : Resolve(Part::Left);
+    case Part::LookRight:
+        return CastawayCamera::Enabled() ? MouseVisual(MouseButton::Right, 3) : Resolve(Part::Right);
+    case Part::ZoomIn:
+        return CastawayCamera::Enabled() ? MouseVisual(MouseButton::Wheel, 0) : Resolve(Part::Up);
+    case Part::ZoomOut:
+        return CastawayCamera::Enabled() ? MouseVisual(MouseButton::Wheel, 1) : Resolve(Part::Down);
     case Part::None: break;
     }
     return {};
@@ -262,7 +310,7 @@ uint64_t KeysSignature() {
             hash = (hash ^ static_cast<uint64_t>(key)) * 1099511628211ull;
         }
     }
-    return hash;
+    return (hash ^ (CastawayCamera::Enabled() ? 1u : 0u)) * 1099511628211ull;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -448,7 +496,7 @@ void DrawText(Canvas& canvas, const std::string& text, float cx, float cy, float
 // Natural width of a part drawn `size` pixels tall.
 float PartWidth(const Visual& visual, float size) {
     switch (visual.shape) {
-    case Shape::Mouse: return size * 0.72f;
+    case Shape::Mouse: return size * (visual.mouseArrow >= 0 ? 1.14f : 0.72f);
     case Shape::Key: {
         const float cap = size * (visual.label.size() <= 1 ? 0.40f : 0.30f);
         return std::max(size, TextWidth(visual.label, cap) + size * 0.46f);
@@ -486,27 +534,47 @@ void DrawKey(Canvas& canvas, const Visual& visual, float x0, float y0, float w, 
     }
 }
 
-// A mouse seen from above with the left button lit.
-void DrawMouse(Canvas& canvas, float x0, float y0, float w, float h) {
+// A mouse seen from above with one button (or the wheel) lit, and maybe an arrow beside it: on
+// the left for "left", on the right otherwise.
+void DrawMouse(Canvas& canvas, const Visual& visual, float x0, float y0, float h) {
+    const float w = h * 0.72f;
+    const float arrowRoom = h * 0.42f;
+    if (visual.mouseArrow == 2) x0 += arrowRoom;
     const float border = std::max(1.5f, h * 0.06f);
     const float radius = w * 0.5f;
     const float split = y0 + h * 0.44f;
     const float mid = x0 + w * 0.5f;
     FillRoundRect(canvas, x0, y0, x0 + w, y0 + h, radius, kInk, kInk);
     FillRoundRect(canvas, x0 + border, y0 + border, x0 + w - border, y0 + h - border, radius - border, kFaceTop, kFaceBottom);
-    // Left button: the body's inner shape above the split, left of the middle.
-    for (int y = std::max(0, static_cast<int>(y0)); y < std::min(canvas.height, static_cast<int>(std::ceil(split))); ++y) {
-        for (int x = std::max(0, static_cast<int>(x0)); x < std::min(canvas.width, static_cast<int>(std::ceil(mid))); ++x) {
-            const float d = RoundRectDistance(x + 0.5f, y + 0.5f, x0 + border, y0 + border, x0 + w - border,
-                                              y0 + h - border, radius - border);
-            const float coverage = std::clamp(0.5f - d, 0.0f, 1.0f) * std::clamp(split - (y + 0.5f), 0.0f, 1.0f) *
-                                   std::clamp(mid - (x + 0.5f), 0.0f, 1.0f);
-            canvas.Blend(x, y, kAccent, coverage);
+    if (visual.button != MouseButton::Wheel) {
+        // The lit button: the body's inner shape above the split, on its side of the middle.
+        const bool left = visual.button == MouseButton::Left;
+        for (int y = std::max(0, static_cast<int>(y0)); y < std::min(canvas.height, static_cast<int>(std::ceil(split))); ++y) {
+            for (int x = std::max(0, static_cast<int>(x0)); x < std::min(canvas.width, static_cast<int>(std::ceil(x0 + w))); ++x) {
+                const float d = RoundRectDistance(x + 0.5f, y + 0.5f, x0 + border, y0 + border, x0 + w - border,
+                                                  y0 + h - border, radius - border);
+                const float side = left ? mid - (x + 0.5f) : (x + 0.5f) - mid;
+                const float coverage = std::clamp(0.5f - d, 0.0f, 1.0f) * std::clamp(split - (y + 0.5f), 0.0f, 1.0f) *
+                                       std::clamp(side, 0.0f, 1.0f);
+                canvas.Blend(x, y, kAccent, coverage);
+            }
         }
     }
     const float line = border * 0.8f;
     FillRoundRect(canvas, mid - line * 0.5f, y0 + border, mid + line * 0.5f, split, 0.0f, kInk, kInk);
     FillRoundRect(canvas, x0 + border, split - line * 0.5f, x0 + w - border, split + line * 0.5f, 0.0f, kInk, kInk);
+    if (visual.button == MouseButton::Wheel) {
+        const float ww = w * 0.2f;
+        FillRoundRect(canvas, mid - ww * 0.5f - line, y0 + h * 0.12f - line, mid + ww * 0.5f + line, y0 + h * 0.36f + line,
+                      ww, kInk, kInk);
+        FillRoundRect(canvas, mid - ww * 0.5f, y0 + h * 0.12f, mid + ww * 0.5f, y0 + h * 0.36f, ww * 0.5f, kAccent, kAccent);
+    }
+    if (visual.mouseArrow >= 0) {
+        const float ax = visual.mouseArrow == 2 ? x0 - arrowRoom * 0.5f : x0 + w + arrowRoom * 0.5f;
+        const float ay = visual.button == MouseButton::Wheel ? y0 + h * 0.3f : y0 + h * 0.5f;
+        FillArrow(canvas, ax, ay, h * 0.36f, visual.mouseArrow, kHalo);
+        FillArrow(canvas, ax, ay, h * 0.26f, visual.mouseArrow, kInk);
+    }
 }
 
 void DrawPlus(Canvas& canvas, float cx, float cy, float size) {
@@ -535,7 +603,7 @@ Canvas DrawIcon(const Icon& icon, int width, int height) {
     for (size_t i = 0; i < parts.size(); ++i) {
         const float w = PartWidth(parts[i], size);
         if (parts[i].shape == Shape::Mouse) {
-            DrawMouse(canvas, x, y, w, size);
+            DrawMouse(canvas, parts[i], x, y, size);
         } else {
             DrawKey(canvas, parts[i], x, y, w, size);
         }
@@ -555,7 +623,9 @@ std::vector<uint8_t> MipChain(const Canvas& canvas, int& levels) {
     int w = canvas.width, h = canvas.height;
     levels = 0;
     while (true) {
-        for (const Color& c : level) {
+        // Rows bottom first: Apt draws button pictures with the texture's rows reversed.
+        for (int y = h - 1; y >= 0; --y) for (int x = 0; x < w; ++x) {
+            const Color& c = level[static_cast<size_t>(y) * w + x];
             out.push_back(static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.0f, 1.0f) * 255.0f)));
             out.push_back(static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.0f, 1.0f) * 255.0f)));
             out.push_back(static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.0f, 1.0f) * 255.0f)));

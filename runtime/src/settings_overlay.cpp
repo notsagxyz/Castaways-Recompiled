@@ -141,7 +141,7 @@ constexpr std::array<const char*, PAD_BUTTON_COUNT> kPlayStationPreset = {
 
 using Clock = std::chrono::steady_clock;
 
-constexpr auto kCursorAutoHideDelay = std::chrono::seconds(5);
+constexpr auto kCursorAutoHideDelay = std::chrono::milliseconds(1500);
 Clock::time_point g_lastMouseActivity{Clock::now()};
 bool g_cursorHidden = false;
 
