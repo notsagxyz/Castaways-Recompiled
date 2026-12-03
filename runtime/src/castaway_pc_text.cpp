@@ -4,10 +4,11 @@
 // (variables filled in, <BUTTON_xx> tags still there). The wrapper below rewrites the Wii phrases
 // in that string before Build sees it: "point the Wii Remote away" becomes leaving the mouse still
 // (wii_remote_input.cpp sends the pointer away after 1.5 s), "point at the screen" becomes moving
-// the mouse, the Nunchuk becomes the keyboard and tilting it to choose an action becomes the
-// mouse wheel (castaway_action_menu.cpp). Only short phrases are matched, so the game's own
-// text stays in the game files. English and Spanish for now. It follows the Options choice
-// "On-screen buttons": with the Wii buttons the game's text is left alone.
+// the mouse, the Nunchuk becomes the keyboard, and tilting it to choose among an object's actions
+// becomes clicking the one you want (the action list follows the pointer too). Only short
+// phrases are matched, so the game's own text stays in the game files. English and Spanish for
+// now. It follows the Options choice "On-screen buttons": with the Wii buttons the game's text
+// is left alone.
 //
 // The rewritten string goes to guest memory from the game's own operator new[], once per distinct
 // result, and is kept: Build may keep pointers into it, and there are only a few such lines.
@@ -46,9 +47,9 @@ constexpr std::array kRules = {
     Rule{u"with the Wii Remote pointed away", u"with the mouse left still"},
     Rule{u"The Wii Remote is for", u"The mouse is for"},
     Rule{u"mostly with the Nunchuk", u"mostly with the keyboard"},
-    Rule{u"Tilt the Nunchuk up and down", u"Turn the mouse wheel"},
-    Rule{u"tilt the Nunchuk up or down", u"turn the mouse wheel"},
-    Rule{u"tilt the Nunchuck up or down", u"turn the mouse wheel"},
+    Rule{u"Tilt the Nunchuk up and down", u"Click"},
+    Rule{u"tilt the Nunchuk up or down", u"click"},
+    Rule{u"tilt the Nunchuck up or down", u"click"},
     // Spanish
     Rule{u"Apunta con el mando de Wii fuera de la pantalla", u"Deja el ratón quieto un momento"},
     Rule{u"cuando el mando de Wii apunta fuera de la pantalla", u"cuando dejas el ratón quieto"},
@@ -59,11 +60,11 @@ constexpr std::array kRules = {
     Rule{u"El mando de Wii se emplea", u"El ratón se emplea"},
     Rule{u"con el mando de Wii y", u"con el ratón y"},
     Rule{u"básicamente con el Nunchuk", u"básicamente con el teclado"},
-    Rule{u"Inclina el Nunchuk hacia delante y hacia atrás", u"Gira la rueda del ratón"},
-    Rule{u"inclina el Nunchuk hacia delante o hacia atrás", u"gira la rueda del ratón"},
+    Rule{u"Inclina el Nunchuk hacia delante y hacia atrás", u"Haz clic"},
+    Rule{u"inclina el Nunchuk hacia delante o hacia atrás", u"haz clic"},
     // Every language: the small C sits on a blue ball drawn by a second texture that the
-    // keyboard picture does not replace; the plain C (0x0C) is the same button.
-    Rule{u"<BUTTON_22>", u"<BUTTON_0C>"},
+    // keyboard picture does not replace; 0x06 is the same C button at the usual icon size.
+    Rule{u"<BUTTON_22>", u"<BUTTON_06>"},
 };
 
 bool MatchAt(const std::u16string& text, size_t at, std::u16string_view pattern) {
