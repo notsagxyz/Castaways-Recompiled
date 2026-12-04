@@ -1,4 +1,5 @@
-//! Can this PC build and run the game? Windows version, CPU level, memory, free disk space.
+//! Can this PC build and run the game? System version, CPU level, memory, free disk space, and the
+//! tools the build needs (.NET; on macOS also Apple's compiler).
 
 use std::path::Path;
 
@@ -41,20 +42,31 @@ const RESERVED_RAM: u64 = 3 * 1024 * 1024 * 1024;
 pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
     let mut checks = Vec::new();
 
-    let (major, minor, build) = windows_version();
-    checks.push(match (major, build) {
-        (10, b) if b >= 22000 => Check { name: "Windows", status: Status::Ok, detail: format!("Windows 11 (build {b})") },
-        (10, b) if b >= 10240 => Check { name: "Windows", status: Status::Ok, detail: format!("Windows 10 (build {b})") },
-        _ => Check {
-            name: "Windows",
-            status: Status::Fail,
-            detail: format!("Windows {major}.{minor} (build {build}); Windows 10 or 11 (64-bit) is required"),
-        },
-    });
+    #[cfg(not(target_os = "macos"))]
+    {
+        let (major, minor, build) = windows_version();
+        checks.push(match (major, build) {
+            (10, b) if b >= 22000 => Check { name: "Windows", status: Status::Ok, detail: format!("Windows 11 (build {b})") },
+            (10, b) if b >= 10240 => Check { name: "Windows", status: Status::Ok, detail: format!("Windows 10 (build {b})") },
+            _ => Check {
+                name: "Windows",
+                status: Status::Fail,
+                detail: format!("Windows {major}.{minor} (build {build}); Windows 10 or 11 (64-bit) is required"),
+            },
+        });
+    }
+    #[cfg(target_os = "macos")]
+    checks.extend(macos::checks());
 
     let v3 = cpu_has(&["avx2", "fma", "bmi1", "bmi2", "lzcnt", "movbe"]);
     let v2 = cpu_has(&["sse4.2", "popcnt", "ssse3"]);
-    checks.push(if v3 {
+    checks.push(if cfg!(target_os = "macos") {
+        if cfg!(target_arch = "aarch64") {
+            Check { name: "Processor", status: Status::Ok, detail: "Apple Silicon".into() }
+        } else {
+            Check { name: "Processor", status: Status::Fail, detail: "Intel Macs are not supported: the game needs an Apple Silicon Mac (M1 or newer)".into() }
+        }
+    } else if v3 {
         Check { name: "Processor", status: Status::Ok, detail: "x86-64-v3 (AVX2, FMA, BMI2)".into() }
     } else if v2 {
         Check {
@@ -98,7 +110,7 @@ pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
     checks.push(Check {
         name: "Graphics",
         status: Status::Ok,
-        detail: "Direct3D 12 or Vulkan; the game picks one when it starts".into(),
+        detail: if cfg!(target_os = "macos") { "Metal".into() } else { "Direct3D 12 or Vulkan; the game picks one when it starts".into() },
     });
 
     checks.push(dotnet_check());
@@ -183,7 +195,7 @@ fn windows_version() -> (u32, u32, u32) {
     (info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn windows_version() -> (u32, u32, u32) {
     (0, 0, 0)
 }
@@ -200,7 +212,13 @@ fn memory() -> (u64, u64) {
     (status.ullTotalPhys, status.ullAvailPhys)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn memory() -> (u64, u64) {
+    let total = macos::run("sysctl", &["-n", "hw.memsize"]).and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+    (total, 0)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn memory() -> (u64, u64) {
     (0, 0)
 }
@@ -220,7 +238,47 @@ pub fn free_space(path: &Path) -> Option<u64> {
     (ok != 0).then_some(free)
 }
 
+/// Free bytes on the volume that holds `path` (or its nearest existing parent), from `df -k`.
 #[cfg(not(windows))]
-pub fn free_space(_: &Path) -> Option<u64> {
-    None
+pub fn free_space(path: &Path) -> Option<u64> {
+    let mut existing = path;
+    while !existing.exists() {
+        existing = existing.parent()?;
+    }
+    let output = std::process::Command::new("/bin/df").arg("-k").arg(existing).output().ok()?;
+    // Header, then "Filesystem 1024-blocks Used Available Capacity ...".
+    let text = String::from_utf8_lossy(&output.stdout);
+    let available: u64 = text.lines().nth(1)?.split_whitespace().nth(3)?.parse().ok()?;
+    Some(available * 1024)
+}
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use super::{Check, Status};
+
+    /// The output of a system tool, if it ran and succeeded.
+    pub fn run(program: &str, args: &[&str]) -> Option<String> {
+        let output = std::process::Command::new(program).args(args).output().ok()?;
+        output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
+    pub fn checks() -> Vec<Check> {
+        let version = run("sw_vers", &["-productVersion"]).map(|v| v.trim().to_string()).unwrap_or_default();
+        let major: u32 = version.split('.').next().and_then(|m| m.parse().ok()).unwrap_or(0);
+        let system = match major {
+            13.. => Check { name: "macOS", status: Status::Ok, detail: format!("macOS {version}") },
+            11 | 12 => Check { name: "macOS", status: Status::Warn, detail: format!("macOS {version}: not tested; macOS 13 or newer is recommended") },
+            _ => Check { name: "macOS", status: Status::Fail, detail: format!("macOS {version}; macOS 11 or newer is required") },
+        };
+        let compiler = if crate::pipeline::apple_compiler_installed() {
+            Check { name: "Compiler", status: Status::Ok, detail: "Apple Command Line Tools".into() }
+        } else {
+            Check {
+                name: "Compiler",
+                status: Status::Fail,
+                detail: "Apple's Command Line Tools are needed to compile the game: open Terminal, run  xcode-select --install , then check again".into(),
+            }
+        };
+        vec![system, compiler]
+    }
 }

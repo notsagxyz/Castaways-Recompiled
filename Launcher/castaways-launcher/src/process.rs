@@ -17,6 +17,12 @@ pub fn run(mut command: Command, log: &mut File, mut on_line: impl FnMut(&str), 
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
+    // Its own process group, so Cancel can stop CMake, Ninja and every compiler under them at once.
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     let program = command.get_program().to_string_lossy().into_owned();
     let _ = writeln!(log, "> {program} {}", command.get_args().map(|a| a.to_string_lossy()).collect::<Vec<_>>().join(" "));
     let mut child = command
@@ -86,6 +92,11 @@ fn kill_tree(child: &mut std::process::Child) {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
+    }
+    #[cfg(unix)]
+    {
+        // The group run() put the tool in has the tool's process id as its id.
+        let _ = Command::new("/bin/kill").args(["-KILL", "--", &format!("-{}", child.id())]).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
     let _ = child.kill();
 }

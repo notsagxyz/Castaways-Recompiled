@@ -154,8 +154,8 @@ fn fetch_once(
 }
 
 /// Unpacks a verified archive into `target` through a staging folder. Zip, tar.gz and tar.bz2 are
-/// recognised by their first bytes. Symbolic and hard links are skipped (none are build inputs,
-/// and creating them needs a privilege Windows users usually lack).
+/// recognised by their first bytes. Hard links are skipped, and on Windows symbolic links too (none
+/// of the Windows build inputs need them, and creating them needs a privilege users usually lack).
 pub fn unpack(entry: &Entry, archive: &Path, target: &Path, cancel: &AtomicBool) -> Result<()> {
     let staging = util::sibling(target, ".staging");
     util::remove_path(&staging).map_err(|e| format!("Cannot clear {}: {e}", staging.display()))?;
@@ -207,6 +207,12 @@ fn unzip(reader: BufReader<File>, dest: &Path, cancel: &AtomicBool) -> Result<()
         }
         let mut out = File::create(&path).map_err(|e| format!("Cannot write {}: {e}", path.display()))?;
         io::copy(&mut file, &mut out).map_err(|e| format!("Cannot write {}: {e}", path.display()))?;
+        // Keeps the executable bit (ninja-mac.zip holds one bare executable).
+        #[cfg(unix)]
+        if let Some(mode) = file.unix_mode() {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode & 0o777)).map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }
@@ -217,7 +223,9 @@ fn untar(reader: impl Read, dest: &Path, cancel: &AtomicBool) -> Result<()> {
         check_cancel(cancel)?;
         let mut entry = entry.map_err(|e| format!("Bad tar archive: {e}"))?;
         let kind = entry.header().entry_type();
-        if kind.is_symlink() || kind.is_hard_link() {
+        // macOS packages (the CMake app, framework-style libraries) rely on their symbolic links,
+        // and creating one there needs no privilege.
+        if kind.is_hard_link() || (kind.is_symlink() && cfg!(windows)) {
             continue;
         }
         // unpack_in() refuses entries that would land outside `dest`.

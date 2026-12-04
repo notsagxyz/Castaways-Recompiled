@@ -4,7 +4,8 @@
 //! 5 GB). It defaults to `%LOCALAPPDATA%\CastawaysRecompiled\` and can be moved to any drive; the
 //! choice is remembered in `launcher-location.txt` there. Moving it does not move the player's
 //! settings and saves: the runtime keeps `Config.toml`, `NAND\` and `Cache\` in
-//! `%LOCALAPPDATA%\CastawaysRecompiled\` wherever the game executable is.
+//! `%LOCALAPPDATA%\CastawaysRecompiled\` wherever the game executable is. On macOS that folder is
+//! `~/Library/Application Support/CastawaysRecompiled/`.
 //!
 //! A portable install (`--portable`) is the exception: the launcher drops `portable.txt` in the
 //! home and the runtime, finding it two levels above the game executable, keeps its state in
@@ -16,7 +17,10 @@ use std::path::{Path, PathBuf};
 use crate::util::Result;
 
 pub const APP_DIR: &str = "CastawaysRecompiled";
+#[cfg(windows)]
 pub const GAME_EXE: &str = "CastawaysRecompiled.exe";
+#[cfg(not(windows))]
+pub const GAME_EXE: &str = "CastawaysRecompiled";
 const PORTABLE_MARKER: &str = "portable.txt";
 const LOCATION_FILE: &str = "launcher-location.txt";
 
@@ -27,9 +31,15 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// The folder the runtime keeps the player's settings in (runtime_config.h,
+    /// ApplicationDataDirectory): `%LOCALAPPDATA%` on Windows, `~/Library/Application Support` on
+    /// macOS.
     pub fn default_home() -> PathBuf {
-        let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-        base.join(APP_DIR)
+        #[cfg(target_os = "macos")]
+        let base = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support"));
+        #[cfg(not(target_os = "macos"))]
+        let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        base.unwrap_or_else(|| PathBuf::from(".")).join(APP_DIR)
     }
 
     /// `home` from the command line, else the remembered location, else the default.

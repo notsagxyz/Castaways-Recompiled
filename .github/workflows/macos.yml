@@ -1,0 +1,56 @@
+# Builds the macOS (Apple Silicon) side of the project on a GitHub Mac: the runtime and Aurora
+# (compiled without any game code: the translated game is only ever built on the player's own Mac),
+# the translator and the launcher app. It catches code that does not compile on macOS; running the
+# game still needs a tester with a Mac and their own disc.
+name: macOS build
+
+on:
+  push:
+    branches: [castaway-port, "mac/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Runtime and Aurora (no game code)
+        run: |
+          cmake -S runtime -B build/macos -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DMKW_BUILD_PRODUCTS=OFF \
+            -DAURORA_DAWN_PROVIDER=package \
+            -DAURORA_SDL3_PROVIDER=vendor
+          cmake --build build/macos --target mkw_macos_native_compile mkw_platform_paths_check
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Translator
+        run: dotnet build translator/src/Translator.Cli/Translator.Cli.csproj -c Release --nologo
+
+      - name: Launcher app
+        run: sh Launcher/castaways-launcher/package-macos.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: castaways-launcher-macos-arm64
+          path: |
+            Launcher/castaways-launcher/target/macos/CastawaysLauncher-macos-arm64.zip
+            Launcher/castaways-launcher/target/macos/CastawaysLauncher-macos-arm64
+          if-no-files-found: error

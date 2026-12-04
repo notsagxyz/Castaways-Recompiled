@@ -20,6 +20,9 @@ pub struct Entry {
     pub sha256: String,
     #[serde(default)]
     pub strip: bool,
+    /// The one system that needs this entry ("windows", "macos"), or None for every system.
+    #[serde(default)]
+    pub os: Option<String>,
 }
 
 impl Entry {
@@ -33,8 +36,10 @@ struct Manifest {
     file: Vec<Entry>,
 }
 
+/// The entries this system needs.
 pub fn entries() -> Vec<Entry> {
-    let manifest: Manifest = toml::from_str(include_str!("../toolchain.toml")).expect("toolchain.toml is invalid");
+    let mut manifest: Manifest = toml::from_str(include_str!("../toolchain.toml")).expect("toolchain.toml is invalid");
+    manifest.file.retain(|entry| entry.os.as_deref().is_none_or(|os| os == std::env::consts::OS));
     for entry in &manifest.file {
         assert!(
             entry.sha256.len() == 64 && entry.sha256.bytes().all(|b| b.is_ascii_hexdigit()),

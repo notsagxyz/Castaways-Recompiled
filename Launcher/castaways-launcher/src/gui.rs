@@ -491,11 +491,12 @@ fn check_name(name: &str) -> &str {
         "Memory" => tr("Memory", "Memoria"),
         "Disk space" => tr("Disk space", "Espacio en disco"),
         ".NET" => ".NET",
+        "Compiler" => tr("Compiler", "Compilador"),
         other => other,
     }
 }
 
-/// Puts text on the Windows clipboard. eframe is built without its clipboard support, so egui's
+/// Puts text on the system clipboard. eframe is built without its clipboard support, so egui's
 /// copy_text would do nothing here.
 fn copy_to_clipboard(text: &str) -> bool {
     #[cfg(windows)]
@@ -528,7 +529,14 @@ fn copy_to_clipboard(text: &str) -> bool {
         CloseClipboard();
         stored
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        use std::io::Write;
+        let Ok(mut child) = std::process::Command::new("/usr/bin/pbcopy").stdin(std::process::Stdio::piped()).spawn() else { return false };
+        let written = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
+        child.wait().is_ok_and(|status| status.success()) && written
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = text;
         false
@@ -538,12 +546,18 @@ fn copy_to_clipboard(text: &str) -> bool {
 /// Opens a web page in the default browser. eframe is built without its link support, so
 /// egui's open_url would do nothing here.
 fn open_link(url: &str) {
+    #[cfg(windows)]
     let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    #[cfg(not(windows))]
+    let _ = std::process::Command::new("open").arg(url).spawn();
 }
 
 fn open_folder(path: &Path) {
     let _ = std::fs::create_dir_all(path);
+    #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(path).spawn();
+    #[cfg(not(windows))]
+    let _ = std::process::Command::new("open").arg(path).spawn();
 }
 
 impl App {
@@ -869,6 +883,10 @@ impl App {
     }
 
     fn shortcut_button(&mut self, ui: &mut egui::Ui) {
+        // The shortcut is a Windows .lnk; on macOS the launcher's own app is what the player opens.
+        if !cfg!(windows) {
+            return;
+        }
         if self.shortcut_made {
             ui.label(soft(tr("A shortcut is on your desktop.", "Hay un acceso directo en tu escritorio.")));
         } else if ui

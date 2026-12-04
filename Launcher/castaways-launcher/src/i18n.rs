@@ -1,6 +1,6 @@
 //! English or Spanish. The flag in the window's top bar switches it and the choice is remembered
 //! (launcher-language.txt in the default data folder, next to the data-folder note); until the
-//! player picks one, it follows the Windows display language.
+//! player picks one, it follows the system's display language.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -25,9 +25,30 @@ fn initial() -> u8 {
     if let Some(language) = std::fs::read_to_string(Layout::default_home().join(FILE)).ok().as_deref().and_then(pick) {
         return language;
     }
+    if system_is_spanish() { SPANISH } else { ENGLISH }
+}
+
+#[cfg(windows)]
+fn system_is_spanish() -> bool {
     // SAFETY: no arguments; returns the user's UI language id.
     let windows = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
-    if windows & 0x3ff == 0x0a { SPANISH } else { ENGLISH } // 0x0a = LANG_SPANISH
+    windows & 0x3ff == 0x0a // 0x0a = LANG_SPANISH
+}
+
+/// macOS: the first of the user's preferred languages ("es", "es-AR", ...).
+#[cfg(target_os = "macos")]
+fn system_is_spanish() -> bool {
+    std::process::Command::new("defaults")
+        .args(["read", "-g", "AppleLanguages"])
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).split('"').nth(1).map(str::to_owned))
+        .is_some_and(|first| first.starts_with("es"))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn system_is_spanish() -> bool {
+    std::env::var("LANG").is_ok_and(|lang| lang.starts_with("es"))
 }
 
 /// True when the launcher speaks Spanish.

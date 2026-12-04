@@ -1,7 +1,8 @@
 //! Published releases: this launcher's version, the source package it builds the game from, and
 //! updates. A release on GitHub carries three files:
 //!
-//! - `CastawaysLauncher.exe`: the launcher itself;
+//! - `CastawaysLauncher.exe`: the launcher itself (`CastawaysLauncher-macos-arm64` on macOS, plus
+//!   `CastawaysLauncher-macos-arm64.zip` with the app bundle for a first download);
 //! - `castaways-recompiled-source-v<version>.zip`: the port's own code (runtime, Aurora, the
 //!   prebuilt translator, projects/castaway), never anything from the game;
 //! - `SHA256SUMS.txt`: the SHA-256 of both.
@@ -29,7 +30,14 @@ use crate::util::{self, Result};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REPO: &str = "notsagxyz/Castaways-Recompiled";
+/// The launcher binary of this system in a release (on macOS the bare executable, which replaces
+/// the one inside the app bundle).
+#[cfg(windows)]
 const LAUNCHER_ASSET: &str = "CastawaysLauncher.exe";
+#[cfg(target_os = "macos")]
+const LAUNCHER_ASSET: &str = "CastawaysLauncher-macos-arm64";
+#[cfg(not(any(windows, target_os = "macos")))]
+const LAUNCHER_ASSET: &str = "CastawaysLauncher-unsupported-system";
 const SUMS_ASSET: &str = "SHA256SUMS.txt";
 
 fn releases_base() -> String {
@@ -53,6 +61,7 @@ pub fn source_entry() -> Option<Entry> {
         size,
         sha256,
         strip: false,
+        os: None,
     })
 }
 
@@ -151,6 +160,7 @@ pub fn install_launcher(release: &Release, layout: &Layout, progress: impl FnMut
         size: Some(asset.size),
         sha256,
         strip: false,
+        os: None,
     };
     let downloaded = download::fetch(&entry, &layout.downloads(), progress, cancel)?;
     let current = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -161,13 +171,19 @@ pub fn install_launcher(release: &Release, layout: &Layout, progress: impl FnMut
         let _ = fs::rename(&old, &current);
         return Err(format!("Cannot replace the launcher: {e}"));
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&current, fs::Permissions::from_mode(0o755)).map_err(|e| format!("Cannot replace the launcher: {e}"))?;
+    }
     let _ = fs::remove_file(&downloaded);
     Ok(current)
 }
 
 fn old_path(exe: &Path) -> PathBuf {
     let stem = exe.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "CastawaysLauncher".into());
-    exe.with_file_name(format!("{stem}.old.exe"))
+    let extension = exe.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+    exe.with_file_name(format!("{stem}.old{extension}"))
 }
 
 /// Deletes the previous launcher left behind by an update.

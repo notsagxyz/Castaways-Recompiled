@@ -158,6 +158,8 @@ impl Reporter<'_> {
 }
 
 struct Tools {
+    /// The compiler's bin folder: the pinned llvm-mingw on Windows, Apple's Command Line Tools
+    /// (/usr/bin, whose clang shims run the selected developer directory's) on macOS.
     llvm_bin: PathBuf,
     cmake: PathBuf,
     ninja: PathBuf,
@@ -167,8 +169,11 @@ struct Tools {
 fn tools(opts: &Options) -> Tools {
     let layout = &opts.layout;
     if opts.dev_toolchain {
+        #[cfg(windows)]
         let llvm_bin = opts.workspace.join("toolchain/llvm-mingw/bin");
-        let ninja = llvm_bin.join("ninja.exe");
+        #[cfg(not(windows))]
+        let llvm_bin = PathBuf::from("/usr/bin");
+        let ninja = llvm_bin.join(exe_name("ninja"));
         Tools {
             cmake: util::find_on_path("cmake").unwrap_or_else(|| PathBuf::from("cmake")),
             ninja: if ninja.is_file() { ninja } else { util::find_on_path("ninja").unwrap_or_else(|| PathBuf::from("ninja")) },
@@ -177,22 +182,47 @@ fn tools(opts: &Options) -> Tools {
         }
     } else {
         let toolchain = layout.toolchain();
-        Tools {
-            llvm_bin: toolchain.join("llvm-mingw/bin"),
-            cmake: toolchain.join("cmake/bin/cmake.exe"),
-            ninja: toolchain.join("ninja/ninja.exe"),
-            deps: layout.deps(),
-        }
+        #[cfg(windows)]
+        let (llvm_bin, cmake) = (toolchain.join("llvm-mingw/bin"), toolchain.join("cmake/bin/cmake.exe"));
+        #[cfg(target_os = "macos")]
+        let (llvm_bin, cmake) = (PathBuf::from("/usr/bin"), toolchain.join("cmake/CMake.app/Contents/bin/cmake"));
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let (llvm_bin, cmake) = (PathBuf::from("/usr/bin"), toolchain.join("cmake/bin/cmake"));
+        Tools { llvm_bin, cmake, ninja: toolchain.join("ninja").join(exe_name("ninja")), deps: layout.deps() }
     }
+}
+
+/// `name` with the system's executable suffix.
+fn exe_name(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
+
+/// macOS: is Apple's compiler installed? `xcode-select --install` puts it in place (free, no Apple
+/// account needed); without it /usr/bin/clang is only a stub that offers that install.
+#[cfg(target_os = "macos")]
+pub fn apple_compiler_installed() -> bool {
+    Command::new("xcode-select").arg("-p").output().is_ok_and(|o| o.status.success())
+        && Command::new("/usr/bin/clang").arg("--version").output().is_ok_and(|o| o.status.success())
 }
 
 pub fn dotnet() -> Result<PathBuf> {
     if let Some(path) = util::find_on_path("dotnet") {
         return Ok(path);
     }
-    let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
-    let path = program_files.join("dotnet/dotnet.exe");
-    if path.is_file() {
+    // Where the official installers put it. A launcher started from Finder does not see the
+    // shell's PATH, so on macOS this is the usual way it is found.
+    #[cfg(windows)]
+    let candidates = {
+        let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
+        [program_files.join("dotnet/dotnet.exe")]
+    };
+    #[cfg(not(windows))]
+    let candidates = [
+        PathBuf::from("/usr/local/share/dotnet/dotnet"),
+        PathBuf::from("/opt/homebrew/bin/dotnet"),
+        PathBuf::from("/usr/local/bin/dotnet"),
+    ];
+    if let Some(path) = candidates.into_iter().find(|p| p.is_file()) {
         return Ok(path);
     }
     Err("The translator needs the .NET runtime (8 or newer), which was not found. Install it from https://dotnet.microsoft.com/download and retry.".into())
@@ -526,11 +556,24 @@ fn configure_args(opts: &Options, tools: &Tools, build_dir: &Path, generated: &P
         "-G".into(),
         "Ninja".into(),
         format!("-DCMAKE_MAKE_PROGRAM={}", slash(&tools.ninja)),
-        format!("-DCMAKE_C_COMPILER={}", bin("x86_64-w64-mingw32-clang.exe")),
-        format!("-DCMAKE_CXX_COMPILER={}", bin("x86_64-w64-mingw32-clang++.exe")),
-        format!("-DCMAKE_RC_COMPILER={}", bin("x86_64-w64-mingw32-windres.exe")),
+    ];
+    if cfg!(windows) {
+        args.extend([
+            format!("-DCMAKE_C_COMPILER={}", bin("x86_64-w64-mingw32-clang.exe")),
+            format!("-DCMAKE_CXX_COMPILER={}", bin("x86_64-w64-mingw32-clang++.exe")),
+            format!("-DCMAKE_RC_COMPILER={}", bin("x86_64-w64-mingw32-windres.exe")),
+            "-DCMAKE_SYSTEM_PROCESSOR=x86_64".into(),
+        ]);
+    } else {
+        // Apple Silicon only: the runtime has no Intel Mac backend (runtime/CMakeLists.txt).
+        args.extend([
+            format!("-DCMAKE_C_COMPILER={}", bin("clang")),
+            format!("-DCMAKE_CXX_COMPILER={}", bin("clang++")),
+            "-DCMAKE_OSX_ARCHITECTURES=arm64".into(),
+        ]);
+    }
+    args.extend([
         "-DCMAKE_BUILD_TYPE=Release".into(),
-        "-DCMAKE_SYSTEM_PROCESSOR=x86_64".into(),
         "-DAURORA_DAWN_PROVIDER=package".into(),
         "-DAURORA_SDL3_PROVIDER=vendor".into(),
         "-DCMAKE_POLICY_DEFAULT_CMP0168=NEW".into(),
@@ -538,16 +581,22 @@ fn configure_args(opts: &Options, tools: &Tools, build_dir: &Path, generated: &P
         format!("-DMKW_GENERATED_DIR={}", slash(generated)),
         format!("-DMKW_TRANSLATED_SHARD_MANIFEST={}", slash(&generated.join("build_shards/shards.cmake"))),
         format!("-DMKW_TRANSLATED_COMPILE_JOBS={}", opts.translated_jobs),
-        "-DAWK:FILEPATH=".into(),
-    ];
+    ]);
+    if cfg!(windows) {
+        args.push("-DAWK:FILEPATH=".into());
+    }
     for name in DEPENDENCIES {
         args.push(format!("-DFETCHCONTENT_SOURCE_DIR_{}={}", name.to_uppercase(), slash(&tools.deps.join(name))));
     }
     // Profile-guided optimisation with the profile shipped in projects/castaway (execution counts
     // per function from a training run; it holds no game code). Functions the profile does not
     // know are compiled normally. Its hash goes into the flags, so a new profile reconfigures and
-    // recompiles everything it affects.
+    // recompiles everything it affects. Windows only: the profile is written by the pinned
+    // llvm-mingw clang, and Apple's clang may not read that profile format version.
     let profile = opts.workspace.join("projects/castaway/castaway.profdata");
+    if !cfg!(windows) {
+        return args;
+    }
     if let Ok(hash) = util::sha256_file(&profile, |_| {}, &AtomicBool::new(false)) {
         let flags = format!(
             "-fprofile-instr-use=\"{}\" -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-backend-plugin -DCASTAWAYS_PROFILE={}",
@@ -560,16 +609,24 @@ fn configure_args(opts: &Options, tools: &Tools, build_dir: &Path, generated: &P
     args
 }
 
-/// A command whose PATH holds only the pinned toolchain and Windows itself, so tools the user
-/// happens to have installed (another MinGW, another CMake) cannot leak into the build.
+/// A command whose PATH holds only the pinned toolchain and the system itself, so tools the user
+/// happens to have installed (another MinGW, another CMake, Homebrew's) cannot leak into the build.
 fn tool_command(program: &Path, tools: &Tools) -> Command {
     let mut command = Command::new(program);
-    let system_root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
     let mut path = vec![tools.llvm_bin.clone()];
     if let Some(dir) = tools.cmake.parent() {
         path.push(dir.to_path_buf());
     }
-    path.extend([system_root.join("System32"), system_root.clone()]);
+    if let Some(dir) = tools.ninja.parent() {
+        path.push(dir.to_path_buf());
+    }
+    #[cfg(windows)]
+    {
+        let system_root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        path.extend([system_root.join("System32"), system_root.clone()]);
+    }
+    #[cfg(not(windows))]
+    path.extend(["/usr/bin", "/bin", "/usr/sbin", "/sbin"].map(PathBuf::from));
     if let Ok(joined) = std::env::join_paths(path) {
         command.env("PATH", joined);
     }
@@ -596,7 +653,7 @@ fn install(layout: &Layout, build_dir: &Path, data: &Path) -> Result<()> {
     for entry in fs::read_dir(build_dir).map_err(|e| e.to_string())?.flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_lowercase();
-        let wanted = name == layout::GAME_EXE.to_lowercase() || name.ends_with(".dll") || name == "dsp_coef.bin";
+        let wanted = name == layout::GAME_EXE.to_lowercase() || name.ends_with(".dll") || name.ends_with(".dylib") || name == "dsp_coef.bin";
         if wanted && path.is_file() {
             fs::copy(&path, staging.join(entry.file_name())).map_err(|e| format!("Cannot copy {}: {e}", path.display()))?;
         }
@@ -617,6 +674,9 @@ fn install(layout: &Layout, build_dir: &Path, data: &Path) -> Result<()> {
 pub fn create_desktop_shortcut(layout: &Layout) -> Result<()> {
     if !layout.game_exe().is_file() {
         return Err("The game is not installed yet.".into());
+    }
+    if !cfg!(windows) {
+        return Err("Desktop shortcuts are only made on Windows.".into());
     }
     let launcher = std::env::current_exe().map_err(|e| e.to_string())?;
     let folder = launcher.parent().map(Path::to_path_buf).unwrap_or_default();
