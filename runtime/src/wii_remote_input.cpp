@@ -596,7 +596,31 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
         return;
     }
 
-    const bool* keys = SDL_GetKeyboardState(nullptr);
+    int keyCount = 0;
+    const bool* keys = SDL_GetKeyboardState(&keyCount);
+    // Alt+Enter switches between window and fullscreen (aurora's window.cpp), so that Enter is not
+    // the game's A. It stays out of the game until it is released, even if Alt is let go first.
+    static bool enterWasDown = false;
+    static bool enterIsAltEnter = false;
+    static std::array<bool, SDL_SCANCODE_COUNT> keysWithoutEnter{};
+    if (keys != nullptr && keyCount > SDL_SCANCODE_RETURN) {
+        const bool enterDown = keys[SDL_SCANCODE_RETURN];
+        const bool altDown = keys[SDL_SCANCODE_LALT] || keys[SDL_SCANCODE_RALT];
+        if (!enterDown) {
+            enterIsAltEnter = false;
+        } else if (!enterWasDown && altDown) {
+            enterIsAltEnter = true;
+        }
+        enterWasDown = enterDown;
+        if (enterIsAltEnter) {
+            const size_t count = std::min(static_cast<size_t>(keyCount), keysWithoutEnter.size());
+            std::copy_n(keys, count, keysWithoutEnter.begin());
+            std::fill(keysWithoutEnter.begin() + static_cast<std::ptrdiff_t>(count), keysWithoutEnter.end(), false);
+            keysWithoutEnter[SDL_SCANCODE_RETURN] = false;
+            keys = keysWithoutEnter.data();
+            keyCount = static_cast<int>(keysWithoutEnter.size());
+        }
+    }
     float mouseX = 0.0f, mouseY = 0.0f;
     const SDL_MouseButtonFlags mouse = SDL_GetMouseState(&mouseX, &mouseY);
     static float lastMouseX = 0.0f, lastMouseY = 0.0f;
@@ -688,8 +712,7 @@ void FillEmulatedRemote(SDL_Gamepad* gamepad, KpadSample& sample) {
     // or mouse button is A, except the keys the window and our panels use.
     if (CastawayStartScreen_IsActive()) {
         bool anyKey = false;
-        int keyCount = 0;
-        const bool* allKeys = SDL_GetKeyboardState(&keyCount);
+        const bool* allKeys = keys;
         for (int i = SDL_SCANCODE_A; allKeys != nullptr && i < keyCount && !anyKey; ++i) {
             const bool reserved = i == SDL_SCANCODE_ESCAPE || i == SDL_SCANCODE_TAB ||
                                   (i >= SDL_SCANCODE_F1 && i <= SDL_SCANCODE_F12) ||
