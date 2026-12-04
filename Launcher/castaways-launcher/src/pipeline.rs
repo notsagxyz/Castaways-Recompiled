@@ -12,6 +12,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use crate::i18n::tr;
 use crate::layout::{self, Layout, OperationLock};
 use crate::state::State;
 use crate::util::{self, CANCELLED, Result, check_cancel};
@@ -43,24 +44,34 @@ impl Stage {
 
     pub fn title(self) -> &'static str {
         match self {
-            Stage::Toolchain => "Downloading the build tools and the code",
-            Stage::Extract => "Extracting the game data from your disc",
-            Stage::Translate => "Translating the game code",
-            Stage::Configure => "Preparing the build",
-            Stage::Build => "Compiling",
-            Stage::Install => "Installing",
+            Stage::Toolchain => tr("Downloading the build tools and the code", "Descargando las herramientas y el código"),
+            Stage::Extract => tr("Extracting the game data from your disc", "Extrayendo los datos del juego de tu disco"),
+            Stage::Translate => tr("Translating the game code", "Traduciendo el código del juego"),
+            Stage::Configure => tr("Preparing the build", "Preparando la compilación"),
+            Stage::Build => tr("Compiling", "Compilando"),
+            Stage::Install => tr("Installing", "Instalando"),
         }
     }
 
     fn hint(self) -> &'static str {
         match self {
-            Stage::Toolchain => "Check the internet connection. Retry resumes the download where it stopped.",
-            Stage::Extract => "Check that there is enough free disk space and that the disc image can be read.",
-            Stage::Translate => "The translator stopped with an error. Copy the log and report it.",
-            Stage::Configure | Stage::Build => {
-                "Copy the log and report it. If an antivirus is scanning the build folder, adding an exclusion for it makes the build much faster."
-            }
-            Stage::Install => "Close the game if it is running, then retry.",
+            Stage::Toolchain => tr(
+                "Check the internet connection. Retry resumes the download where it stopped.",
+                "Revisá la conexión a internet. Reintentar sigue la descarga donde se cortó.",
+            ),
+            Stage::Extract => tr(
+                "Check that there is enough free disk space and that the disc image can be read.",
+                "Revisá que haya espacio libre en el disco y que la imagen del disco se pueda leer.",
+            ),
+            Stage::Translate => tr(
+                "The translator stopped with an error. Copy the log and report it.",
+                "El traductor se detuvo con un error. Copiá el registro y reportalo.",
+            ),
+            Stage::Configure | Stage::Build => tr(
+                "Copy the log and report it. If an antivirus is scanning the build folder, adding an exclusion for it makes the build much faster.",
+                "Copiá el registro y reportalo. Si un antivirus revisa la carpeta de la compilación, agregarla a sus exclusiones la hace mucho más rápida.",
+            ),
+            Stage::Install => tr("Close the game if it is running, then retry.", "Cerrá el juego si está abierto y reintentá."),
         }
     }
 }

@@ -9,6 +9,7 @@ use std::sync::atomic::AtomicBool;
 
 use nod::{Disc, PartitionKind};
 
+use crate::i18n::tr;
 use crate::supported::{self, SupportedBuild};
 use crate::util::{self, Result, check_cancel};
 
@@ -42,20 +43,29 @@ impl DiscReport {
     /// One paragraph for the user explaining the verdict.
     pub fn explanation(&self) -> String {
         match &self.verdict {
-            Verdict::Supported(build) => format!("{} — {}. The game executable matches.", build.title, build.region),
+            Verdict::Supported(build) => {
+                format!("{} — {}. {}", build.title, build.region, tr("The game executable matches.", "El ejecutable del juego coincide."))
+            }
             Verdict::WrongGame => format!(
-                "This disc is {} ({}). This release supports: {}. Use a dump of your own disc of a supported version.",
+                "{} {} ({}). {} {}. {}",
+                tr("This disc is", "Este disco es"),
                 self.game_id,
                 self.title,
-                supported::describe_all()
+                tr("This release supports:", "Esta versión es compatible con:"),
+                supported::describe_all(),
+                tr("Use a dump of your own disc of a supported version.", "Usá una copia de tu propio disco de una versión compatible."),
             ),
             Verdict::UnknownDol(build) => format!(
-                "This is {} ({}), but its game executable (main.dol) is not a version this release knows. \
-                 The dump may be modified or damaged; dump your disc again (Dolphin: right-click the game > \
-                 Properties > Verify), or use an unmodified image.",
-                build.title, build.region
+                "{} {} ({}){}",
+                tr("This is", "Es"),
+                build.title,
+                build.region,
+                tr(
+                    ", but its game executable (main.dol) is not a version this release knows. The dump may be modified or damaged; dump your disc again (Dolphin: right-click the game > Properties > Verify), or use an unmodified image.",
+                    ", pero su ejecutable (main.dol) no es una versión que este launcher conozca. La copia puede estar modificada o dañada: volvé a copiar tu disco (Dolphin: clic derecho en el juego > Propiedades > Verificar) o usá una imagen sin modificar.",
+                )
             ),
-            Verdict::NotWii => "This image is not a Wii disc.".to_string(),
+            Verdict::NotWii => tr("This image is not a Wii disc.", "Esta imagen no es un disco de Wii.").to_string(),
         }
     }
 }

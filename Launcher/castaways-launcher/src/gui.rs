@@ -206,7 +206,7 @@ struct SelfUpdate {
     result: mpsc::Receiver<util::Result<PathBuf>>,
 }
 
-#[derive(PartialEq, Eq, Clone, Copy)]
+#[derive(PartialEq, Eq, Clone, Copy, Hash, Debug)]
 enum Screen {
     Ready,
     Disc,
@@ -232,6 +232,8 @@ pub struct App {
     job: Option<Job>,
     message: Option<String>,
     show_full_log: bool,
+    /// Scroll the screen to this offset on the next frame (the "more below" arrow).
+    scroll_to: Option<f32>,
     shortcut_made: bool,
     log_copied: bool,
     /// A newer release, once the background check has found one.
@@ -383,6 +385,76 @@ fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> bool {
     enabled && response.clicked()
 }
 
+/// A brown wooden button: the other choice next to a green one (Back, Change, Cancel...).
+fn secondary(ui: &mut egui::Ui, text: &str) -> bool {
+    let width = ui.painter().layout_no_wrap(text.to_owned(), bold(16.0), CREAM).size().x;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2((width + 64.0).max(124.0), 46.0), egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    paint_wood_button(ui, rect, &response);
+    shadowed_text(ui.painter(), rect.center() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_CENTER, text, bold(16.0), CREAM);
+    response.clicked()
+}
+
+/// A wooden trough filling with green. Without a fraction a short green piece slides back and
+/// forth.
+fn progress_bar(ui: &mut egui::Ui, fraction: Option<f32>) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 20.0), egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect.translate(egui::vec2(0.0, 1.5)), CornerRadius::same(10), Color32::from_black_alpha(50));
+    painter.rect_filled(rect, CornerRadius::same(10), WOOD_DARK);
+    let inner = rect.shrink(3.0);
+    painter.rect_filled(inner, CornerRadius::same(7), Color32::from_rgb(232, 212, 166));
+    let fill = match fraction {
+        Some(f) => egui::Rect::from_min_size(inner.min, egui::vec2((inner.width() * f.clamp(0.0, 1.0)).max(inner.height()), inner.height())),
+        None => {
+            let t = ui.ctx().input(|i| i.time) as f32;
+            let w = inner.width() * 0.25;
+            let x = (inner.width() - w) * (0.5 - 0.5 * (t * 1.6).cos());
+            ui.ctx().request_repaint_after(Duration::from_millis(33));
+            egui::Rect::from_min_size(inner.min + egui::vec2(x, 0.0), egui::vec2(w, inner.height()))
+        }
+    };
+    painter.rect_filled(fill, CornerRadius::same(7), LEAF);
+    let shine = egui::Rect::from_min_max(fill.min + egui::vec2(5.0, 3.0), egui::pos2(fill.max.x - 5.0, fill.center().y));
+    if shine.width() > 4.0 {
+        painter.rect_filled(shine, CornerRadius::same(4), Color32::from_rgba_unmultiplied(255, 255, 255, 60));
+    }
+}
+
+/// A round wooden button with an arrow pointing down, bobbing a little: there is more below.
+fn more_below(ui: &egui::Ui, center: egui::Pos2) -> bool {
+    let t = ui.ctx().input(|i| i.time) as f32;
+    ui.ctx().request_repaint_after(Duration::from_millis(33));
+    let c = center + egui::vec2(0.0, 2.5 * (t * 3.0).sin());
+    let rect = egui::Rect::from_center_size(c, egui::vec2(34.0, 34.0));
+    let response = ui
+        .interact(rect, egui::Id::unique("more_below"), egui::Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tr("There is more below", "Hay más abajo"));
+    let piece = by_state(&art(ui.ctx()).square, &response);
+    let painter = ui.painter();
+    painter.circle_filled(c + egui::vec2(0.0, 2.0), 17.0, Color32::from_black_alpha(60));
+    painter.image(piece.texture.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+    for (offset, color) in [(egui::vec2(0.0, 1.5), Color32::from_black_alpha(150)), (egui::Vec2::ZERO, CREAM)] {
+        let s = Stroke::new(2.8, color);
+        painter.line_segment([c + offset + egui::vec2(-6.0, -2.5), c + offset + egui::vec2(0.0, 3.5)], s);
+        painter.line_segment([c + offset + egui::vec2(6.0, -2.5), c + offset + egui::vec2(0.0, 3.5)], s);
+    }
+    response.clicked()
+}
+
+/// A parchment strip with a badge and a bold first line, for a problem or a notice.
+fn notice_card(ui: &mut egui::Ui, status: Status, title: &str, add: impl FnOnce(&mut egui::Ui)) {
+    card(ui, |ui| {
+        ui.horizontal(|ui| {
+            status_badge(ui, status, 22.0);
+            let color = if status == Status::Fail { FAIL } else { INK };
+            ui.add(egui::Label::new(RichText::new(title).font(bold(16.0)).color(color)).wrap());
+        });
+        add(ui);
+    });
+}
+
 /// The one big button on the ready screen.
 fn play_button(ui: &mut egui::Ui, text: &str) -> bool {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(250.0, 70.0), egui::Sense::click());
@@ -434,7 +506,7 @@ fn status_badge(ui: &mut egui::Ui, status: Status, size: f32) {
 
 /// A grid value that wraps inside what is left of the card instead of widening it past the window.
 fn wrapped_value(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, width: f32) {
-    ui.allocate_ui_with_layout(egui::vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+    ui.vertical(|ui| {
         ui.set_max_width(width);
         ui.add(egui::Label::new(text).wrap());
     });
@@ -510,26 +582,29 @@ fn paint_flag(painter: &egui::Painter, rect: egui::Rect, spanish: bool) {
     }
 }
 
-/// The two flags in the top bar; the language in use is bright, the other dimmed until hovered.
+/// The two flags in the top bar, each on a square wooden tag like the window buttons; the
+/// language in use is bright, the other dimmed until hovered.
+const LANGUAGE_WIDTH: f32 = 30.0 * 2.0 + 6.0;
 fn language_switch(ui: &mut egui::Ui, right: f32, top: f32) {
-    let flag = egui::vec2(30.0, 20.0);
-    let tag = egui::Rect::from_min_size(egui::pos2(right - (flag.x * 2.0 + 18.0), top), egui::vec2(flag.x * 2.0 + 18.0, 26.0));
-    let painter = ui.painter();
-    painter.rect_filled(tag.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(6), Color32::from_black_alpha(70));
-    painter.rect_filled(tag, CornerRadius::same(6), WOOD);
-    painter.rect_stroke(tag, CornerRadius::same(6), Stroke::new(1.5, BAMBOO), egui::StrokeKind::Inside);
+    let size = egui::vec2(30.0, 30.0);
     let current = i18n::spanish();
     for (index, spanish) in [(0, true), (1, false)] {
-        let rect = egui::Rect::from_min_size(egui::pos2(tag.left() + 6.0 + index as f32 * (flag.x + 6.0), tag.center().y - flag.y / 2.0), flag);
+        let rect = egui::Rect::from_min_size(egui::pos2(right - LANGUAGE_WIDTH + index as f32 * (size.x + 6.0), top), size);
         let response = ui
-            .interact(rect.expand(2.0), egui::Id::unique(if spanish { "lang_es" } else { "lang_en" }), egui::Sense::click())
+            .interact(rect, egui::Id::unique(if spanish { "lang_es" } else { "lang_en" }), egui::Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(if spanish { "Español" } else { "English" });
         let active = spanish == current;
-        paint_flag(ui.painter(), rect, spanish);
+        let piece = by_state(&art(ui.ctx()).square, &response);
+        let painter = ui.painter();
+        painter.image(piece.texture.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        let flag = egui::Rect::from_center_size(rect.center() + egui::vec2(0.0, -0.5), egui::vec2(18.0, 12.0));
+        painter.rect_filled(flag.translate(egui::vec2(0.0, 1.5)), CornerRadius::same(1), Color32::from_black_alpha(110));
+        paint_flag(painter, flag, spanish);
         if !active && !response.hovered() {
-            ui.painter().rect_filled(rect, CornerRadius::ZERO, Color32::from_black_alpha(120));
+            painter.rect_filled(flag, CornerRadius::ZERO, Color32::from_rgba_unmultiplied(70, 40, 16, 150));
         }
-        ui.painter().rect_stroke(rect, CornerRadius::same(2), Stroke::new(if active { 2.0 } else { 1.0 }, if active { CREAM } else { BAMBOO_DARK }), egui::StrokeKind::Outside);
+        painter.rect_stroke(flag, CornerRadius::same(1), Stroke::new(1.0, if active { CREAM } else { WOOD_DARK }), egui::StrokeKind::Outside);
         if response.clicked() && !active {
             i18n::set_spanish(spanish);
         }
@@ -618,7 +693,7 @@ fn title_bar(ui: &mut egui::Ui, window: egui::Rect) -> f32 {
     let close = egui::Rect::from_min_size(egui::pos2(bar.right() - size.x - 10.0, bar.top() + 5.0), size);
     let minimise = close.translate(egui::vec2(-size.x - 8.0, 0.0));
     language_switch(ui, minimise.left() - 12.0, minimise.top());
-    let support_left = support_button(ui, minimise.left() - 12.0 - (30.0 * 2.0 + 18.0) - 12.0, minimise.top());
+    let support_left = support_button(ui, minimise.left() - 12.0 - LANGUAGE_WIDTH - 12.0, minimise.top());
     for (rect, id, is_close) in [(minimise, "minimise", false), (close, "close", true)] {
         let response = ui.interact(rect, egui::Id::unique(id), egui::Sense::click());
         let piece = by_state(&art(ui.ctx()).square, &response);
@@ -652,6 +727,7 @@ fn check_name(name: &str) -> &str {
         "Memory" => tr("Memory", "Memoria"),
         "Disk space" => tr("Disk space", "Espacio en disco"),
         ".NET" => ".NET",
+        "Graphics" => tr("Graphics", "Gráficos"),
         "Compiler" => tr("Compiler", "Compilador"),
         other => other,
     }
@@ -734,6 +810,7 @@ impl App {
             job: None,
             message: None,
             show_full_log: false,
+            scroll_to: None,
             shortcut_made: false,
             log_copied: false,
             update: None,
@@ -1071,82 +1148,74 @@ impl App {
         }
     }
 
+    fn choose_disc_dialog(&mut self) {
+        if let Some(path) = rfd::FileDialog::new()
+            .set_title(tr("Choose your The Sims 2: Castaway disc image", "Elegí la imagen de tu disco de Los Sims 2: Náufragos"))
+            .add_filter(tr("Wii disc image", "Imagen de disco de Wii"), &DISC_EXTENSIONS)
+            .add_filter(tr("All files", "Todos los archivos"), &["*"])
+            .pick_file()
+        {
+            self.choose_image(path);
+        }
+    }
+
     fn disc_screen(&mut self, ui: &mut egui::Ui) {
         self.update_card(ui);
         heading(ui, tr("Your disc", "Tu disco"));
-        ui.label(tr(
-            "Castaways Recompiled builds the game on this PC from a dump of your own disc. Nothing from the game is downloaded or shared.",
-            "Castaways Recompiled arma el juego en esta PC a partir de la copia de tu propio disco. No se descarga ni se comparte nada del juego.",
-        ));
+        ui.label(soft(tr(
+            "The game is built on this PC from a dump of your own disc. Nothing from the game is downloaded or shared.",
+            "El juego se arma en esta PC a partir de la copia de tu propio disco. No se descarga ni se comparte nada del juego.",
+        )));
         ui.add_space(12.0);
-        card(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space(4.0);
-                let choose = egui::Button::new(RichText::new(tr("Choose disc image…", "Elegir imagen del disco…")).font(bold(17.0)).color(CREAM))
-                    .min_size(egui::vec2(260.0, 42.0));
-                if ui.add(choose).clicked()
-                    && let Some(path) = rfd::FileDialog::new()
-                        .set_title(tr("Choose your The Sims 2: Castaway disc image", "Elegí la imagen de tu disco de Los Sims 2: Náufragos"))
-                        .add_filter(tr("Wii disc image", "Imagen de disco de Wii"), &DISC_EXTENSIONS)
-                        .add_filter(tr("All files", "Todos los archivos"), &["*"])
-                        .pick_file()
-                {
-                    self.choose_image(path);
-                }
-                ui.label(soft(tr("or drop it on this window · ISO, WBFS, RVZ, WIA, CISO or GCZ", "o arrastrala a esta ventana · ISO, WBFS, RVZ, WIA, CISO o GCZ")).small());
-                if let Some(image) = &self.image {
-                    ui.add_space(4.0);
-                    ui.label(RichText::new(image.display().to_string()).monospace().color(INK_SOFT));
-                }
+        let supported = self.disc_report().is_some_and(DiscReport::is_supported);
+        // Until a good disc is in, choosing one is the thing to do: a big wooden button.
+        if !supported {
+            card(ui, |ui| {
+                ui.vertical_centered(|ui| {
+                    if secondary(ui, tr("Choose disc image…", "Elegir imagen del disco…")) {
+                        self.choose_disc_dialog();
+                    }
+                    ui.label(soft(tr("or drop it on this window: ISO, WBFS, RVZ, WIA, CISO or GCZ", "o arrastrala a esta ventana: ISO, WBFS, RVZ, WIA, CISO o GCZ")).small());
+                });
             });
-        });
-        ui.add_space(10.0);
+            ui.add_space(10.0);
+        }
         if self.inspecting.is_some() {
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(tr("Reading the disc…", "Leyendo el disco…"));
             });
         }
-        let mut supported = false;
+        let mut choose_other = false;
         match &self.report {
             Some(Ok(report)) => {
-                supported = report.is_supported();
-                card(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        status_badge(ui, if supported { Status::Ok } else { Status::Fail }, 24.0);
-                        ui.label(RichText::new(format!("{}  ·  {}", report.title, report.game_id)).font(bold(16.0)));
-                    });
+                let title = format!("{}  ·  {}", report.title, report.game_id);
+                notice_card(ui, if supported { Status::Ok } else { Status::Fail }, &title, |ui| {
                     ui.label(report.explanation());
-                    egui::Grid::new("disc").num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                        let mut row = |k: &str, v: String| {
-                            ui.label(soft(k));
-                            ui.label(v);
-                            ui.end_row();
-                        };
-                        row(tr("Format", "Formato"), report.format.clone());
-                        row(tr("Disc revision", "Revisión del disco"), report.disc_version.to_string());
-                        if !report.dol_sha256.is_empty() {
-                            row("main.dol SHA-256", format!("{}…", &report.dol_sha256[..16]));
-                        }
-                        if report.file_count > 0 {
-                            row(
-                                tr("Game data", "Datos del juego"),
-                                format!("{} {}, {}", report.file_count, tr("files", "archivos"), util::human_bytes(report.data_bytes)),
-                            );
-                        }
-                    });
+                    let mut facts = vec![report.format.clone(), format!("{} {}", tr("revision", "revisión"), report.disc_version)];
+                    if report.file_count > 0 {
+                        facts.push(format!("{} {}, {}", report.file_count, tr("files", "archivos"), util::human_bytes(report.data_bytes)));
+                    }
+                    let mut hover = report.path.display().to_string();
+                    if !report.dol_sha256.is_empty() {
+                        hover.push_str(&format!("\nmain.dol SHA-256 {}", report.dol_sha256));
+                    }
+                    ui.label(soft(facts.join("  ·  ")).small()).on_hover_text(hover);
+                    if supported {
+                        ui.add_space(2.0);
+                        choose_other = quiet_action(ui, tr("Choose another disc image", "Elegir otra imagen")).clicked();
+                    }
                 });
             }
             Some(Err(error)) => {
-                card(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        status_badge(ui, Status::Fail, 24.0);
-                        ui.label(RichText::new(tr("This file could not be read as a disc image", "Este archivo no se pudo leer como imagen de disco")).font(bold(16.0)));
-                    });
+                notice_card(ui, Status::Fail, tr("This file could not be read as a disc image", "Este archivo no se pudo leer como imagen de disco"), |ui| {
                     ui.label(error);
                 });
             }
             None => {}
+        }
+        if choose_other {
+            self.choose_disc_dialog();
         }
         ui.add_space(16.0);
         if primary(ui, supported, tr("Continue", "Continuar")) {
@@ -1158,70 +1227,70 @@ impl App {
 
     fn pc_screen(&mut self, ui: &mut egui::Ui) {
         heading(ui, tr("Your PC", "Tu PC"));
-        ui.label(tr("The game is compiled on this PC, once. This is what it needs:", "El juego se compila en esta PC una sola vez. Esto es lo que necesita:"));
-        ui.add_space(12.0);
+        ui.label(soft(tr("The game is compiled on this PC, once. This is what it needs:", "El juego se compila en esta PC una sola vez. Esto es lo que necesita:")));
+        ui.add_space(10.0);
         let Some(pc) = &self.pc else { return };
+        let jobs = pc.jobs;
         card(ui, |ui| {
             // Badge plus the longest check name, about 190 px.
-            let value_width = (ui.available_width() - 215.0).max(160.0);
-            egui::Grid::new("pc").num_columns(3).spacing([14.0, 10.0]).show(ui, |ui| {
+            let value_width = (ui.available_width() - 200.0).max(160.0);
+            egui::Grid::new("pc").num_columns(3).spacing([12.0, 6.0]).show(ui, |ui| {
                 for check in &pc.checks {
-                    status_badge(ui, check.status, 20.0);
-                    ui.label(RichText::new(check_name(check.name)).font(bold(15.5)));
+                    status_badge(ui, check.status, 18.0);
+                    ui.label(RichText::new(check_name(check.name)).font(bold(15.0)));
                     wrapped_value(ui, check.detail.as_str(), value_width);
                     ui.end_row();
                 }
             });
+            ui.label(soft(format!(
+                "{} {} {}",
+                tr("The build will run", "La compilación va a usar"),
+                jobs,
+                tr("jobs in parallel on this PC.", "tareas en paralelo en esta PC.")
+            )).small());
         });
-        ui.add_space(8.0);
-        ui.label(soft(format!(
-            "{} {} {}",
-            tr("The build will run", "La compilación va a usar"),
-            pc.jobs,
-            tr("jobs in parallel on this PC.", "tareas en paralelo en esta PC.")
-        )));
         ui.add_space(8.0);
         let disk_short = pc.checks.iter().any(|c| c.name == "Disk space" && c.status == Status::Fail);
+        let mut change = false;
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(tr("Data folder", "Carpeta de datos")).font(bold(15.5)));
-                ui.label(RichText::new(self.cfg.layout.home.display().to_string()).monospace().color(INK_SOFT));
+                ui.label(RichText::new(tr("Data folder", "Carpeta de datos")).font(bold(15.0)));
+                let label = if disk_short { tr("Use another drive…", "Usar otra unidad…") } else { tr("Change…", "Cambiar…") };
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    change = quiet_action(ui, label).clicked();
+                    ui.add(egui::Label::new(soft(self.cfg.layout.home.display().to_string())).truncate()).on_hover_text(tr(
+                        "The tools, the game data and the build go here. Your settings and saves stay in your user profile.",
+                        "Acá van las herramientas, los datos del juego y la compilación. Tus ajustes y partidas guardadas quedan en tu perfil de usuario.",
+                    ));
+                });
             });
-            ui.label(
-                soft(tr(
-                    "The tools, the game data and the build go here. Your settings and saves stay in your user profile.",
-                    "Acá van las herramientas, los datos del juego y la compilación. Tus ajustes y partidas guardadas quedan en tu perfil de usuario.",
-                ))
-                .small(),
-            );
-            let label = if disk_short { tr("Use a folder on another drive…", "Usar una carpeta en otra unidad…") } else { tr("Change…", "Cambiar…") };
-            if ui.button(label).clicked()
-                && let Some(folder) = rfd::FileDialog::new()
-                    .set_title(tr("Where should Castaways Recompiled keep its files?", "¿Dónde guarda Castaways Recompiled sus archivos?"))
-                    .pick_folder()
-            {
-                // A drive root or an empty folder gets its own subfolder, so nothing else is mixed in.
-                let home = if folder.ends_with(crate::layout::APP_DIR) { folder } else { folder.join(crate::layout::APP_DIR) };
-                self.cfg.layout = Layout::new(Some(home), self.cfg.layout.portable);
-                if let Err(e) = self.cfg.layout.remember() {
-                    self.message = Some(e);
-                }
-                self.state = State::load(&self.cfg.layout);
-                let bytes = self.disc_report().map_or(0, |r| r.data_bytes);
-                self.pc = Some(pc::probe(&self.cfg.layout.home, bytes));
-            }
         });
-        ui.add_space(16.0);
+        if change
+            && let Some(folder) = rfd::FileDialog::new()
+                .set_title(tr("Where should Castaways Recompiled keep its files?", "¿Dónde guarda Castaways Recompiled sus archivos?"))
+                .pick_folder()
+        {
+            // A drive root or an empty folder gets its own subfolder, so nothing else is mixed in.
+            let home = if folder.ends_with(crate::layout::APP_DIR) { folder } else { folder.join(crate::layout::APP_DIR) };
+            self.cfg.layout = Layout::new(Some(home), self.cfg.layout.portable);
+            if let Err(e) = self.cfg.layout.remember() {
+                self.message = Some(e);
+            }
+            self.state = State::load(&self.cfg.layout);
+            let bytes = self.disc_report().map_or(0, |r| r.data_bytes);
+            self.pc = Some(pc::probe(&self.cfg.layout.home, bytes));
+        }
+        ui.add_space(14.0);
         let can_build = self.pc.as_ref().is_some_and(PcReport::can_build);
         ui.horizontal(|ui| {
-            if ui.button(tr("Back", "Volver")).clicked() {
+            if secondary(ui, tr("Back", "Volver")) {
                 self.screen = Screen::Disc;
             }
             ui.add_space(6.0);
             if primary(ui, can_build, tr("Continue", "Continuar")) {
                 self.screen = Screen::Notice;
             }
-            if !can_build && ui.button(tr("Check again", "Volver a comprobar")).clicked() {
+            if !can_build && secondary(ui, tr("Check again", "Volver a comprobar")) {
                 let bytes = self.disc_report().map_or(0, |r| r.data_bytes);
                 self.pc = Some(pc::probe(&self.cfg.layout.home, bytes));
             }
@@ -1300,9 +1369,9 @@ impl App {
             ))
             .small(),
         );
-        ui.add_space(16.0);
+        ui.add_space(14.0);
         ui.horizontal(|ui| {
-            if ui.button(tr("Back", "Volver")).clicked() {
+            if secondary(ui, tr("Back", "Volver")) {
                 self.screen = if self.pc.is_some() { Screen::Pc } else { Screen::Disc };
             }
             ui.add_space(6.0);
@@ -1327,81 +1396,88 @@ impl App {
                 Some(Outcome::Failed { .. }) => tr("The build stopped", "La compilación se detuvo"),
             },
         );
-        ui.add_space(8.0);
+        ui.add_space(6.0);
         card(ui, |ui| {
-            for stage in Stage::ALL {
-                let done = progress.completed.contains(&stage);
-                let current = progress.stage == Some(stage) && !done;
-                ui.horizontal(|ui| {
-                    if done {
-                        status_badge(ui, Status::Ok, 18.0);
-                    } else if current && failed {
-                        status_badge(ui, Status::Fail, 18.0);
-                    } else {
-                        let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
-                        if current {
-                            ui.painter().circle_filled(rect.center(), 9.0, LEAF);
-                            ui.painter().circle_filled(rect.center(), 4.0, Color32::WHITE);
-                        } else {
-                            ui.painter().circle_stroke(rect.center(), 8.0, Stroke::new(2.0, Color32::from_rgb(214, 190, 150)));
-                        }
-                    }
-                    let text = RichText::new(stage.title());
-                    ui.label(if current { text.font(bold(15.5)) } else if done { text } else { text.color(INK_SOFT) });
-                });
-            }
-            if progress.outcome.is_none() {
-                ui.add_space(8.0);
-                let bar = match progress.fraction {
-                    Some(f) => egui::ProgressBar::new(f).show_percentage(),
-                    None => egui::ProgressBar::new(0.0).animate(true),
-                };
-                ui.add(bar.fill(LEAF).corner_radius(CornerRadius::same(8)));
-                ui.horizontal(|ui| {
-                    ui.label(soft(progress.detail.clone()));
-                    if let Some(eta) = progress.eta_secs {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(soft(format!("{} {}", tr("about", "faltan unos"), util::human_duration(eta))));
+            // Six stages in two columns of three, read top to bottom.
+            let column = (ui.available_width() - 12.0) / 2.0;
+            egui::Grid::new("stages").num_columns(2).min_col_width(column).spacing([12.0, 6.0]).show(ui, |ui| {
+                for row in 0..3 {
+                    for col in 0..2 {
+                        let stage = Stage::ALL[col * 3 + row];
+                        let done = progress.completed.contains(&stage);
+                        let current = progress.stage == Some(stage) && !done;
+                        ui.horizontal(|ui| {
+                            if done {
+                                status_badge(ui, Status::Ok, 18.0);
+                            } else if current && failed {
+                                status_badge(ui, Status::Fail, 18.0);
+                            } else {
+                                let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+                                if current {
+                                    ui.painter().circle_filled(rect.center(), 9.0, LEAF);
+                                    ui.painter().circle_filled(rect.center(), 4.0, Color32::WHITE);
+                                } else {
+                                    ui.painter().circle_stroke(rect.center(), 8.0, Stroke::new(2.0, Color32::from_rgb(196, 166, 120)));
+                                }
+                            }
+                            let text = RichText::new(stage.title());
+                            ui.label(if current { text.font(bold(15.0)) } else if done { text } else { text.color(INK_SOFT) });
                         });
                     }
+                    ui.end_row();
+                }
+            });
+            if progress.outcome.is_none() {
+                ui.add_space(10.0);
+                let mut label = progress.fraction.map_or(String::new(), |f| format!("{:.0}%", f * 100.0));
+                if let Some(eta) = progress.eta_secs {
+                    label = format!("{label}  ·  {} {}", tr("about", "faltan unos"), util::human_duration(eta));
+                }
+                progress_bar(ui, progress.fraction);
+                ui.horizontal(|ui| {
+                    if !label.is_empty() {
+                        ui.label(RichText::new(label).font(bold(14.0)).color(INK));
+                    }
+                    ui.add(egui::Label::new(soft(progress.detail.clone()).small()).truncate());
                 });
             }
         });
 
         if let Some(Outcome::Failed { stage, message, hint }) = &progress.outcome {
-            ui.add_space(8.0);
-            egui::Frame::new()
-                .fill(Color32::from_rgb(252, 226, 214))
-                .stroke(Stroke::new(1.5, FAIL))
-                .corner_radius(CornerRadius::same(10))
-                .inner_margin(Margin::same(14))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.label(RichText::new(format!("{}: {}", tr("Failed", "Falló"), stage.title())).font(bold(15.5)).color(FAIL));
-                    ui.label(message);
-                    ui.label(soft(hint.clone()));
+            ui.add_space(6.0);
+            notice_card(ui, Status::Fail, &format!("{}: {}", tr("Failed", "Falló"), stage.title()), |ui| {
+                ui.label(message);
+                ui.label(soft(hint.clone()).small());
+            });
+        }
+
+        ui.add_space(6.0);
+        let lines = if self.show_full_log { 16 } else { 4 };
+        egui::Frame::new()
+            .fill(Color32::from_rgb(58, 36, 20))
+            .stroke(Stroke::new(2.0, WOOD))
+            .corner_radius(CornerRadius::same(8))
+            .inner_margin(Margin::symmetric(10, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                egui::ScrollArea::vertical().id_salt("log").stick_to_bottom(true).max_height(lines as f32 * 16.0).auto_shrink([false, true]).show(ui, |ui| {
+                    for line in &progress.tail {
+                        ui.add(egui::Label::new(RichText::new(line).monospace().color(Color32::from_rgb(240, 224, 190))).truncate());
+                    }
                 });
+            });
+        let more = if self.show_full_log { tr("Show less of the log", "Mostrar menos del registro") } else { tr("Show more of the log", "Mostrar más del registro") };
+        if quiet_action(ui, more).clicked() {
+            self.show_full_log = !self.show_full_log;
         }
 
         ui.add_space(8.0);
-        let lines = if self.show_full_log || failed { 18 } else { 6 };
-        egui::Frame::new().fill(Color32::from_rgb(58, 36, 20)).corner_radius(CornerRadius::same(8)).inner_margin(Margin::same(10)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            egui::ScrollArea::vertical().stick_to_bottom(true).max_height(lines as f32 * 16.0).auto_shrink([false, true]).show(ui, |ui| {
-                for line in &progress.tail {
-                    ui.label(RichText::new(line).monospace().color(Color32::from_rgb(240, 224, 190)));
-                }
-            });
-        });
-
-        ui.add_space(10.0);
         let mut retry = false;
         ui.horizontal(|ui| match &progress.outcome {
             None => {
-                if ui.button(tr("Cancel", "Cancelar")).clicked() {
+                if secondary(ui, tr("Cancel", "Cancelar")) {
                     job.cancel.store(true, Ordering::Relaxed);
                 }
-                ui.checkbox(&mut self.show_full_log, tr("More log lines", "Más líneas del registro"));
             }
             Some(Outcome::Success) => {}
             Some(_) => {
@@ -1409,8 +1485,9 @@ impl App {
                     retry = true;
                 }
                 if let Some(log) = &progress.log_path {
+                    ui.add_space(6.0);
                     let label = if self.log_copied { tr("Copied", "Copiado") } else { tr("Copy log", "Copiar registro") };
-                    if ui.button(label).clicked() {
+                    if secondary(ui, label) {
                         let text = std::fs::read_to_string(log).unwrap_or_default();
                         let tail: Vec<&str> = text.lines().rev().take(300).collect();
                         if copy_to_clipboard(&tail.into_iter().rev().collect::<Vec<_>>().join("\r\n")) {
@@ -1419,15 +1496,16 @@ impl App {
                             self.message = Some(tr("The log could not be copied; open the log folder instead.", "No se pudo copiar el registro; abrí la carpeta del registro.").into());
                         }
                     }
-                    if ui.button(tr("Open log folder", "Abrir carpeta del registro")).clicked() {
+                    ui.add_space(6.0);
+                    if quiet_action(ui, tr("Open log folder", "Abrir carpeta del registro")).clicked() {
                         open_folder(log.parent().unwrap_or(log));
                     }
                 }
-                if cancelled {
-                    ui.label(soft(tr("The next run continues from the stage that was stopped.", "La próxima vez sigue desde el paso que se detuvo.")));
-                }
             }
         });
+        if cancelled {
+            ui.label(soft(tr("The next run continues from the stage that was stopped.", "La próxima vez sigue desde el paso que se detuvo.")).small());
+        }
         if retry {
             let ctx = ui.ctx().clone();
             self.start_install(&ctx);
@@ -1441,19 +1519,19 @@ impl App {
 
     fn done_screen(&mut self, ui: &mut egui::Ui) {
         heading(ui, tr("The game is ready", "¡El juego está listo!"));
-        ui.label(tr("It was built on this PC and installed in:", "Se armó en esta PC y quedó instalado en:"));
-        ui.label(RichText::new(self.cfg.layout.game().display().to_string()).monospace().color(INK_SOFT));
+        ui.label(soft(tr("It was built on this PC and installed in:", "Se armó en esta PC y quedó instalado en:")));
+        ui.add(egui::Label::new(soft(self.cfg.layout.game().display().to_string()).small()).truncate());
         ui.add_space(18.0);
         ui.horizontal(|ui| {
-            if primary(ui, true, tr("Play", "Jugar")) {
+            if play_button(ui, tr("Play", "Jugar")) {
                 self.play();
             }
-            ui.add_space(6.0);
-            if ui.button(tr("Back to start", "Volver al inicio")).clicked() {
+            ui.add_space(8.0);
+            if secondary(ui, tr("Back to start", "Volver al inicio")) {
                 self.screen = Screen::Ready;
             }
         });
-        ui.add_space(8.0);
+        ui.add_space(12.0);
         self.shortcut_button(ui);
     }
 }
@@ -1523,7 +1601,7 @@ impl eframe::App for App {
             .frame(egui::Frame::new().inner_margin(Margin { left: 22, right: 8, top: TITLE_BAR as i8, bottom: 0 }))
             .show(ui, |ui| self.steps_panel(ui));
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().inner_margin(Margin { left: 18, right: 26, top: TITLE_BAR as i8 + 4, bottom: 74 }))
+            .frame(egui::Frame::new().inner_margin(Margin { left: 18, right: 26, top: TITLE_BAR as i8 + 4, bottom: 40 }))
             .show(ui, |ui| {
                 // The painted bamboo-and-parchment panel goes behind the content once its size is known.
                 let backdrop = ui.painter().add(egui::Shape::Noop);
@@ -1531,22 +1609,22 @@ impl eframe::App for App {
                     .inner_margin(Margin { left: 46, right: 46, top: 40, bottom: 40 })
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
-                        // The card is as tall as its content, so the beach shows below it.
-                        egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
+                        // The card is as tall as its content, so the beach shows below it. Screens are
+                        // laid out to fit; when one does not (a long log, an error), a wooden arrow
+                        // at the bottom says so, and each screen keeps its own scroll position.
+                        let mut scroll = egui::ScrollArea::vertical().id_salt(self.screen).auto_shrink([false, true]);
+                        if let Some(offset) = self.scroll_to.take() {
+                            scroll = scroll.vertical_scroll_offset(offset);
+                        }
+                        let shown = scroll.show(ui, |ui| {
                             if let Some(message) = self.message.clone() {
-                                egui::Frame::new()
-                                    .fill(Color32::from_rgb(252, 226, 214))
-                                    .stroke(Stroke::new(1.5, FAIL))
-                                    .corner_radius(CornerRadius::same(8))
-                                    .inner_margin(Margin::same(10))
-                                    .show(ui, |ui| {
-                                        ui.horizontal(|ui| {
-                                            ui.label(RichText::new(message).color(FAIL));
-                                            if ui.small_button("X").clicked() {
-                                                self.message = None;
-                                            }
-                                        });
-                                    });
+                                let mut dismiss = false;
+                                notice_card(ui, Status::Warn, &message, |ui| {
+                                    dismiss = quiet_action(ui, tr("Dismiss", "Cerrar")).clicked();
+                                });
+                                if dismiss {
+                                    self.message = None;
+                                }
                                 ui.add_space(8.0);
                             }
                             match self.screen {
@@ -1558,6 +1636,10 @@ impl eframe::App for App {
                                 Screen::Done => self.done_screen(ui),
                             }
                         });
+                        let hidden = shown.content_size.y - shown.inner_rect.height() - shown.state.clamped_offset().y;
+                        if hidden > 4.0 && more_below(ui, egui::pos2(shown.inner_rect.center().x, shown.inner_rect.bottom() + 14.0)) {
+                            self.scroll_to = Some(shown.state.clamped_offset().y + shown.inner_rect.height() * 0.8);
+                        }
                     });
                 let shape = nine_slice(&art(ui.ctx()).panel, panel.response.rect, [70.0, 66.0, 70.0, 66.0], 0.72);
                 ui.painter().set(backdrop, shape);

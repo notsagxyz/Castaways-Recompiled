@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use crate::i18n::tr;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Ok,
@@ -51,7 +53,7 @@ pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
             _ => Check {
                 name: "Windows",
                 status: Status::Fail,
-                detail: format!("Windows {major}.{minor} (build {build}); Windows 10 or 11 (64-bit) is required"),
+                detail: format!("Windows {major}.{minor} (build {build}); {}", tr("Windows 10 or 11 (64-bit) is required", "se necesita Windows 10 u 11 (64 bits)")),
             },
         });
     }
@@ -64,7 +66,7 @@ pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
         if cfg!(target_arch = "aarch64") {
             Check { name: "Processor", status: Status::Ok, detail: "Apple Silicon".into() }
         } else {
-            Check { name: "Processor", status: Status::Fail, detail: "Intel Macs are not supported: the game needs an Apple Silicon Mac (M1 or newer)".into() }
+            Check { name: "Processor", status: Status::Fail, detail: tr("Intel Macs are not supported: the game needs an Apple Silicon Mac (M1 or newer)", "Las Mac con Intel no son compatibles: el juego necesita una Mac con Apple Silicon (M1 o posterior)").into() }
         }
     } else if v3 {
         Check { name: "Processor", status: Status::Ok, detail: "x86-64-v3 (AVX2, FMA, BMI2)".into() }
@@ -72,22 +74,22 @@ pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
         Check {
             name: "Processor",
             status: Status::Fail,
-            detail: "No AVX2/FMA/BMI2. The game is built for x86-64-v3; an x86-64-v2 build is planned but not available yet".into(),
+            detail: tr("No AVX2/FMA/BMI2. The game is built for x86-64-v3; an x86-64-v2 build is planned but not available yet", "Sin AVX2/FMA/BMI2. El juego se compila para x86-64-v3; una versión x86-64-v2 está planeada pero todavía no existe").into(),
         }
     } else {
-        Check { name: "Processor", status: Status::Fail, detail: "This processor is too old (no SSE4.2)".into() }
+        Check { name: "Processor", status: Status::Fail, detail: tr("This processor is too old (no SSE4.2)", "Este procesador es demasiado viejo (sin SSE4.2)").into() }
     });
 
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let (ram_bytes, _) = memory();
     let gb = |b: u64| b as f64 / (1024.0 * 1024.0 * 1024.0);
     checks.push(if ram_bytes >= 8 * 1024 * 1024 * 1024 - 512 * 1024 * 1024 {
-        Check { name: "Memory", status: Status::Ok, detail: format!("{:.0} GB, {cores} threads", gb(ram_bytes)) }
+        Check { name: "Memory", status: Status::Ok, detail: format!("{:.0} GB, {cores} {}", gb(ram_bytes), tr("threads", "hilos")) }
     } else {
         Check {
             name: "Memory",
             status: Status::Warn,
-            detail: format!("{:.0} GB: the build will use fewer parallel jobs and take longer", gb(ram_bytes)),
+            detail: format!("{:.0} GB: {}", gb(ram_bytes), tr("the build will use fewer parallel jobs and take longer", "la compilación va a usar menos tareas en paralelo y tardar más")),
         }
     });
 
@@ -97,20 +99,20 @@ pub fn probe(home: &Path, disc_bytes: u64) -> PcReport {
         Some(free) if free >= needed => Check {
             name: "Disk space",
             status: Status::Ok,
-            detail: format!("{:.1} GB free, about {:.1} GB needed", gb(free), gb(needed)),
+            detail: format!("{:.1} GB {}, {} {:.1} GB {}", gb(free), tr("free", "libres"), tr("about", "se necesitan unos"), gb(needed), tr("needed", "")).trim_end().to_string(),
         },
         Some(free) => Check {
             name: "Disk space",
             status: Status::Fail,
-            detail: format!("{:.1} GB free on the drive of {}, about {:.1} GB needed", gb(free), home.display(), gb(needed)),
+            detail: format!("{:.1} GB {} {}, {} {:.1} GB {}", gb(free), tr("free on the drive of", "libres en la unidad de"), home.display(), tr("about", "se necesitan unos"), gb(needed), tr("needed", "")).trim_end().to_string(),
         },
-        None => Check { name: "Disk space", status: Status::Warn, detail: "Could not read the free space".into() },
+        None => Check { name: "Disk space", status: Status::Warn, detail: tr("Could not read the free space", "No se pudo leer el espacio libre").into() },
     });
 
     checks.push(Check {
         name: "Graphics",
         status: Status::Ok,
-        detail: if cfg!(target_os = "macos") { "Metal".into() } else { "Direct3D 12 or Vulkan; the game picks one when it starts".into() },
+        detail: if cfg!(target_os = "macos") { "Metal".into() } else { tr("Direct3D 12 or Vulkan; the game picks one when it starts", "Direct3D 12 o Vulkan; el juego elige uno al arrancar").into() },
     });
 
     checks.push(dotnet_check());
@@ -128,7 +130,7 @@ fn dotnet_check() -> Check {
     let missing = || Check {
         name: NAME,
         status: Status::Fail,
-        detail: "The .NET Runtime 8 (or newer) is needed to translate the game: install it from dotnet.microsoft.com/download, then check again".into(),
+        detail: tr("The .NET Runtime 8 (or newer) is needed to translate the game: install it from dotnet.microsoft.com/download, then check again", "Se necesita .NET Runtime 8 (o más nuevo) para traducir el juego: instalalo desde dotnet.microsoft.com/download y volvé a comprobar").into(),
     };
     let Ok(dotnet) = crate::pipeline::dotnet() else { return missing() };
     let mut command = std::process::Command::new(dotnet);
@@ -267,8 +269,8 @@ mod macos {
         let major: u32 = version.split('.').next().and_then(|m| m.parse().ok()).unwrap_or(0);
         let system = match major {
             13.. => Check { name: "macOS", status: Status::Ok, detail: format!("macOS {version}") },
-            11 | 12 => Check { name: "macOS", status: Status::Warn, detail: format!("macOS {version}: not tested; macOS 13 or newer is recommended") },
-            _ => Check { name: "macOS", status: Status::Fail, detail: format!("macOS {version}; macOS 11 or newer is required") },
+            11 | 12 => Check { name: "macOS", status: Status::Warn, detail: format!("macOS {version}: {}", tr("not tested; macOS 13 or newer is recommended", "no probado; se recomienda macOS 13 o más nuevo")) },
+            _ => Check { name: "macOS", status: Status::Fail, detail: format!("macOS {version}; {}", tr("macOS 11 or newer is required", "se necesita macOS 11 o más nuevo")) },
         };
         let compiler = if crate::pipeline::apple_compiler_installed() {
             Check { name: "Compiler", status: Status::Ok, detail: "Apple Command Line Tools".into() }
@@ -276,7 +278,7 @@ mod macos {
             Check {
                 name: "Compiler",
                 status: Status::Fail,
-                detail: "Apple's Command Line Tools are needed to compile the game: open Terminal, run  xcode-select --install , then check again".into(),
+                detail: tr("Apple's Command Line Tools are needed to compile the game: open Terminal, run  xcode-select --install , then check again", "Se necesitan las Command Line Tools de Apple para compilar el juego: abrí Terminal, ejecutá  xcode-select --install  y volvé a comprobar").into(),
             }
         };
         vec![system, compiler]
