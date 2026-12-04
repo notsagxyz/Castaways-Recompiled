@@ -10,6 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod background;
+mod beach_video;
 mod config_file;
 mod disc;
 mod download;

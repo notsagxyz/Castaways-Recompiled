@@ -88,7 +88,7 @@ the pinned upstream release.
 
 ## Launcher dependencies
 
-`Launcher/castaways-launcher` is built from Rust crates pinned in its `Cargo.lock` (385 crates).
+`Launcher/castaways-launcher` is built from Rust crates pinned in its `Cargo.lock` (396 crates).
 The main ones, with the license each crate declares:
 
 | Component | Version | License | Upstream |
@@ -101,6 +101,7 @@ The main ones, with the license each crate declares:
 | ureq (downloads) | 3.5.2 | MIT OR Apache-2.0 | <https://github.com/algesten/ureq> |
 | rustls / ring (TLS) | 0.23.46 / 0.17.14 | Apache-2.0 OR ISC OR MIT / Apache-2.0 AND ISC | <https://github.com/rustls/rustls> |
 | webpki-roots (Mozilla CA list) | 1.0.12 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> |
+| rav1d (plays the recorded beach behind the launcher) | 1.1.0 | BSD-2-Clause | <https://github.com/memorysafety/rav1d> |
 | zstd-sys, bzip2-sys, liblzma-sys (compressed images) | see `Cargo.lock` | BSD-3-Clause AND BSD-2-Clause / bzip2-1.0.6 / MIT OR Apache-2.0 | via nod |
 
 Every other crate is under MIT, Apache-2.0, Zlib, ISC, BSD, Unlicense or Unicode-3.0 terms

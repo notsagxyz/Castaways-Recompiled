@@ -4,3 +4,5 @@
 # Patch files must stay LF: git apply matches context bytes against LF upstream sources
 *.patch -text
 translator/tests/Translator.Tests/TestAssets/**/*.bin binary
+# Launcher art and the recorded beach loop
+Launcher/castaways-launcher/ui/** binary

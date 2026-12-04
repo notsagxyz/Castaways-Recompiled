@@ -4,7 +4,7 @@ The launcher, written in Rust with [egui](https://github.com/emilk/egui). It tur
 disc image into the game on the player's PC: nothing generated from the game is ever downloaded or
 distributed.
 
-One self-contained `CastawaysLauncher.exe` (about 9 MB, only Windows system DLLs). The disc is read
+One self-contained `CastawaysLauncher.exe` (about 17 MB, only Windows system DLLs). The disc is read
 with the [`nod`](https://github.com/encounter/nod) library linked in, so there is no `nodtool.exe`
 to download or parse.
 
@@ -41,8 +41,22 @@ to download or parse.
 .\build.ps1
 ```
 
-It needs Rust (`rustup`; `rust-toolchain.toml` selects the `x86_64-pc-windows-gnullvm` toolchain)
-and the repository's `toolchain\llvm-mingw`, which links the launcher just as it builds the game.
+It needs Rust (`rustup`; `rust-toolchain.toml` selects the `x86_64-pc-windows-gnullvm` toolchain),
+the repository's `toolchain\llvm-mingw`, which links the launcher just as it builds the game, and
+[NASM](https://www.nasm.us/) 2.14 or newer on `PATH` (the AV1 decoder's assembly).
+
+## The beach behind the window
+
+The beach is our own shader (`src/background.rs`; no game art). Running it live cost a large share
+of a mid-range GPU, so it is recorded once as a seamless 20-second loop and the launcher plays
+that (`ui/beach_loop.ivf`, AV1, about 2 MB, decoded by `src/beach_video.rs`). After changing the
+shader, record it again (needs `ffmpeg` on `PATH`) and encode it with the command in
+`record_loop`'s comment:
+
+```powershell
+$env:CASTAWAYS_RECORD_BEACH = "$env:TEMP\beach_master.mkv"; .\target\x86_64-pc-windows-gnullvm\release\CastawaysLauncher.exe
+elease\CastawaysLauncher.exe
+```
 
 ## Releases and updates
 

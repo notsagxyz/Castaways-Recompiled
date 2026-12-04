@@ -11,6 +11,7 @@ eframe = { version = "0.37.0", default-features = false, features = ["default_fo
 flate2 = "1.1.11"
 hex = "0.4.3"
 nod = "1.4.4"
+rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16", "asm"] }
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

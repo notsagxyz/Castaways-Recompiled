@@ -20,6 +20,9 @@ pub struct State {
     /// recorded, or from a development checkout).
     #[serde(default)]
     pub built_version: Option<String>,
+    /// The player turned the moving beach off: it is drawn once and then stays still.
+    #[serde(default)]
+    pub still_background: bool,
 }
 
 impl State {

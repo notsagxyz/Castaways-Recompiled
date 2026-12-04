@@ -14,6 +14,7 @@ use std::time::Duration;
 use eframe::egui::{self, Color32, CornerRadius, FontFamily, FontId, Margin, RichText, Stroke, TextStyle};
 
 use crate::background::{self, SeaBackground};
+use crate::beach_video::BeachVideo;
 use crate::disc::{self, DiscReport};
 use crate::i18n::{self, tr};
 use crate::layout::Layout;
@@ -45,6 +46,143 @@ const WINDOW_ICON: &[u8] = include_bytes!("../../../projects/castaway/icon/casta
 /// The game's logo (the bamboo board with "Recompiled"), straight-alpha RGBA, from icon/logo.png.
 const LOGO: &[u8] = include_bytes!("../../../projects/castaway/icon/logo_428x159.rgba");
 const LOGO_SIZE: [usize; 2] = [428, 159];
+
+/// One painted piece of the launcher's art, loaded once as a texture.
+struct Piece {
+    texture: egui::TextureHandle,
+    size: egui::Vec2,
+}
+
+struct Art {
+    plank_todo: Piece,
+    plank_current: Piece,
+    panel: Piece,
+    green: [Piece; 3],
+    brown: [Piece; 3],
+    square: [Piece; 3],
+    parchment: Piece,
+}
+
+fn art(ctx: &egui::Context) -> &'static Art {
+    static ART: std::sync::OnceLock<Art> = std::sync::OnceLock::new();
+    ART.get_or_init(|| {
+        let load = |name: &str, bytes: &[u8], w: usize, h: usize| Piece {
+            texture: ctx.load_texture(name, egui::ColorImage::from_rgba_unmultiplied([w, h], bytes), egui::TextureOptions::LINEAR),
+            size: egui::vec2(w as f32, h as f32),
+        };
+        Art {
+            plank_todo: load("plank_todo", include_bytes!("../ui/plank_todo_412x145.rgba"), 412, 145),
+            plank_current: load("plank_current", include_bytes!("../ui/plank_current_412x148.rgba"), 412, 148),
+            panel: load("panel", include_bytes!("../ui/panel_614x414.rgba"), 614, 414),
+            green: [
+                load("btn_green_normal", include_bytes!("../ui/btn_green_normal_420x87.rgba"), 420, 87),
+                load("btn_green_hover", include_bytes!("../ui/btn_green_hover_420x87.rgba"), 420, 87),
+                load("btn_green_pressed", include_bytes!("../ui/btn_green_pressed_420x87.rgba"), 420, 87),
+            ],
+            brown: [
+                load("btn_brown_normal", include_bytes!("../ui/btn_brown_normal_420x87.rgba"), 420, 87),
+                load("btn_brown_hover", include_bytes!("../ui/btn_brown_hover_420x87.rgba"), 420, 87),
+                load("btn_brown_pressed", include_bytes!("../ui/btn_brown_pressed_420x87.rgba"), 420, 87),
+            ],
+            square: [
+                load("square_normal", include_bytes!("../ui/square_normal_114x115.rgba"), 114, 115),
+                load("square_hover", include_bytes!("../ui/square_hover_114x115.rgba"), 114, 115),
+                load("square_pressed", include_bytes!("../ui/square_pressed_114x115.rgba"), 114, 115),
+            ],
+            parchment: load("parchment", include_bytes!("../ui/parchment_620x119.rgba"), 620, 119),
+        }
+    })
+}
+
+/// A piece stretched to `rect` with its edges kept whole: `border` is left, top, right, bottom in
+/// texture pixels, drawn `scale` screen pixels per texture pixel; only the middle stretches.
+fn nine_slice(piece: &Piece, rect: egui::Rect, border: [f32; 4], scale: f32) -> egui::Shape {
+    let [l, t, r, b] = border;
+    let (w, h) = (piece.size.x, piece.size.y);
+    let tex_x = [0.0, l, w - r, w];
+    let tex_y = [0.0, t, h - b, h];
+    let scr_x = [rect.left(), rect.left() + l * scale, rect.right() - r * scale, rect.right()];
+    let scr_y = [rect.top(), rect.top() + t * scale, rect.bottom() - b * scale, rect.bottom()];
+    let mut shapes = Vec::with_capacity(9);
+    for i in 0..3 {
+        for j in 0..3 {
+            if scr_x[i + 1] <= scr_x[i] || scr_y[j + 1] <= scr_y[j] {
+                continue;
+            }
+            shapes.push(egui::Shape::image(
+                piece.texture.id(),
+                egui::Rect::from_min_max(egui::pos2(scr_x[i], scr_y[j]), egui::pos2(scr_x[i + 1], scr_y[j + 1])),
+                egui::Rect::from_min_max(egui::pos2(tex_x[i] / w, tex_y[j] / h), egui::pos2(tex_x[i + 1] / w, tex_y[j + 1] / h)),
+                Color32::WHITE,
+            ));
+        }
+    }
+    egui::Shape::Vec(shapes)
+}
+
+/// Which of a normal / hover / pressed set a control shows right now.
+fn by_state<'a>(set: &'a [Piece; 3], response: &egui::Response) -> &'a Piece {
+    if response.is_pointer_button_down_on() {
+        &set[2]
+    } else if response.hovered() {
+        &set[1]
+    } else {
+        &set[0]
+    }
+}
+
+/// The green board for the main action of a screen, stretched to `rect` with its ends kept whole.
+fn paint_green_button(ui: &egui::Ui, rect: egui::Rect, response: &egui::Response, tint: Color32) {
+    let piece = by_state(&art(ui.ctx()).green, response);
+    ui.painter().add(tinted(nine_slice(piece, rect, [40.0, 0.0, 40.0, 0.0], rect.height() / piece.size.y), tint));
+}
+
+/// The plain brown board for everything else.
+fn paint_wood_button(ui: &egui::Ui, rect: egui::Rect, response: &egui::Response) {
+    let piece = by_state(&art(ui.ctx()).brown, response);
+    ui.painter().add(nine_slice(piece, rect, [40.0, 0.0, 40.0, 0.0], rect.height() / piece.size.y));
+}
+
+/// An upward arrow, the sign for updates.
+fn paint_up_arrow(painter: &egui::Painter, c: egui::Pos2, color: Color32) {
+    for (offset, color) in [(egui::vec2(0.0, 1.5), Color32::from_black_alpha(150)), (egui::Vec2::ZERO, color)] {
+        let s = Stroke::new(2.6, color);
+        painter.line_segment([c + offset + egui::vec2(0.0, 6.0), c + offset + egui::vec2(0.0, -6.0)], s);
+        painter.line_segment([c + offset + egui::vec2(-5.0, -1.0), c + offset + egui::vec2(0.0, -6.0)], s);
+        painter.line_segment([c + offset + egui::vec2(5.0, -1.0), c + offset + egui::vec2(0.0, -6.0)], s);
+    }
+}
+
+/// A brown update button: an arrow and a label, clearly not the green Play.
+fn update_action(ui: &mut egui::Ui, text: &str) -> bool {
+    let width = ui.painter().layout_no_wrap(text.to_owned(), bold(17.0), CREAM).size().x;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width + 84.0, 48.0), egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    paint_wood_button(ui, rect, &response);
+    let painter = ui.painter();
+    paint_up_arrow(painter, egui::pos2(rect.left() + 34.0, rect.center().y), Color32::from_rgb(170, 230, 120));
+    shadowed_text(painter, egui::pos2(rect.left() + 50.0, rect.center().y), egui::Align2::LEFT_CENTER, text, bold(17.0), CREAM);
+    response.clicked()
+}
+
+/// Text with a dark drop shadow, so it reads on painted wood and leaves.
+fn shadowed_text(painter: &egui::Painter, pos: egui::Pos2, align: egui::Align2, text: &str, font: FontId, color: Color32) {
+    painter.text(pos + egui::vec2(0.0, 1.5), align, text, font.clone(), Color32::from_black_alpha(150));
+    painter.text(pos, align, text, font, color);
+}
+
+fn tinted(shape: egui::Shape, tint: Color32) -> egui::Shape {
+    match shape {
+        egui::Shape::Vec(shapes) => egui::Shape::Vec(shapes.into_iter().map(|s| tinted(s, tint)).collect()),
+        egui::Shape::Mesh(mut mesh) => {
+            for v in &mut std::sync::Arc::make_mut(&mut mesh).vertices {
+                v.color = tint;
+            }
+            egui::Shape::Mesh(mesh)
+        }
+        other => other,
+    }
+}
 const HEART: Color32 = Color32::from_rgb(236, 72, 153);
 const CAFECITO_URL: &str = "https://cafecito.app/notsagxyz";
 const KOFI_URL: &str = "https://ko-fi.com/notsag#checkoutModal";
@@ -102,7 +240,10 @@ pub struct App {
     self_update: Option<SelfUpdate>,
     /// Rebuild the game as soon as the disc image checks out (after a launcher update).
     auto_build: bool,
-    sea: Option<Arc<SeaBackground>>,
+    /// The recorded beach loop behind everything; None without OpenGL 3.
+    beach: Option<BeachVideo>,
+    /// When the beach last moved on, to move it by the time since.
+    beach_clock: f64,
 }
 
 pub fn run(cfg: Config) -> eframe::Result {
@@ -121,8 +262,19 @@ pub fn run(cfg: Config) -> eframe::Result {
         options,
         Box::new(|cc| {
             style(&cc.egui_ctx);
-            let sea = cc.gl.as_ref().and_then(|gl| SeaBackground::new(gl)).map(Arc::new);
-            Ok(Box::new(App::new(cfg, sea)))
+            if let Some(out) = std::env::var_os("CASTAWAYS_RECORD_BEACH") {
+                let sea = cc.gl.as_ref().and_then(|gl| SeaBackground::new(gl));
+                let result = match (cc.gl.as_ref(), sea.as_ref()) {
+                    (Some(gl), Some(sea)) => background::record_loop(gl, sea, std::path::Path::new(&out)),
+                    _ => Err("no OpenGL 3 context for the beach shader".into()),
+                };
+                if let Err(e) = &result {
+                    eprintln!("recording the beach: {e}");
+                }
+                std::process::exit(if result.is_ok() { 0 } else { 1 });
+            }
+            let beach = cc.gl.as_ref().and_then(|gl| BeachVideo::new(gl));
+            Ok(Box::new(App::new(cfg, beach)))
         }),
     )
 }
@@ -208,30 +360,47 @@ fn soft(text: impl Into<String>) -> RichText {
 
 /// A paler box inside the sand card, for one group of things.
 fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Frame::new()
-        .fill(Color32::from_rgb(255, 249, 232))
-        .stroke(Stroke::new(1.5, Color32::from_rgb(226, 196, 136)))
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::same(14))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui)
-        })
-        .inner
+    // A torn strip of lighter parchment, drawn behind once the content's size is known.
+    let backdrop = ui.painter().add(egui::Shape::Noop);
+    let shown = egui::Frame::new().inner_margin(Margin { left: 22, right: 22, top: 16, bottom: 16 }).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        add(ui)
+    });
+    let shape = nine_slice(&art(ui.ctx()).parchment, shown.response.rect, [30.0, 26.0, 30.0, 26.0], 0.8);
+    ui.painter().set(backdrop, shape);
+    shown.inner
 }
 
 /// The green, rounded main button (like the game's own confirm buttons).
 fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> bool {
-    let button = egui::Button::new(RichText::new(text).font(bold(18.0)).color(Color32::WHITE))
-        .fill(if enabled { LEAF } else { Color32::from_rgb(160, 186, 150) })
-        .stroke(Stroke::new(3.0, CREAM))
-        .corner_radius(CornerRadius::same(22))
-        .min_size(egui::vec2(170.0, 44.0));
-    let response = ui.add_enabled(enabled, button);
-    if enabled && response.hovered() {
-        ui.painter().rect_stroke(response.rect.expand(2.0), CornerRadius::same(24), Stroke::new(2.0, LEAF_LIGHT), egui::StrokeKind::Outside);
-    }
+    let galley_width = ui.painter().layout_no_wrap(text.to_owned(), bold(18.0), Color32::WHITE).size().x;
+    let size = egui::vec2((galley_width + 90.0).max(190.0), 52.0);
+    let (rect, response) = ui.allocate_exact_size(size, if enabled { egui::Sense::click() } else { egui::Sense::hover() });
+    let response = if enabled { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
+    paint_green_button(ui, rect, &response, if enabled { Color32::WHITE } else { Color32::from_gray(150) });
+    let color = if enabled { Color32::WHITE } else { Color32::from_gray(225) };
+    shadowed_text(ui.painter(), rect.center() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_CENTER, text, bold(18.0), color);
+    enabled && response.clicked()
+}
+
+/// The one big button on the ready screen.
+fn play_button(ui: &mut egui::Ui, text: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(250.0, 70.0), egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    paint_green_button(ui, rect, &response, Color32::WHITE);
+    shadowed_text(ui.painter(), rect.center() + egui::vec2(0.0, -1.0), egui::Align2::CENTER_CENTER, text, bold(26.0), Color32::WHITE);
     response.clicked()
+}
+
+/// A secondary action shown as plain text, underlined while the pointer is over it.
+fn quiet_action(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let id = ui.next_auto_id();
+    let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
+    let mut label = RichText::new(text).font(bold(14.0)).color(WOOD);
+    if hovered {
+        label = label.underline().color(WOOD_DARK);
+    }
+    ui.add(egui::Label::new(label).sense(egui::Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// A round badge: a tick, a cross or an exclamation mark, drawn rather than taken from a font.
@@ -272,7 +441,7 @@ fn wrapped_value(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, width: f3
 }
 
 /// The logo at the top of the steps column.
-fn title_sign(ui: &mut egui::Ui) {
+fn title_sign(ui: &mut egui::Ui) -> egui::Rect {
     static TEXTURE: std::sync::OnceLock<egui::TextureHandle> = std::sync::OnceLock::new();
     let texture = TEXTURE.get_or_init(|| {
         ui.ctx().load_texture("logo", egui::ColorImage::from_rgba_unmultiplied(LOGO_SIZE, LOGO), egui::TextureOptions::LINEAR)
@@ -282,37 +451,36 @@ fn title_sign(ui: &mut egui::Ui) {
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
     ui.painter().image(texture.id(), rect, uv, Color32::WHITE);
+    rect
 }
 
-/// One step as a wooden plank with a numbered peg; the current one is green.
-fn step_plank(ui: &mut egui::Ui, number: usize, label: &str, state: Order) {
+/// One step as a painted plank hanging on its own rope loops: green for the current step, a tick
+/// in the peg once done.
+fn step_plank(ui: &mut egui::Ui, number: usize, label: &str, state: Order) -> egui::Rect {
+    let art = art(ui.ctx());
+    let piece = if state == Order::Equal { &art.plank_current } else { &art.plank_todo };
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 38.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, width * piece.size.y / piece.size.x), egui::Sense::hover());
     let painter = ui.painter();
-    let (top, bottom, text) = match state {
-        Order::Equal => (LEAF_LIGHT, LEAF, Color32::WHITE),
-        Order::Less => (Color32::from_rgb(190, 140, 86), Color32::from_rgb(160, 112, 64), CREAM),
-        Order::Greater => (Color32::from_rgb(176, 128, 78), Color32::from_rgb(146, 98, 54), Color32::from_rgb(240, 222, 190)),
-    };
-    painter.rect_filled(rect.translate(egui::vec2(0.0, 3.0)), CornerRadius::same(7), Color32::from_black_alpha(60));
-    painter.rect_filled(rect, CornerRadius::same(7), bottom);
-    painter.rect_filled(
-        egui::Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.center().y)),
-        CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 },
-        top,
-    );
-    let peg = egui::pos2(rect.left() + 20.0, rect.center().y);
+    painter.image(piece.texture.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+    // The board is the lower three quarters; the rope loops sit above it.
+    let middle = rect.top() + rect.height() * 0.59;
+    let current = state == Order::Equal;
+    // A round peg: the step number, or a tick once the step is done.
+    let peg = egui::pos2(rect.left() + width * 0.17, middle);
+    painter.circle_filled(peg + egui::vec2(0.0, 1.5), 12.0, Color32::from_black_alpha(90));
+    painter.circle_filled(peg, 12.0, if current { Color32::WHITE } else { Color32::from_rgb(240, 222, 190) });
+    painter.circle_stroke(peg, 12.0, Stroke::new(1.5, if current { LEAF_DARK } else { WOOD_DARK }));
     if state == Order::Less {
-        painter.circle_filled(peg, 11.0, CREAM);
-        let s = Stroke::new(2.6, OK);
-        painter.line_segment([peg + egui::vec2(-5.0, 0.0), peg + egui::vec2(-1.5, 4.0)], s);
-        painter.line_segment([peg + egui::vec2(-1.5, 4.0), peg + egui::vec2(5.5, -4.0)], s);
+        let tick = [peg + egui::vec2(-5.5, 0.5), peg + egui::vec2(-1.5, 4.5), peg + egui::vec2(5.5, -4.0)];
+        painter.add(egui::Shape::line(tick.to_vec(), Stroke::new(3.0, LEAF_DARK)));
     } else {
-        let current = state == Order::Equal;
-        painter.circle_filled(peg, 11.0, if current { Color32::WHITE } else { CREAM });
-        painter.text(peg, egui::Align2::CENTER_CENTER, number.to_string(), bold(13.0), if current { LEAF_DARK } else { WOOD });
+        painter.text(peg, egui::Align2::CENTER_CENTER, number.to_string(), bold(14.0), if current { LEAF_DARK } else { WOOD_DARK });
     }
-    painter.text(egui::pos2(rect.left() + 40.0, rect.center().y), egui::Align2::LEFT_CENTER, label, bold(15.0), text);
+    let at = egui::pos2(rect.left() + width * 0.31, middle);
+    painter.text(at + egui::vec2(0.0, 1.5), egui::Align2::LEFT_CENTER, label, bold(16.0), Color32::from_black_alpha(140));
+    painter.text(at, egui::Align2::LEFT_CENTER, label, bold(16.0), if current { Color32::WHITE } else { CREAM });
+    rect
 }
 
 /// A small flag: Spain's (red, yellow, red) or the United Kingdom's, drawn with shapes.
@@ -384,14 +552,12 @@ fn paint_heart(painter: &egui::Painter, center: egui::Pos2, size: f32, color: Co
 fn support_button(ui: &mut egui::Ui, right: f32, top: f32) -> f32 {
     let label = tr("Support", "Apoyar");
     let galley = ui.painter().layout_no_wrap(label.to_owned(), bold(14.0), CREAM);
-    let tag = egui::Rect::from_min_size(egui::pos2(right - (galley.size().x + 44.0), top), egui::vec2(galley.size().x + 44.0, 26.0));
+    let tag = egui::Rect::from_min_size(egui::pos2(right - (galley.size().x + 50.0), top), egui::vec2(galley.size().x + 50.0, 30.0));
     let response = ui.interact(tag, egui::Id::unique("support"), egui::Sense::click());
+    paint_wood_button(ui, tag, &response);
     let painter = ui.painter();
-    painter.rect_filled(tag.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(13), Color32::from_black_alpha(70));
-    painter.rect_filled(tag, CornerRadius::same(13), if response.hovered() { WOOD_LIGHT } else { WOOD });
-    painter.rect_stroke(tag, CornerRadius::same(13), Stroke::new(1.5, HEART), egui::StrokeKind::Inside);
-    paint_heart(painter, egui::pos2(tag.left() + 18.0, tag.center().y + 1.0), 15.0, HEART);
-    painter.galley(egui::pos2(tag.left() + 32.0, tag.center().y - galley.size().y / 2.0), galley, CREAM);
+    paint_heart(painter, egui::pos2(tag.left() + 21.0, tag.center().y + 1.0), 15.0, HEART);
+    shadowed_text(painter, egui::pos2(tag.left() + 35.0, tag.center().y), egui::Align2::LEFT_CENTER, label, bold(14.0), CREAM);
     egui::Popup::menu(&response)
         .width(240.0)
         .frame(
@@ -427,19 +593,16 @@ fn support_button(ui: &mut egui::Ui, right: f32, top: f32) -> f32 {
 
 /// A wooden button with a folder drawn on it, as wide as the step planks.
 fn folder_button(ui: &mut egui::Ui, label: &str) -> bool {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 42.0), egui::Sense::click());
+    paint_wood_button(ui, rect, &response);
     let painter = ui.painter();
-    let fill = if response.is_pointer_button_down_on() { WOOD_DARK } else if response.hovered() { WOOD_LIGHT } else { WOOD };
-    painter.rect_filled(rect.translate(egui::vec2(0.0, 3.0)), CornerRadius::same(7), Color32::from_black_alpha(60));
-    painter.rect_filled(rect, CornerRadius::same(7), fill);
-    painter.rect_stroke(rect, CornerRadius::same(7), Stroke::new(1.5, BAMBOO), egui::StrokeKind::Inside);
     // The folder: a tab and a body.
-    let icon = egui::Rect::from_center_size(egui::pos2(rect.left() + 22.0, rect.center().y + 1.0), egui::vec2(20.0, 14.0));
+    let icon = egui::Rect::from_center_size(egui::pos2(rect.left() + 26.0, rect.center().y + 1.0), egui::vec2(20.0, 14.0));
     let folder = Color32::from_rgb(255, 214, 120);
     painter.rect_filled(egui::Rect::from_min_size(icon.min - egui::vec2(0.0, 3.0), egui::vec2(9.0, 5.0)), CornerRadius::same(2), folder);
     painter.rect_filled(icon, CornerRadius::same(2), folder);
     painter.line_segment([egui::pos2(icon.left(), icon.top() + 4.0), egui::pos2(icon.right(), icon.top() + 4.0)], Stroke::new(1.0, Color32::from_rgb(214, 160, 60)));
-    painter.text(egui::pos2(rect.left() + 42.0, rect.center().y), egui::Align2::LEFT_CENTER, label, bold(14.0), CREAM);
+    shadowed_text(painter, egui::pos2(rect.left() + 44.0, rect.center().y), egui::Align2::LEFT_CENTER, label, bold(14.0), CREAM);
     response.on_hover_text(tr("Where the tools, the game data and the build are kept.", "Donde se guardan las herramientas, los datos del juego y la compilación.")).clicked()
 }
 
@@ -451,29 +614,27 @@ fn title_bar(ui: &mut egui::Ui, window: egui::Rect) -> f32 {
     if drag.drag_started_by(egui::PointerButton::Primary) {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
-    let size = egui::vec2(34.0, 26.0);
-    let close = egui::Rect::from_min_size(egui::pos2(bar.right() - size.x - 10.0, bar.top() + 7.0), size);
+    let size = egui::vec2(30.0, 30.0);
+    let close = egui::Rect::from_min_size(egui::pos2(bar.right() - size.x - 10.0, bar.top() + 5.0), size);
     let minimise = close.translate(egui::vec2(-size.x - 8.0, 0.0));
     language_switch(ui, minimise.left() - 12.0, minimise.top());
     let support_left = support_button(ui, minimise.left() - 12.0 - (30.0 * 2.0 + 18.0) - 12.0, minimise.top());
     for (rect, id, is_close) in [(minimise, "minimise", false), (close, "close", true)] {
         let response = ui.interact(rect, egui::Id::unique(id), egui::Sense::click());
-        let fill = match (is_close, response.hovered()) {
-            (true, true) => FAIL,
-            (_, true) => WOOD_LIGHT,
-            _ => WOOD,
-        };
+        let piece = by_state(&art(ui.ctx()).square, &response);
+        // Close warms to red under the pointer, like a warning.
+        let tint = if is_close && response.hovered() { Color32::from_rgb(255, 150, 130) } else { Color32::WHITE };
         let painter = ui.painter();
-        painter.rect_filled(rect.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(6), Color32::from_black_alpha(70));
-        painter.rect_filled(rect, CornerRadius::same(6), fill);
-        painter.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.5, BAMBOO), egui::StrokeKind::Inside);
-        let c = rect.center();
-        let s = Stroke::new(2.0, CREAM);
-        if is_close {
-            painter.line_segment([c + egui::vec2(-5.0, -5.0), c + egui::vec2(5.0, 5.0)], s);
-            painter.line_segment([c + egui::vec2(-5.0, 5.0), c + egui::vec2(5.0, -5.0)], s);
-        } else {
-            painter.line_segment([c + egui::vec2(-6.0, 4.0), c + egui::vec2(6.0, 4.0)], s);
+        painter.image(piece.texture.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), tint);
+        let c = rect.center() + egui::vec2(0.0, -0.5);
+        for (offset, color) in [(egui::vec2(0.0, 1.5), Color32::from_black_alpha(150)), (egui::Vec2::ZERO, CREAM)] {
+            let s = Stroke::new(2.6, color);
+            if is_close {
+                painter.line_segment([c + offset + egui::vec2(-5.0, -5.0), c + offset + egui::vec2(5.0, 5.0)], s);
+                painter.line_segment([c + offset + egui::vec2(-5.0, 5.0), c + offset + egui::vec2(5.0, -5.0)], s);
+            } else {
+                painter.line_segment([c + offset + egui::vec2(-6.0, 4.0), c + offset + egui::vec2(6.0, 4.0)], s);
+            }
         }
         let response = response.on_hover_text(if is_close { tr("Close", "Cerrar") } else { tr("Minimise", "Minimizar") });
         if response.clicked() {
@@ -561,7 +722,7 @@ fn open_folder(path: &Path) {
 }
 
 impl App {
-    fn new(cfg: Config, sea: Option<Arc<SeaBackground>>) -> App {
+    fn new(cfg: Config, beach: Option<BeachVideo>) -> App {
         let state = State::load(&cfg.layout);
         let installed = cfg.layout.game_exe().is_file();
         let mut app = App {
@@ -581,7 +742,8 @@ impl App {
             auto_build: false,
             state,
             cfg,
-            sea,
+            beach,
+            beach_clock: 0.0,
         };
         if let Some(image) = app.cfg.image.clone().or_else(|| app.state.image.clone().filter(|p| p.is_file())) {
             app.choose_image(image);
@@ -665,23 +827,17 @@ impl App {
             Some(_) => tr("Updating…", "Actualizando…").to_string(),
             None => tr("Update available", "Actualización disponible").to_string(),
         };
-        let galley = ui.painter().layout_no_wrap(label, bold(14.0), Color32::WHITE);
+        let galley = ui.painter().layout_no_wrap(label.clone(), bold(14.0), Color32::WHITE);
         let width = galley.size().x + 44.0;
-        let tag = egui::Rect::from_min_size(egui::pos2(right - width, top), egui::vec2(width, 26.0));
+        let width = width + 24.0;
+        let tag = egui::Rect::from_min_size(egui::pos2(right - width, top - 2.0), egui::vec2(width, 34.0));
         let busy = self.building();
         let response = ui.interact(tag, egui::Id::unique("update"), egui::Sense::click());
+        paint_wood_button(ui, tag, &response);
         let painter = ui.painter();
-        let fill = if busy { LEAF_DARK } else if response.hovered() { LEAF_LIGHT } else { LEAF };
-        painter.rect_filled(tag.translate(egui::vec2(0.0, 2.0)), CornerRadius::same(13), Color32::from_black_alpha(70));
-        painter.rect_filled(tag, CornerRadius::same(13), fill);
-        painter.rect_stroke(tag, CornerRadius::same(13), Stroke::new(1.5, CREAM), egui::StrokeKind::Inside);
-        // An upward arrow.
-        let c = egui::pos2(tag.left() + 17.0, tag.center().y);
-        let s = Stroke::new(2.2, Color32::WHITE);
-        painter.line_segment([c + egui::vec2(0.0, 6.0), c + egui::vec2(0.0, -6.0)], s);
-        painter.line_segment([c + egui::vec2(-5.0, -1.0), c + egui::vec2(0.0, -6.0)], s);
-        painter.line_segment([c + egui::vec2(5.0, -1.0), c + egui::vec2(0.0, -6.0)], s);
-        painter.galley(egui::pos2(tag.left() + 31.0, tag.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
+        paint_up_arrow(painter, egui::pos2(tag.left() + 26.0, tag.center().y), if busy { CREAM } else { Color32::from_rgb(170, 230, 120) });
+        drop(galley);
+        shadowed_text(painter, egui::pos2(tag.left() + 40.0, tag.center().y), egui::Align2::LEFT_CENTER, &label, bold(14.0), CREAM);
         let notes = release.notes(10);
         let hover = if busy {
             tr("Available when the build finishes.", "Disponible cuando termine la compilación.").to_string()
@@ -721,7 +877,7 @@ impl App {
                     ui.spinner();
                     ui.label(text);
                 });
-            } else if primary(ui, true, tr("Update", "Actualizar")) {
+            } else if update_action(ui, tr("Update", "Actualizar")) {
                 let ctx = ui.ctx().clone();
                 self.start_self_update(&ctx);
             }
@@ -789,10 +945,25 @@ impl App {
         }
     }
 
-    fn steps_panel(&self, ui: &mut egui::Ui) {
+    fn beach_switch(&mut self, ui: &mut egui::Ui) {
+        if self.beach.is_none() {
+            return;
+        }
+        let moving = !self.state.still_background;
+        let label = if moving { tr("Moving beach: on", "Playa animada: sí") } else { tr("Moving beach: off", "Playa animada: no") };
+        let hover = tr("Turn the waves and palms moving on or off.", "Activa o desactiva el movimiento de las olas y las palmeras.");
+        if quiet_action(ui, label).on_hover_text(hover).clicked() {
+            self.state.still_background = moving;
+            if let Err(e) = self.state.save(&self.cfg.layout) {
+                self.message = Some(e);
+            }
+        }
+    }
+
+    fn steps_panel(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
         title_sign(ui);
-        ui.add_space(22.0);
+        ui.add_space(-12.0);
         let current = match self.screen {
             Screen::Disc => 0,
             Screen::Pc => 1,
@@ -800,13 +971,15 @@ impl App {
             Screen::Done | Screen::Ready => 3,
         };
         let labels = [tr("Your disc", "Tu disco"), tr("Your PC", "Tu PC"), tr("Build", "Construir"), tr("Play!", "¡A jugar!")];
+        // Each plank's rope loops reach up behind the one above (the first, behind the sign).
         for (index, label) in labels.iter().enumerate() {
             step_plank(ui, index + 1, label, index.cmp(&current));
-            ui.add_space(4.0);
+            ui.add_space(-14.0);
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.add_space(14.0);
             ui.label(RichText::new(format!("Launcher {}", env!("CARGO_PKG_VERSION"))).small().color(INK));
+            self.beach_switch(ui);
             if self.cfg.dev_toolchain {
                 ui.label(RichText::new(tr("development toolchain", "herramientas de desarrollo")).small().color(WARN));
             }
@@ -819,7 +992,14 @@ impl App {
 
     fn ready_screen(&mut self, ui: &mut egui::Ui) {
         heading(ui, tr("Ready to play", "Listo para jugar"));
-        ui.label(tr("The game is installed on this PC.", "El juego está instalado en esta PC."));
+        if let Some(when) = self.state.installed_at {
+            let days = util::now_secs().saturating_sub(when) / 86_400;
+            ui.label(soft(match days {
+                0 => tr("Built today from your disc.", "Armado hoy a partir de tu disco.").to_string(),
+                1 => tr("Built yesterday from your disc.", "Armado ayer a partir de tu disco.").to_string(),
+                n => format!("{} {n} {}", tr("Built from your disc", "Armado a partir de tu disco hace"), tr("days ago.", "días.")),
+            }));
+        }
         ui.add_space(12.0);
         self.update_card(ui);
         if self.update.is_none() && self.needs_rebuild() {
@@ -837,7 +1017,7 @@ impl App {
                     "Rearmá el juego para tener los arreglos; solo se vuelve a compilar lo que cambió.",
                 ));
                 ui.add_space(6.0);
-                if primary(ui, true, tr("Update the game", "Actualizar el juego")) {
+                if update_action(ui, tr("Update the game", "Actualizar el juego")) {
                     if self.disc_report().is_some_and(DiscReport::is_supported) {
                         let ctx = ui.ctx().clone();
                         self.start_install(&ctx);
@@ -848,38 +1028,29 @@ impl App {
             });
             ui.add_space(12.0);
         }
-        card(ui, |ui| {
-            if let Some(image) = &self.state.image {
-                ui.label(format!("{} {}", tr("Built from:", "Armado a partir de:"), image.display()));
-            }
-            if let Some(when) = self.state.installed_at {
-                let days = util::now_secs().saturating_sub(when) / 86_400;
-                ui.label(soft(match days {
-                    0 => tr("Built today.", "Armado hoy.").to_string(),
-                    1 => tr("Built yesterday.", "Armado ayer.").to_string(),
-                    n => format!("{} {n} {}", tr("Built", "Armado hace"), tr("days ago.", "días.")),
-                }));
-            }
-        });
-        ui.add_space(18.0);
-        ui.horizontal(|ui| {
-            if primary(ui, true, tr("Play", "Jugar")) {
-                self.play();
-            }
-            ui.add_space(6.0);
-            if ui
-                .button(tr("Update / rebuild", "Actualizar / reconstruir"))
+        ui.add_space(10.0);
+        if play_button(ui, tr("Play", "Jugar")) {
+            self.play();
+        }
+        ui.add_space(14.0);
+        // Everything else is occasional, so it stays as quiet text under the one big button.
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 18.0;
+            if quiet_action(ui, tr("Rebuild the game", "Rearmar el juego"))
                 .on_hover_text(tr("Re-run every stage; unchanged stages are skipped.", "Vuelve a correr cada paso; los que no cambiaron se saltean."))
                 .clicked()
             {
                 self.screen = if self.disc_report().is_some_and(DiscReport::is_supported) { Screen::Notice } else { Screen::Disc };
             }
-            if ui.button(tr("Use another disc image", "Usar otra imagen del disco")).clicked() {
+            let mut change = quiet_action(ui, tr("Change disc image", "Cambiar imagen del disco"));
+            if let Some(image) = &self.state.image {
+                change = change.on_hover_text(format!("{} {}", tr("Now:", "Ahora:"), image.display()));
+            }
+            if change.clicked() {
                 self.screen = Screen::Disc;
             }
+            self.shortcut_button(ui);
         });
-        ui.add_space(8.0);
-        self.shortcut_button(ui);
     }
 
     fn shortcut_button(&mut self, ui: &mut egui::Ui) {
@@ -888,9 +1059,8 @@ impl App {
             return;
         }
         if self.shortcut_made {
-            ui.label(soft(tr("A shortcut is on your desktop.", "Hay un acceso directo en tu escritorio.")));
-        } else if ui
-            .button(tr("Create a desktop shortcut", "Crear acceso directo en el escritorio"))
+            ui.label(soft(tr("Shortcut added to your desktop", "Acceso directo creado en el escritorio")));
+        } else if quiet_action(ui, tr("Add a desktop shortcut", "Crear acceso directo"))
             .on_hover_text(tr("Checks for updates, then opens the game.", "Busca actualizaciones y después abre el juego."))
             .clicked()
         {
@@ -1321,18 +1491,27 @@ impl eframe::App for App {
             self.choose_image(path);
         }
 
-        // The beach behind everything. It moves only while the window has focus (about 30 fps),
-        // so the launcher costs nothing in the background.
+        // The beach behind everything. It moves only while the window has focus, so the
+        // launcher costs nothing in the background.
         let window = ui.ctx().content_rect();
-        let (time, focused) = ui.ctx().input(|i| (i.time as f32, i.focused));
-        match &self.sea {
-            Some(sea) => background::paint(ui.painter(), window, sea, time),
+        let (time, focused) = ui.ctx().input(|i| (i.time, i.focused));
+        let moving = focused && !self.state.still_background;
+        let dt = if moving { (time - self.beach_clock) as f32 } else { 0.0 };
+        self.beach_clock = time;
+        match &mut self.beach {
+            Some(beach) => {
+                if !beach.advance(dt) {
+                    ui.ctx().request_repaint_after(Duration::from_millis(10));
+                }
+                ui.painter().rect_filled(window, CornerRadius::ZERO, Color32::from_rgb(18, 110, 160));
+                beach.paint(ui.painter(), window);
+                if moving {
+                    ui.ctx().request_repaint_after(Duration::from_secs_f32(1.0 / crate::beach_video::FPS));
+                }
+            }
             None => {
                 ui.painter().rect_filled(window, CornerRadius::ZERO, Color32::from_rgb(18, 110, 160));
             }
-        }
-        if focused && self.sea.is_some() {
-            ui.ctx().request_repaint_after(Duration::from_millis(33));
         }
         // A thin bamboo edge, since the window has no Windows frame.
         ui.painter().rect_stroke(window, CornerRadius::ZERO, Stroke::new(3.0, BAMBOO_DARK), egui::StrokeKind::Inside);
@@ -1346,12 +1525,10 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().inner_margin(Margin { left: 18, right: 26, top: TITLE_BAR as i8 + 4, bottom: 74 }))
             .show(ui, |ui| {
-                egui::Frame::new()
-                    .fill(SAND_CARD)
-                    .stroke(Stroke::new(4.0, BAMBOO))
-                    .corner_radius(CornerRadius::same(16))
-                    .inner_margin(Margin { left: 24, right: 24, top: 18, bottom: 18 })
-                    .shadow(egui::Shadow { offset: [0, 8], blur: 0, spread: 0, color: Color32::from_black_alpha(60) })
+                // The painted bamboo-and-parchment panel goes behind the content once its size is known.
+                let backdrop = ui.painter().add(egui::Shape::Noop);
+                let panel = egui::Frame::new()
+                    .inner_margin(Margin { left: 46, right: 46, top: 40, bottom: 40 })
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         // The card is as tall as its content, so the beach shows below it.
@@ -1382,6 +1559,8 @@ impl eframe::App for App {
                             }
                         });
                     });
+                let shape = nine_slice(&art(ui.ctx()).panel, panel.response.rect, [70.0, 66.0, 70.0, 66.0], 0.72);
+                ui.painter().set(backdrop, shape);
             });
         // Last, so the buttons sit above the panels.
         let support_left = title_bar(ui, window);
