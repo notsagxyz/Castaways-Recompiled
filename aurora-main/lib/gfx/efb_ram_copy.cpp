@@ -102,8 +102,11 @@ void ensure_native_texture(PendingCopy& pending, TextureHandle* cache = nullptr)
       *cache = pending.nativeTexture;
     }
   }
+  // Layout of tex_copy_conv's UVTransform: offset, scale, copy filter (off), then flags: opaque
+  // alpha (off), row stride, and the top/bottom v clamp. The clamp has to span the whole texture
+  // (0..1): left at 0..0, every row sampled the top row and the copy came back as one repeated line.
   const std::array nativeBlitUniform{
-      0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 64.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+      0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 64.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f,
   };
   pending.nativeBlitUniform = push_uniform(nativeBlitUniform);
 }
