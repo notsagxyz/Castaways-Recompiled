@@ -565,6 +565,8 @@ void resolve_pass(TextureHandle texture, ClipRect rect, bool clearColor, bool cl
   Vec4<float> uniformSourceRect = sourceRect;
   float srcW = static_cast<float>(prevPass.targetSize.width);
   float srcH = static_cast<float>(prevPass.targetSize.height);
+  // Rows the source actually holds; a pooled snapshot can be taller than what this copy filled.
+  float validSrcH = srcH;
   if (prevPass.snapshotColorResolveSource) {
     prevPass.resolveSnapshotRect = calculate_resolve_snapshot_rect(
         prevPass.targetSize, sourceRect, samplingPlan, prevPass.resolveCopyFilterActive);
@@ -577,12 +579,13 @@ void resolve_pass(TextureHandle texture, ClipRect rect, bool clearColor, bool cl
         sourceRect.z(), sourceRect.w()};
     srcW = static_cast<float>(prevPass.resolveSourceSnapshot->size.width);
     srcH = static_cast<float>(prevPass.resolveSourceSnapshot->size.height);
+    validSrcH = static_cast<float>(prevPass.resolveSnapshotRect.height);
   }
   // GX's copy-clamp bits pin every vertical filter tap to the first or last source texel; without
   // it a filtered copy at internal resolution samples an unrelated EFB row as a visible border.
   const float clampTopPixels = clampTop ? uniformSourceRect.y() : 0.0f;
   const float clampBottomPixels =
-      clampBottom ? uniformSourceRect.y() + uniformSourceRect.w() : srcH;
+      clampBottom ? uniformSourceRect.y() + uniformSourceRect.w() : validSrcH;
   const float clampTopUv = (clampTopPixels + 0.5f) / srcH;
   const float clampBottomUv = (clampBottomPixels - 0.5f) / srcH;
   // Push UV transform uniform for tex_copy_conv (crop region in UV space)
@@ -677,6 +680,11 @@ void clear_caches() noexcept {
     g_retiredBindGroups.emplace_back(std::move(entry.second));
   }
   g_cachedBindGroups.clear();
+  // Snapshots only grow, so after a smaller render size they would keep rows and columns of the
+  // old, larger frame past the new edges. Passes still in flight hold their own reference.
+  for (auto& pool : g_resolveSourceSnapshotPools) {
+    pool.entry.reset();
+  }
 }
 
 static OffscreenCacheEntry get_offscreen_textures(uint32_t width, uint32_t height) {
