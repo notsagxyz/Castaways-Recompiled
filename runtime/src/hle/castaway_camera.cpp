@@ -80,6 +80,10 @@ std::atomic<int> g_speed{RuntimeConfigFile::CameraSpeed(3)};
 std::atomic<bool> g_invertY{RuntimeConfigFile::CameraInvertY(false)};
 std::atomic<bool> g_dragging{false};
 SDL_WindowID g_dragWindow = 0;
+// Where the cursor was when the drag started: it goes back there when the drag ends. Relative mode
+// hides the cursor but Windows still moves it, so without this it jumped on release.
+float g_dragStartX = 0.0f;
+float g_dragStartY = 0.0f;
 
 // Input gathered from SDL events until the game thread takes it.
 struct Pending {
@@ -228,6 +232,8 @@ void HandleSdlEvent(const SDL_Event& event) noexcept {
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         if (event.button.button == SDL_BUTTON_RIGHT && !g_dragging.load()) {
             g_dragWindow = event.button.windowID;
+            g_dragStartX = event.button.x;
+            g_dragStartY = event.button.y;
             if (SDL_Window* window = SDL_GetWindowFromID(g_dragWindow)) {
                 SDL_SetWindowRelativeMouseMode(window, true);
             }
@@ -269,6 +275,7 @@ void StopDragging() noexcept {
     }
     if (SDL_Window* window = SDL_GetWindowFromID(g_dragWindow)) {
         SDL_SetWindowRelativeMouseMode(window, false);
+        SDL_WarpMouseInWindow(window, g_dragStartX, g_dragStartY);
     }
 }
 
