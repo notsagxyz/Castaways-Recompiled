@@ -256,7 +256,7 @@ pub fn free_space(path: &Path) -> Option<u64> {
 
 #[cfg(target_os = "macos")]
 mod macos {
-    use super::{Check, Status};
+    use super::{Check, Status, tr};
 
     /// The output of a system tool, if it ran and succeeded.
     pub fn run(program: &str, args: &[&str]) -> Option<String> {
