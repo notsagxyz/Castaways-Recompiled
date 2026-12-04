@@ -11,7 +11,6 @@ eframe = { version = "0.37.0", default-features = false, features = ["default_fo
 flate2 = "1.1.11"
 hex = "0.4.3"
 nod = "1.4.4"
-rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16", "asm"] }
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -21,6 +20,15 @@ toml = "1.2.3"
 toml_edit = "0.25.21"
 ureq = "3.5.2"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+# The AV1 decoder for the beach loop. Its hand-written assembly only on x86-64 (needs NASM): the
+# published 1.1.0 crate lacks a header its ARM assembly includes, so on Apple Silicon it runs as
+# plain Rust. bitdepth_16 is needed with asm (the x86 code refers to the 16-bit symbols too).
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16", "asm"] }
+
+[target.'cfg(not(target_arch = "x86_64"))'.dependencies]
+rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_System_SystemInformation", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Threading", "Win32_System_Console", "Wdk_System_SystemServices", "Win32_System_JobObjects", "Win32_Security", "Win32_System_DataExchange", "Win32_System_Memory"] }
