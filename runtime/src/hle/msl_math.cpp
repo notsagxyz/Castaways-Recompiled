@@ -10,14 +10,19 @@
 // and are not reproduced.
 //
 // This file is built without fast math (MKW_PPC_SEMANTIC_RUNTIME_SOURCES), and the host sqrt is the
-// SSE2 instruction itself, so the result does not depend on compiler flags.
+// instruction itself (SSE2 sqrtsd on x86-64, fsqrt on arm64; both IEEE correctly rounded), so the
+// result does not depend on compiler flags.
 // CASTAWAY_VERIFY_SQRT=1 also runs the translated function for every fast-path call and reports any
 // difference in f1, f0 or the stack bytes.
 
 #include "abi_bridge.h"
 #include "memory.h"
 
+#if defined(__x86_64__)
 #include <emmintrin.h>
+#elif defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 #include <atomic>
 #include <cstdint>
@@ -116,7 +121,13 @@ extern "C" void MSL_sqrt_Castaway(CpuContext* ctx)
         ctx->fpr[1] = scratch.fpr[1];
         return;
     }
+#if defined(__x86_64__)
     const double root = _mm_cvtsd_f64(_mm_sqrt_sd(_mm_setzero_pd(), _mm_set_sd(x)));
+#elif defined(__aarch64__)
+    const double root = vget_lane_f64(vsqrt_f64(vdup_n_f64(x)), 0);
+#else
+#error "msl_math.cpp needs the host's sqrt instruction"
+#endif
     const uint32_t sp = ctx->gpr[1];
     const uint64_t inputF0 = ctx->fpr[0].raw;
     // The frame the original builds and leaves behind: back chain, x, then the result words.

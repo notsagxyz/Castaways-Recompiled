@@ -6,8 +6,10 @@
 
 #include <aurora/gfx.h>
 
+#if defined(_WIN32)
 #include <windows.h>
 #include <psapi.h>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -159,13 +161,17 @@ extern "C" void EEngine_Idle_Castaway(CpuContext* ctx)
             aurora_get_present_timing(&timing);
             const uint64_t presented = timing.totalPresentCount;
             const uint64_t dlCalls = g_gxDisplayListCalls.load(std::memory_order_relaxed);
+            uint64_t privateBytes = 0;
+#if defined(_WIN32)
             PROCESS_MEMORY_COUNTERS_EX mem{};
             GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem), sizeof(mem));
+            privateBytes = mem.PrivateUsage;
+#endif
             std::cerr << "[castaway] dl/frame="
                       << (frames != lastFrames ? (dlCalls - lastDlCalls) / (frames - lastFrames) : 0)
                       << " draws=" << aurora_get_stats()->drawCallCount
                       << " merged=" << aurora_get_stats()->mergedDrawCallCount
-                      << " privMB=" << mem.PrivateUsage / (1024 * 1024) << std::endl;
+                      << " privMB=" << privateBytes / (1024 * 1024) << std::endl;
             lastDlCalls = dlCalls;
             uint64_t tex[6];
             aurora_debug_texture_stats(tex);

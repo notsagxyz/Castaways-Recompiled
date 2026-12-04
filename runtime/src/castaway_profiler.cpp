@@ -15,6 +15,11 @@
 // module+offset lines like the profiler's. The header gives the frame index, which is the data row
 // of frametimes.csv. Stacks are unwound with the x64 unwind tables inside the bounds of the stack
 // the thread is on (its current fiber's), and nothing is allocated while the thread is suspended.
+//
+// Both tools use Win32 thread suspension and x64 unwind tables, so they exist on Windows only;
+// elsewhere starting them does nothing.
+
+#if defined(_WIN32)
 
 #include <windows.h>
 #include <tlhelp32.h>
@@ -262,3 +267,8 @@ void Castaway_StartProfilerForCurrentThread()
     }
 }
 
+#else
+
+void Castaway_StartProfilerForCurrentThread() {}
+
+#endif
